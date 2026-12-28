@@ -86,10 +86,6 @@ namespace igor
         */
         iWidgetLineTextEditPtr _nameTextEdit = nullptr;
 
-        /*! initializes the gui
-         */
-        void onInitUI(const iAnyType &type);
-
         /*! called when any value was changed
          */
         void onValueChanged(iWidgetPtr source);

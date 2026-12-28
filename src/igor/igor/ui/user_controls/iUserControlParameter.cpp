@@ -13,12 +13,7 @@ namespace igor
 {
 
     iUserControlParameter::iUserControlParameter(const iAnyType &type, const iWidgetPtr parent)
-        : iUserControl(iWidgetType::iUserControlParameter, parent)
-    {
-        onInitUI(type);
-    }
-
-    void iUserControlParameter::onInitUI(const iAnyType &type)
+        : iUserControl(iWidgetType::iUserControlParameter, parent), _type(type)
     {
         auto layout = new iWidgetBoxLayout(iWidgetBoxLayoutType::Horizontal, this);
 
@@ -27,15 +22,15 @@ namespace igor
         _nameTextEdit->getChangeEvent().add(iChangeDelegate(this, &iUserControlParameter::onKeyChanged));
 
         auto typeLabel = new iWidgetLabel(layout);
-        typeLabel->setText(toString(type));
+        typeLabel->setText(toString(_type));
         typeLabel->setHorizontalAlignment(iHorizontalAlignment::Left);
         typeLabel->setMinWidth(100);
 
-        switch (type)
+        switch (_type)
         {
             case iAnyType::Bool:
             {
-                _valueWidget = new iWidgetCheckBox(layout);
+                _valueWidget = new iWidgetCheckBox(layout);                
                 break;
             }
 
@@ -76,8 +71,10 @@ namespace igor
             }
 
             default:
-                con_err("unsupported type " << type);
-        }
+                con_err("unsupported type " << _type);
+        }        
+
+        _valueWidget->getChangeEvent().add(iChangeDelegate(this, &iUserControlParameter::onValueChanged));
     }
 
     void iUserControlParameter::onKeyChanged(iWidgetPtr source)
@@ -151,24 +148,28 @@ namespace igor
             {
                 auto widget = dynamic_cast<iWidgetCheckBoxPtr>(_valueWidget);
                 widget->setChecked(value.getValue<bool>());
+                break;
             }
 
             case iAnyType::int64:
             {
                 auto widget = dynamic_cast<iWidgetLineTextEditPtr>(_valueWidget);
                 widget->setText(iaString::toString(value.getValue<int64>()));
+                break;
             }
 
             case iAnyType::float64:
             {
                 auto widget = dynamic_cast<iWidgetLineTextEditPtr>(_valueWidget);
                 widget->setText(iaString::toString(value.getValue<float64>()));
+                break;
             }
 
             case iAnyType::iaString:
             {
                 auto widget = dynamic_cast<iWidgetLineTextEditPtr>(_valueWidget);
                 widget->setText(value.getValue<iaString>());
+                break;
             }
 
             case iAnyType::iaVector2d:
@@ -177,6 +178,7 @@ namespace igor
                 const auto &vec = value.getValue<iaVector2d>();
                 widget->setValue(0, vec._x);
                 widget->setValue(1, vec._y);
+                break;
             }
 
             case iAnyType::iaVector3d:
@@ -186,6 +188,7 @@ namespace igor
                 widget->setValue(0, vec._x);
                 widget->setValue(1, vec._y);
                 widget->setValue(2, vec._z);
+                break;
             }
 
             case iAnyType::iaVector4d:
@@ -196,6 +199,7 @@ namespace igor
                 widget->setValue(1, vec._y);
                 widget->setValue(2, vec._z);
                 widget->setValue(3, vec._w);
+                break;
             }
 
             default:
