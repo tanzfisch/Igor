@@ -4,8 +4,16 @@
 
 template <class T>
 iAny::iAny(T &&value)
-    : _data(std::forward<T>(value))
 {
+    if constexpr (std::is_same_v<std::decay_t<T>, const char *> ||
+                  std::is_same_v<std::decay_t<T>, char *>)
+    {
+        _data.emplace<iaString>(value);
+    }
+    else
+    {
+        _data = std::forward<T>(value);
+    }
 }
 
 template <typename T>
