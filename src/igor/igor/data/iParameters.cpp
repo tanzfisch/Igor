@@ -101,7 +101,7 @@ namespace igor
 
         for (const auto &param : parameters.getData())
         {
-            stream << std::right << std::setw(40) << param.first << " | " << param.second << " (" << toString(param.second.getType()) << ")" << std::endl
+            stream << std::right << std::setw(40) << param.first << " | " << param.second << " (" << iAny::toString(param.second.getType()) << ")" << std::endl
                    << __IGOR_LOGGING_TAB__;
         }
 

@@ -26,8 +26,8 @@
 //
 // contact: igorgameengine@protonmail.com
 
-#ifndef IGOR_MIME_DATA_COMPONENT_H
-#define IGOR_MIME_DATA_COMPONENT_H
+#ifndef IGOR_USER_DATA_COMPONENT_H
+#define IGOR_USER_DATA_COMPONENT_H
 
 #include <igor/entities/iEntityComponent.h>
 #include <igor/data/iParameters.h>
@@ -102,4 +102,4 @@ namespace igor
     typedef iUserDataComponent *iUserDataComponentPtr;
 }
 
-#endif // IGOR_MIME_DATA_COMPONENT_H
+#endif // IGOR_USER_DATA_COMPONENT_H

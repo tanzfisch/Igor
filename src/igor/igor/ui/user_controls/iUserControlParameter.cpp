@@ -22,7 +22,7 @@ namespace igor
         _nameTextEdit->getChangeEvent().add(iChangeDelegate(this, &iUserControlParameter::onKeyChanged));
 
         auto typeLabel = new iWidgetLabel(layout);
-        typeLabel->setText(toString(_type));
+        typeLabel->setText(iAny::toString(_type));
         typeLabel->setHorizontalAlignment(iHorizontalAlignment::Left);
         typeLabel->setMinWidth(100);
 

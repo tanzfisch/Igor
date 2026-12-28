@@ -38,7 +38,7 @@ namespace igor
         for(const auto &pair : _data.getData())
         {
             std::wstringstream stream;
-            stream << std::right << std::setw(40) << pair.first << " | " << pair.second.toString() << " (" << toString(pair.second.getType()) << ")";
+            stream << std::right << std::setw(40) << pair.first << " | " << pair.second.toString() << " (" << iAny::toString(pair.second.getType()) << ")";
             result.push_back(stream.str().c_str());
         }
     

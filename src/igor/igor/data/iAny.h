@@ -76,11 +76,6 @@ namespace igor
         iaUUID
     };
 
-    /*! \returns name of given enum value
-    \param value the given value
-    */
-    iaString IGOR_API toString(const iAnyType &type);
-
     /*! a wrapper for std::any that is aware of igor types
      */
     class IGOR_API iAny
@@ -133,6 +128,11 @@ namespace igor
         /*! \returns true if contains value
         */
         bool hasValue() const;
+
+        /*! \returns name of given enum value
+        \param value the given value
+        */
+        static iaString toString(const iAnyType &type);
 
     private:
         /*! data

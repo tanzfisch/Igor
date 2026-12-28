@@ -11,43 +11,6 @@
 
 namespace igor
 {
-    iaString toString(const iAnyType &value)
-    {
-        const static iaString text[] = {
-            L"Unknown",
-            L"Bool",
-            L"uint8",
-            L"int8",
-            L"uint16",
-            L"int16",
-            L"uint32",
-            L"int32",
-            L"uint64",
-            L"int64",
-            L"float32",
-            L"float64",
-            L"std_string",
-            L"std_wstring",
-            L"iaString",
-            L"iaVector2f",
-            L"iaVector2d",
-            L"iaVector2i",
-            L"iaVector2I",
-            L"iaVector3f",
-            L"iaVector3d",
-            L"iaVector3i",
-            L"iaVector3I",
-            L"iaVector4f",
-            L"iaVector4d",
-            L"iaVector4i",
-            L"iaVector4I",
-            L"iItemPath",
-            L"iResourceID",
-            L"iaUUID"};
-
-        return text[static_cast<int>(value)];
-    }
-
     static std::unordered_map<std::type_index, iAnyType> s_typeIndexToAnyType = {
         {typeid(bool), iAnyType::Bool},
         {typeid(std::string), iAnyType::std_string},
@@ -376,5 +339,42 @@ namespace igor
     {
         return _data.has_value();
     }
+
+    iaString iAny::toString(const iAnyType &value)
+    {
+        const static iaString text[] = {
+            L"Unknown",
+            L"Bool",
+            L"uint8",
+            L"int8",
+            L"uint16",
+            L"int16",
+            L"uint32",
+            L"int32",
+            L"uint64",
+            L"int64",
+            L"float32",
+            L"float64",
+            L"std_string",
+            L"std_wstring",
+            L"iaString",
+            L"iaVector2f",
+            L"iaVector2d",
+            L"iaVector2i",
+            L"iaVector2I",
+            L"iaVector3f",
+            L"iaVector3d",
+            L"iaVector3i",
+            L"iaVector3I",
+            L"iaVector4f",
+            L"iaVector4d",
+            L"iaVector4i",
+            L"iaVector4I",
+            L"iItemPath",
+            L"iResourceID",
+            L"iaUUID"};
+
+        return text[static_cast<int>(value)];
+    }    
 
 }

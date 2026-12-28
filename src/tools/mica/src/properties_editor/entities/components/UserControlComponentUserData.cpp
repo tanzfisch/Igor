@@ -8,13 +8,13 @@
 #include <igor/data/iAny.h>
 
 static const std::vector<iaString> s_selectionTexts = {
-    toString(iAnyType::Bool),
-    toString(iAnyType::int64),
-    toString(iAnyType::float64),
-    toString(iAnyType::iaString),
-    toString(iAnyType::iaVector2d),
-    toString(iAnyType::iaVector3d),
-    toString(iAnyType::iaVector4d)};
+    iAny::toString(iAnyType::Bool),
+    iAny::toString(iAnyType::int64),
+    iAny::toString(iAnyType::float64),
+    iAny::toString(iAnyType::iaString),
+    iAny::toString(iAnyType::iaVector2d),
+    iAny::toString(iAnyType::iaVector3d),
+    iAny::toString(iAnyType::iaVector4d)};
 
 static const std::vector<iAnyType> s_selectionTypes = {
     iAnyType::Bool,
