@@ -94,7 +94,7 @@ namespace iaux
 
         \param other the other uuid
         */
-        bool operator!=(const iaUUID &other);
+        bool operator!=(const iaUUID &other) const;
 
         /*! = operator overwrites current string with new string
 

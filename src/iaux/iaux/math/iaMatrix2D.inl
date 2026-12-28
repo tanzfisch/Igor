@@ -18,6 +18,12 @@ IGOR_INLINE T &iaMatrix2D<T>::operator[](const int i)
 }
 
 template <class T>
+IGOR_INLINE T iaMatrix2D<T>::operator[](const int i) const
+{
+	return _m[i];
+}
+
+template <class T>
 IGOR_INLINE void iaMatrix2D<T>::operator+=(iaMatrix2D<T> &m)
 {
 	for (long x = 0; x < 9; x++)

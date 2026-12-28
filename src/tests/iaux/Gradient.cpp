@@ -129,3 +129,53 @@ IAUX_TEST(GradientTests, VectorAndColorGraphs)
     colorGraph.removeIndex(99);
     IAUX_EXPECT_EQUAL(colorGraph.getValueCount(), 2);
 }
+
+IAUX_TEST(GradientTests, EmptyGetValue)
+{
+	iaKeyFrameGraphd gradient;
+	IAUX_EXPECT_EQUAL(gradient.getValue(0.0), 0.0);
+	IAUX_EXPECT_EQUAL(gradient.getValue(-10.0), 0.0);
+
+	gradient.setValue(1.0, 5.0);
+	IAUX_EXPECT_EQUAL(gradient.getValue(1.0), 5.0);
+	gradient.clear();
+	IAUX_EXPECT_EQUAL(gradient.getValue(1.0), 0.0);
+
+	const iaKeyFrameGraphVector3f vectorGraph;
+	IAUX_EXPECT_EQUAL(vectorGraph.getValue(0.5), iaVector3f());
+
+	const iaKeyFrameGraphColor4f colorGraph;
+	IAUX_EXPECT_EQUAL(colorGraph.getValue(0.5), iaColor4f());
+}
+
+IAUX_TEST(GradientTests, DoublePrecisionKeys)
+{
+	iaKeyFrameGraphd gradient;
+	const float64 first = 1.000000001;
+	const float64 second = 1.000000002;
+	const float64 third = 1.000000003;
+
+	// Append, insert before, and insert between existing keys
+	gradient.setValue(second, 20.0);
+	gradient.setValue(first, 10.0);
+	gradient.setValue(third + 0.000000001, 40.0);
+	gradient.setValue(third, 30.0);
+
+	IAUX_EXPECT_EQUAL(gradient.getValueCount(), 4u);
+	const auto &values = gradient.getValues();
+	if (values.size() == 4)
+	{
+		IAUX_EXPECT_EQUAL(values[0].first, first);
+		IAUX_EXPECT_EQUAL(values[1].first, second);
+		IAUX_EXPECT_EQUAL(values[2].first, third);
+		IAUX_EXPECT_EQUAL(values[3].first, third + 0.000000001);
+	}
+
+	IAUX_EXPECT_EQUAL(gradient.getValue(first), 10.0);
+	IAUX_EXPECT_EQUAL(gradient.getValue(second), 20.0);
+	IAUX_EXPECT_EQUAL(gradient.getValue(third), 30.0);
+
+	gradient.setValue(second, 25.0);
+	IAUX_EXPECT_EQUAL(gradient.getValueCount(), 4u);
+	IAUX_EXPECT_EQUAL(gradient.getValue(second), 25.0);
+}

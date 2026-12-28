@@ -263,3 +263,31 @@ IAUX_TEST(Matrix3x3Tests, MultiplyAndTransformVectors)
     singular.scale(0.0, 1.0);
     IAUX_EXPECT_NEAR(singular.determinant(), 0.0, 1e-9);
 }
+
+IAUX_TEST(Matrix2DTests, EqualityAndInequality)
+{
+    const iaMatrix3x3d a;
+    const iaMatrix3x3d same;
+    IAUX_EXPECT_TRUE(a == same);
+    IAUX_EXPECT_FALSE(a != same);
+    IAUX_EXPECT_TRUE(a == a);
+
+    for (int i = 0; i < 9; ++i)
+    {
+        iaMatrix3x3d changed;
+        changed[i] += 1.0;
+        const iaMatrix3x3d &b = changed;
+
+        IAUX_EXPECT_EQUAL(b[i], a[i] + 1.0);
+        IAUX_EXPECT_FALSE(a == b);
+        IAUX_EXPECT_FALSE(b == a);
+        IAUX_EXPECT_TRUE(a != b);
+        IAUX_EXPECT_TRUE(b != a);
+    }
+
+    const iaMatrix3x3f f1;
+    iaMatrix3x3f f2;
+    IAUX_EXPECT_TRUE(f1 == f2);
+    f2.translate(1.0f, 2.0f);
+    IAUX_EXPECT_TRUE(f1 != f2);
+}

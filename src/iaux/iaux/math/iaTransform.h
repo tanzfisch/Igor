@@ -157,7 +157,7 @@ namespace iaux
 
     /*! float32 transform
      */
-    typedef iaTransform<float64> iaTransformf;
+    typedef iaTransform<float32> iaTransformf;
 
     /*! float64 transform
      */

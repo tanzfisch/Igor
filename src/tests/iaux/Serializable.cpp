@@ -246,3 +246,29 @@ IAUX_TEST(SerializableTests, ColorsVectorsAndKeyFrameGraphs)
         IAUX_EXPECT_TRUE(rEmptyGraph.isEmpty());
     }
 }
+
+IAUX_TEST(SerializableTests, ReadEmptyUTF8ClearsValue)
+{
+    TempFileGuard guard;
+    {
+        std::ofstream out(kTempFile, std::ios::binary);
+        IAUX_EXPECT_TRUE(out.is_open());
+        IAUX_EXPECT_TRUE(iaSerializable::writeUTF8(out, iaString(L"previous value")));
+        IAUX_EXPECT_TRUE(iaSerializable::writeUTF8(out, iaString(L"")));
+        IAUX_EXPECT_TRUE(iaSerializable::writeUTF8(out, iaString(L"following value")));
+    }
+    {
+        std::ifstream in(kTempFile, std::ios::binary);
+        IAUX_EXPECT_TRUE(in.is_open());
+        iaString value;
+        IAUX_EXPECT_TRUE(iaSerializable::readUTF8(in, value));
+        IAUX_EXPECT_EQUAL(value, L"previous value");
+
+        IAUX_EXPECT_TRUE(iaSerializable::readUTF8(in, value));
+        IAUX_EXPECT_TRUE(value.isEmpty());
+        IAUX_EXPECT_EQUAL(value.getLength(), 0);
+
+        IAUX_EXPECT_TRUE(iaSerializable::readUTF8(in, value));
+        IAUX_EXPECT_EQUAL(value, L"following value");
+    }
+}

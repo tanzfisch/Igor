@@ -110,3 +110,30 @@ IAUX_TEST(UUIDTests, StreamAndUnorderedMap)
     IAUX_EXPECT_EQUAL(map[id1], 10);
     IAUX_EXPECT_EQUAL(map[id2], 20);
 }
+
+IAUX_TEST(UUIDTests, ShortPrefixedHexStrings)
+{
+    IAUX_EXPECT_TRUE(iaUUID::isUUID(L"0x1"));
+    IAUX_EXPECT_TRUE(iaUUID::isUUID(L"0Xff"));
+    IAUX_EXPECT_FALSE(iaUUID::isUUID(L"0x"));
+
+    IAUX_EXPECT_EQUAL(static_cast<uint64>(iaUUID(iaString(L"0x1"))), 1ULL);
+    IAUX_EXPECT_EQUAL(static_cast<uint64>(iaUUID(iaString(L"0Xff"))), 255ULL);
+    IAUX_EXPECT_EQUAL(static_cast<uint64>(iaUUID(iaString(L"0xdeadbeef"))), 0xdeadbeefULL);
+    IAUX_EXPECT_EQUAL(static_cast<uint64>(iaUUID(iaString(L"0x123456789ABCDEF"))), 0x123456789ABCDEFULL);
+    IAUX_EXPECT_EQUAL(static_cast<uint64>(iaUUID(iaString(L"0xFFFFFFFFFFFFFFFF"))), 0xFFFFFFFFFFFFFFFFULL);
+    IAUX_EXPECT_EQUAL(static_cast<uint64>(iaUUID(iaString(L"0XDEADBEEFCAFEBABE"))), 0xDEADBEEFCAFEBABEULL);
+    IAUX_EXPECT_EQUAL(static_cast<uint64>(iaUUID(iaString(L"0123456789ABCDEF"))), 0x0123456789ABCDEFULL);
+    IAUX_EXPECT_EQUAL(static_cast<uint64>(iaUUID(iaString(L"0"))), 0ULL);
+}
+
+IAUX_TEST(UUIDTests, ConstInequality)
+{
+    const iaUUID a(10ULL);
+    const iaUUID same(10ULL);
+    const iaUUID b(11ULL);
+
+    IAUX_EXPECT_FALSE(a != same);
+    IAUX_EXPECT_TRUE(a != b);
+    IAUX_EXPECT_TRUE(b != a);
+}

@@ -742,6 +742,7 @@ namespace iaux
             return result;
         }
 
+        value.clear();
         return true;
     }
 

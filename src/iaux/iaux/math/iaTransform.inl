@@ -56,19 +56,19 @@ IGOR_INLINE const iaMatrix<T> iaTransform<T>::getMatrix() const
 template <class T>
 IGOR_INLINE bool iaTransform<T>::hasScale() const
 {
-    return _scale != iaVector3d(1, 1, 1);
+    return _scale != iaVector3<T>(1, 1, 1);
 }
 
 template <class T>
 IGOR_INLINE bool iaTransform<T>::hasTranslation() const
 {
-    return _position != iaVector3d();
+    return _position != iaVector3<T>();
 }
 
 template <class T>
 IGOR_INLINE bool iaTransform<T>::hasRotation() const
 {
-    return _orientation != iaQuaterniond();
+    return _orientation != iaQuaternion<T>();
 }
 
 template <class T>

@@ -35,14 +35,14 @@ void iaKeyFrameGraph<T>::setValue(float64 at, const T &value)
 
         if ((*iter).first > at)
         {
-            _values.insert(iter, std::pair<float32, T>(at, value));
+            _values.insert(iter, std::pair<float64, T>(at, value));
             return;
         }
 
         iter++;
     }
 
-    _values.push_back(std::pair<float32, T>(at, value));
+    _values.push_back(std::pair<float64, T>(at, value));
 }
 
 template <typename T>
@@ -102,6 +102,11 @@ iInterpolationMode iaKeyFrameGraph<T>::getInterpolationMode() const
 template <typename T>
 T iaKeyFrameGraph<T>::getValue(float64 at) const
 {
+    if (_values.empty())
+    {
+        return T();
+    }
+
     if (at <= _values.front().first)
     {
         return _values.front().second;

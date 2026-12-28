@@ -383,8 +383,8 @@ iaQuaternion<T> slerp(iaQuaternion<T> a, iaQuaternion<T> b, T t)
 {
     // Only unit quaternions are valid rotations.
     // Normalize to avoid undefined script.
-    a.normalize();
-    b.normalize();
+    a = a.normalize();
+    b = b.normalize();
 
     // Compute the cosine of the angle between the two vectors.
     T dot = dotProduct(a, b);
@@ -406,8 +406,7 @@ iaQuaternion<T> slerp(iaQuaternion<T> a, iaQuaternion<T> b, T t)
         // and normalize the result.
 
         iaQuaternion<T> result = a + (b - a) * t;
-        result.normalize();
-        return result;
+        return result.normalize();
     }
 
     // Since dot is in range [0, DOT_THRESHOLD], acos is safe

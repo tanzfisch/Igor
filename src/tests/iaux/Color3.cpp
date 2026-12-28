@@ -222,3 +222,23 @@ IAUX_TEST(Color3Tests, RandomAndEdgeCases)
     c *= 0.0f;
     IAUX_EXPECT_EQUAL(c, iaColor3f::black);
 }
+
+IAUX_TEST(Color3Tests, MultiplyByScalar)
+{
+    const iaColor3f color(0.2f, 0.4f, 0.8f);
+    const iaColor3f half = color * 0.5f;
+    IAUX_EXPECT_NEAR(half._r, 0.1f, 0.000001f);
+    IAUX_EXPECT_NEAR(half._g, 0.2f, 0.000001f);
+    IAUX_EXPECT_NEAR(half._b, 0.4f, 0.000001f);
+
+    // The original color is unchanged
+    IAUX_EXPECT_EQUAL(color, iaColor3f(0.2f, 0.4f, 0.8f));
+
+    iaColor3f compound = color;
+    compound *= 0.5f;
+    IAUX_EXPECT_EQUAL(half, compound);
+    IAUX_EXPECT_EQUAL(color * 0.0f, iaColor3f(0.0f, 0.0f, 0.0f));
+
+    const iaColor3c bytes(20, 40, 80);
+    IAUX_EXPECT_EQUAL(bytes * 2.0f, iaColor3c(40, 80, 160));
+}

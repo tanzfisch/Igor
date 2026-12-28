@@ -3,6 +3,7 @@
 
 #include <iaux/math/iaTransform.h>
 #include <sstream>
+#include <type_traits>
 using namespace iaux;
 
 IAUX_TEST(TransformTests, Initial)
@@ -152,4 +153,44 @@ IAUX_TEST(TransformTests, Lerp)
     IAUX_EXPECT_NEAR(lMid._orientation._x, expectedMid._x, 1e-6);
     IAUX_EXPECT_NEAR(lMid._orientation._y, expectedMid._y, 1e-6);
     IAUX_EXPECT_NEAR(lMid._orientation._z, expectedMid._z, 1e-6);
+}
+
+IAUX_TEST(TransformTests, FloatTransform)
+{
+    static_assert(std::is_same<iaTransformf, iaTransform<float32>>::value, "iaTransformf must use float32");
+    static_assert(std::is_same<iaTransformd, iaTransform<float64>>::value, "iaTransformd must use float64");
+
+    const iaTransformf identity;
+    IAUX_EXPECT_FALSE(identity.hasTranslation());
+    IAUX_EXPECT_FALSE(identity.hasRotation());
+    IAUX_EXPECT_FALSE(identity.hasScale());
+
+    iaTransformf t;
+    t._position = iaVector3f(1.0f, 2.0f, 3.0f);
+    IAUX_EXPECT_TRUE(t.hasTranslation());
+    IAUX_EXPECT_FALSE(t.hasRotation());
+    IAUX_EXPECT_FALSE(t.hasScale());
+
+    t.identity();
+    t._orientation = iaQuaternionf::fromAxisAngle(iaVector3f(0.0f, 1.0f, 0.0f), static_cast<float32>(M_PI * 0.5));
+    IAUX_EXPECT_FALSE(t.hasTranslation());
+    IAUX_EXPECT_TRUE(t.hasRotation());
+    IAUX_EXPECT_FALSE(t.hasScale());
+
+    t.identity();
+    t._scale = iaVector3f(2.0f, 3.0f, 4.0f);
+    IAUX_EXPECT_FALSE(t.hasTranslation());
+    IAUX_EXPECT_FALSE(t.hasRotation());
+    IAUX_EXPECT_TRUE(t.hasScale());
+
+    t._position = iaVector3f(1.0f, 2.0f, 3.0f);
+    const iaVector3f applied = t.applyTo(iaVector3f(1.0f, 1.0f, 1.0f));
+    IAUX_EXPECT_NEAR(applied._x, 3.0f, 1e-5f);
+    IAUX_EXPECT_NEAR(applied._y, 5.0f, 1e-5f);
+    IAUX_EXPECT_NEAR(applied._z, 7.0f, 1e-5f);
+
+    const iaTransformf mid = lerp(identity, t, 0.5f);
+    IAUX_EXPECT_NEAR(mid._position._x, 0.5f, 1e-5f);
+    IAUX_EXPECT_NEAR(mid._scale._z, 2.5f, 1e-5f);
+    IAUX_EXPECT_NEAR(mid._orientation.norm(), 1.0f, 1e-5f);
 }

@@ -338,3 +338,38 @@ IAUX_TEST(QuaternionTests, AxisAngleSlerpAndMatrix)
     IAUX_EXPECT_NEAR(rQuat._y, rMat._y, 1e-6);
     IAUX_EXPECT_NEAR(rQuat._z, rMat._z, 1e-6);
 }
+
+IAUX_TEST(QuaternionTests, SlerpNonUnitQuaternions)
+{
+    const iaQuaterniond a(1.0, 0.0, 0.0, 0.0);
+    const iaQuaterniond b = iaQuaterniond::fromAxisAngle(iaVector3d(0.0, 0.0, 1.0), M_PI * 0.5);
+    const iaQuaterniond scaledA = a * 3.0;
+    const iaQuaterniond scaledB = b * 0.25;
+
+    for (float64 t : {0.0, 0.25, 0.5, 1.0})
+    {
+        const iaQuaterniond result = slerp(scaledA, scaledB, t);
+        const iaQuaterniond expected = slerp(a, b, t);
+        IAUX_EXPECT_NEAR(result.norm(), 1.0, 1e-9);
+        IAUX_EXPECT_NEAR(result._w, expected._w, 1e-9);
+        IAUX_EXPECT_NEAR(result._x, expected._x, 1e-9);
+        IAUX_EXPECT_NEAR(result._y, expected._y, 1e-9);
+        IAUX_EXPECT_NEAR(result._z, expected._z, 1e-9);
+    }
+
+    // Nearly identical quaternions use the linear interpolation branch
+    const iaQuaterniond close = iaQuaterniond::fromAxisAngle(iaVector3d(0.0, 0.0, 1.0), 0.01);
+    const iaQuaterniond linear = slerp(scaledA, close * 2.0, 0.5);
+    const iaQuaterniond expectedLinear = slerp(a, close, 0.5);
+    IAUX_EXPECT_NEAR(linear.norm(), 1.0, 1e-9);
+    IAUX_EXPECT_NEAR(linear._w, expectedLinear._w, 1e-9);
+    IAUX_EXPECT_NEAR(linear._z, expectedLinear._z, 1e-9);
+
+    const iaQuaterniond opposite = slerp(scaledA, a * -4.0, 0.5);
+    IAUX_EXPECT_NEAR(opposite.norm(), 1.0, 1e-9);
+    IAUX_EXPECT_NEAR(opposite._w, 1.0, 1e-9);
+
+    // The input quaternions remain unchanged
+    IAUX_EXPECT_NEAR(scaledA.norm(), 3.0, 1e-9);
+    IAUX_EXPECT_NEAR(scaledB.norm(), 0.25, 1e-9);
+}

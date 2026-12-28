@@ -34,9 +34,9 @@ namespace iaux
     {
         if (isUUID(text))
         {
-            if (text.getLength() == 18)
+            if (text.getLength() >= 2 && text[0] == L'0' && (text[1] == L'x' || text[1] == L'X'))
             {
-                iaString number = text.getSubString(2, 16);
+                iaString number = text.getSubString(2, text.getLength() - 2);
                 _value = iaString::toUInt(number, 16);
             }
             else
@@ -82,7 +82,7 @@ namespace iaux
         return _value == other._value;
     }
 
-    bool iaUUID::operator!=(const iaUUID &other)
+    bool iaUUID::operator!=(const iaUUID &other) const
     {
         return _value != other._value;
     }

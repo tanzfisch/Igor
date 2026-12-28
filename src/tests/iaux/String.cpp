@@ -394,28 +394,28 @@ IAUX_TEST(StringTests, FindMethods)
 
     IAUX_EXPECT_EQUAL(s.find(L"abra"), 0);
     IAUX_EXPECT_EQUAL(s.find(L"cad"), 4);
-    IAUX_EXPECT_EQUAL(s.find(L"xyz"), static_cast<int64>(iaString::INVALID_POSITION));
+    IAUX_EXPECT_EQUAL(s.find(L"xyz"), iaString::INVALID_POSITION);
 
     IAUX_EXPECT_EQUAL(s.findFirstOf(L'a'), 0);
     IAUX_EXPECT_EQUAL(s.findFirstOf(L'a', 1), 3);
-    IAUX_EXPECT_EQUAL(s.findFirstOf(L'z'), static_cast<int64>(iaString::INVALID_POSITION));
+    IAUX_EXPECT_EQUAL(s.findFirstOf(L'z'), iaString::INVALID_POSITION);
     IAUX_EXPECT_EQUAL(s.findFirstOf(L"cd"), 4);
     IAUX_EXPECT_EQUAL(s.findFirstOf(iaString(L"dr"), 3), 6);
 
     IAUX_EXPECT_EQUAL(s.findFirstNotOf(L'a'), 1);
     IAUX_EXPECT_EQUAL(s.findFirstNotOf(L"ab"), 2);
-    IAUX_EXPECT_EQUAL(iaString(L"aaa").findFirstNotOf(L'a'), static_cast<int64>(iaString::INVALID_POSITION));
+    IAUX_EXPECT_EQUAL(iaString(L"aaa").findFirstNotOf(L'a'), iaString::INVALID_POSITION);
 
     IAUX_EXPECT_EQUAL(s.findLastOf(L'a'), 10);
     IAUX_EXPECT_EQUAL(s.findLastOf(L"cd"), 6);
-    IAUX_EXPECT_EQUAL(s.findLastOf(L'z'), static_cast<int64>(iaString::INVALID_POSITION));
+    IAUX_EXPECT_EQUAL(s.findLastOf(L'z'), iaString::INVALID_POSITION);
 
     IAUX_EXPECT_EQUAL(s.findLastNotOf(L'a'), 9);
     IAUX_EXPECT_EQUAL(s.findLastNotOf(L"a"), 9);
     IAUX_EXPECT_EQUAL(s.findLastNotOf(L"ar"), 8);
     IAUX_EXPECT_EQUAL(s.findLastNotOf(L"abr"), 6);
-    IAUX_EXPECT_EQUAL(iaString(L"aaa").findLastNotOf(L'a'), static_cast<int64>(iaString::INVALID_POSITION));
-    IAUX_EXPECT_EQUAL(iaString(L"aba").findLastNotOf(L"ab"), static_cast<int64>(iaString::INVALID_POSITION));
+    IAUX_EXPECT_EQUAL(iaString(L"aaa").findLastNotOf(L'a'), iaString::INVALID_POSITION);
+    IAUX_EXPECT_EQUAL(iaString(L"aba").findLastNotOf(L"ab"), iaString::INVALID_POSITION);
 }
 
 IAUX_TEST(StringTests, ReverseTrimAlignSnakeCase)
