@@ -163,9 +163,9 @@ layout (binding = 2) uniform sampler2D igor_matTexture2;
 void main()
 {
     vec4 color = Vertex_Color;
-    color *= texture2D(igor_matTexture0, Vertex_UV);
-    color *= texture2D(igor_matTexture1, Vertex_UV);
-    color *= texture2D(igor_matTexture2, Vertex_UV);
+    color *= texture(igor_matTexture0, Vertex_UV);
+    color *= texture(igor_matTexture1, Vertex_UV);
+    color *= texture(igor_matTexture2, Vertex_UV);
     out_color = color;
 }]]>
             </Fragment>

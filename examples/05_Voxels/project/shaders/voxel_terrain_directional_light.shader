@@ -75,16 +75,16 @@ void main()
 	if(N.y > 0)
 	{
 		// top
-		diffuseTextureColor0 = texture2D(igor_matTexture0, P.xz * scale).rgb;
+		diffuseTextureColor0 = texture(igor_matTexture0, P.xz * scale).rgb;
 	}
 	else 
 	{
 		// bottom
-		diffuseTextureColor0 = texture2D(igor_matTexture2, P.xz * scale).rgb; 
+		diffuseTextureColor0 = texture(igor_matTexture2, P.xz * scale).rgb; 
 	}
 	
-	vec3 diffuseTextureColor1 = texture2D(igor_matTexture1, P.zy * scale).rgb;
-	vec3 diffuseTextureColor2 = texture2D(igor_matTexture1, P.xy * scale).rgb;
+	vec3 diffuseTextureColor1 = texture(igor_matTexture1, P.zy * scale).rgb;
+	vec3 diffuseTextureColor2 = texture(igor_matTexture1, P.xy * scale).rgb;
 
 	vec3 blendWeight = pow(abs(N), blendSharpness);
 	blendWeight /= dot(blendWeight, vec3(1,1,1));

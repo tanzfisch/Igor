@@ -68,7 +68,7 @@ void main()
 {
 	vec3 N = normalize(VertexNormal);
 	vec3 P = VertexWorld;
-	vec4 textureColor = texture2D(igor_matTexture0, VertexTexCoord);
+	vec4 textureColor = texture(igor_matTexture0, VertexTexCoord);
 	vec3 diffuseTextureColor = textureColor.rgb;
 		
 	// Compute the ambient term
