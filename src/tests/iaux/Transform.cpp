@@ -2,6 +2,7 @@
 #include <iaux/test/iaTest.h>
 
 #include <iaux/math/iaTransform.h>
+#include <sstream>
 using namespace iaux;
 
 IAUX_TEST(TransformTests, Initial)
@@ -86,4 +87,69 @@ IAUX_TEST(TransformTests, MultiplyVector)
 	IAUX_EXPECT_NEAR(untransformed._x, vec._x, 0.00000001);
 	IAUX_EXPECT_NEAR(untransformed._y, vec._y, 0.00000001);
 	IAUX_EXPECT_NEAR(untransformed._z, vec._z, 0.00000001);
+}
+IAUX_TEST(TransformTests, FlagsSetIdentityAndCompoundMultiply)
+{
+    iaTransformd t;
+    IAUX_EXPECT_FALSE(t.hasTranslation());
+    IAUX_EXPECT_FALSE(t.hasRotation());
+    IAUX_EXPECT_FALSE(t.hasScale());
+
+    // Identity applyTo is no-op
+    iaVector3d p(3.0, -4.0, 5.0);
+    iaVector3d tp = t.applyTo(p);
+    IAUX_EXPECT_NEAR(tp._x, p._x, 1e-9);
+    IAUX_EXPECT_NEAR(tp._y, p._y, 1e-9);
+    IAUX_EXPECT_NEAR(tp._z, p._z, 1e-9);
+
+    t.set(iaVector3d(1.0, 2.0, 3.0), iaQuaterniond::fromEuler(0.1, 0.2, 0.3), iaVector3d(2.0, 2.0, 2.0));
+    IAUX_EXPECT_TRUE(t.hasTranslation());
+    IAUX_EXPECT_TRUE(t.hasRotation());
+    IAUX_EXPECT_TRUE(t.hasScale());
+
+    iaTransformd inv = t.inverse();
+    iaTransformd combined = t;
+    combined *= inv;
+    iaMatrixd id;
+    IAUX_EXPECT_NEAR_MATRIX(combined.getMatrix(), id, 1e-6);
+
+    t.identity();
+    IAUX_EXPECT_FALSE(t.hasTranslation());
+    IAUX_EXPECT_FALSE(t.hasRotation());
+    IAUX_EXPECT_FALSE(t.hasScale());
+
+    std::wstringstream ss;
+    ss << t;
+    IAUX_EXPECT_FALSE(ss.str().empty());
+}
+
+IAUX_TEST(TransformTests, Lerp)
+{
+    iaTransformd a(iaVector3d(0.0, 0.0, 0.0), iaQuaterniond(), iaVector3d(1.0, 1.0, 1.0));
+    iaTransformd b(iaVector3d(10.0, 20.0, 30.0), iaQuaterniond::fromAxisAngle(iaVector3d(0.0, 1.0, 0.0), M_PI * 0.5), iaVector3d(3.0, 5.0, 7.0));
+
+    iaTransformd l0 = lerp(a, b, 0.0);
+    IAUX_EXPECT_EQUAL(l0._position, a._position);
+    IAUX_EXPECT_EQUAL(l0._scale, a._scale);
+    IAUX_EXPECT_NEAR(l0._orientation._w, a._orientation._w, 1e-6);
+
+    iaTransformd l1 = lerp(a, b, 1.0);
+    IAUX_EXPECT_NEAR(l1._position._x, 10.0, 1e-6);
+    IAUX_EXPECT_NEAR(l1._scale._z, 7.0, 1e-6);
+    IAUX_EXPECT_NEAR(l1._orientation._w, b._orientation._w, 1e-6);
+    IAUX_EXPECT_NEAR(l1._orientation._y, b._orientation._y, 1e-6);
+
+    iaTransformd lMid = lerp(a, b, 0.5);
+    IAUX_EXPECT_NEAR(lMid._position._x, 5.0, 1e-6);
+    IAUX_EXPECT_NEAR(lMid._position._y, 10.0, 1e-6);
+    IAUX_EXPECT_NEAR(lMid._position._z, 15.0, 1e-6);
+    IAUX_EXPECT_NEAR(lMid._scale._x, 2.0, 1e-6);
+    IAUX_EXPECT_NEAR(lMid._scale._y, 3.0, 1e-6);
+    IAUX_EXPECT_NEAR(lMid._scale._z, 4.0, 1e-6);
+
+    iaQuaterniond expectedMid = iaQuaterniond::fromAxisAngle(iaVector3d(0.0, 1.0, 0.0), M_PI * 0.25);
+    IAUX_EXPECT_NEAR(lMid._orientation._w, expectedMid._w, 1e-6);
+    IAUX_EXPECT_NEAR(lMid._orientation._x, expectedMid._x, 1e-6);
+    IAUX_EXPECT_NEAR(lMid._orientation._y, expectedMid._y, 1e-6);
+    IAUX_EXPECT_NEAR(lMid._orientation._z, expectedMid._z, 1e-6);
 }

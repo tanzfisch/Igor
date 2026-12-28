@@ -38,7 +38,7 @@ iaTransform<T> lerp(const iaTransform<T> &a, const iaTransform<T> &b, T t)
 
     result._position = lerp(a._position, b._position, t);
     result._scale = lerp(a._scale, b._scale, t);
-    result._orientation = lerp(a._orientation, b._orientation, t);
+    result._orientation = slerp(a._orientation, b._orientation, t);
 
     return result;
 }

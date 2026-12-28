@@ -165,7 +165,7 @@ void iaQuaternion<T>::toAxisAngle(iaVector3<T> &axis, T &angle) const
 {
     T scale = sqrt(_x * _x + _y * _y + _z * _z);
 
-    if (abs(scale) < 0.000001 ||
+    if (std::abs(scale) < 0.000001 ||
         _w > 1.0 ||
         _w < -1.0)
     {
@@ -175,7 +175,7 @@ void iaQuaternion<T>::toAxisAngle(iaVector3<T> &axis, T &angle) const
     else
     {
         T inv = 1.0 / scale;
-        angle = 2.0f * acosf(_w);
+        angle = static_cast<T>(2.0) * std::acos(_w);
         axis.set(_x * inv, _y * inv, _z * inv);
     }
 }
@@ -356,13 +356,13 @@ const iaQuaternion<T> iaQuaternion<T>::fromEuler(const iaVector3<T> &vec)
 template <class T>
 IGOR_INLINE const T *iaQuaternion<T>::getData() const
 {
-    return (T *)&_x;
+    return &_w;
 }
 
 template <class T>
 IGOR_INLINE T *iaQuaternion<T>::getData()
 {
-    return (T *)&_x;
+    return &_w;
 }
 
 template <class T>

@@ -54,7 +54,7 @@ namespace iaux
         const static std::string text[] = {
             "rb",
             "wb",
-            "rwb"};
+            "r+b"};
 
         return text[static_cast<int>(mode)].c_str();
     }
@@ -213,7 +213,7 @@ namespace iaux
         }
 
         size_t result = fwrite(source, size, 1, _fileHandle);
-        if (result != size)
+        if (result != 1)
         {
             con_err("Can't write to file: " << getFullFileName());
             return false;
@@ -231,6 +231,8 @@ namespace iaux
 
     bool iaFile::setSize(int64 size)
     {
+        fflush(_fileHandle);
+
 #ifdef IGOR_WINDOWS
         if (_chsize(fileno(_fileHandle), size) != 0)
         {
@@ -246,6 +248,8 @@ namespace iaux
             return false;
         }
 #endif
+
+        _size = size;
 
         return true;
     }

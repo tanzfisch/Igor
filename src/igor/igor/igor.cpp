@@ -192,7 +192,7 @@ namespace igor
         // Igor's last reincarnation was 29 September 2012.
         // Before that this game engine was called EasyGL (ca 2003) and OpenDC (ca 2005).
         iaDate date = iaDate::getToday();
-        if (date.getMonth() == 8 && date.getDay() == 29)
+        if (date.getMonth() == 9 && date.getDay() == 29)
         {
             printCake("IGOR");
         }

@@ -65,9 +65,9 @@ iaColor4<T> iaColor4<T>::operator+(const iaColor4<T> &color) const
 {
     iaColor4<T> result;
     result._r = _r + color._r;
-    result._g = _r + color._g;
-    result._b = _r + color._b;
-    result._a = _r + color._a;
+    result._g = _g + color._g;
+    result._b = _b + color._b;
+    result._a = _a + color._a;
 
     return result;
 }
@@ -77,9 +77,9 @@ iaColor4<T> iaColor4<T>::operator-(const iaColor4<T> &color) const
 {
     iaColor4<T> result;
     result._r = _r - color._r;
-    result._g = _r - color._g;
-    result._b = _r - color._b;
-    result._a = _r - color._a;
+    result._g = _g - color._g;
+    result._b = _b - color._b;
+    result._a = _a - color._a;
 
     return result;
 }

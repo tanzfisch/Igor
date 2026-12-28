@@ -37,25 +37,25 @@ namespace iaux
 
     void iaTransition::activateGate(uint32 index)
     {
-        con_assert(index <= 16, "index out of bounds");
+        con_assert(index < 16, "index out of bounds");
         _activeGates.set(index);
     }
 
     void iaTransition::deactivateGate(uint32 index)
     {
-        con_assert(index <= 16, "index out of bounds");
+        con_assert(index < 16, "index out of bounds");
         _activeGates.reset(index);
     }
 
     void iaTransition::openGate(uint32 index)
     {
-        con_assert(index <= 16, "index out of bounds");
-        _gates.reset(index);
+        con_assert(index < 16, "index out of bounds");
+        _gates.set(index);
     }
 
     void iaTransition::closeGate(uint32 index)
     {
-        con_assert(index <= 16, "index out of bounds");
+        con_assert(index < 16, "index out of bounds");
         _gates.reset(index);
     }
 

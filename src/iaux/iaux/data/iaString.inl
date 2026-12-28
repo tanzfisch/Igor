@@ -39,7 +39,7 @@ void iaString::toVector(const iaString &text, iaVector4<T> &vector)
     float64 x = iaString::toFloat(iaString::trim(tokens[0]));
     float64 y = iaString::toFloat(iaString::trim(tokens[1]));
     float64 z = iaString::toFloat(iaString::trim(tokens[2]));
-    float64 w = iaString::toFloat(iaString::trim(tokens[4]));
+    float64 w = iaString::toFloat(iaString::trim(tokens[3]));
 
     vector.set(static_cast<T>(x), static_cast<T>(y), static_cast<T>(z), static_cast<T>(w));
 }

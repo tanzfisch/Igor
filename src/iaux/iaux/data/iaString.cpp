@@ -999,12 +999,19 @@ namespace iaux
             {
                 index--;
 
+                bool found = false;
                 for (int64 c = 0; c < paternLenght; ++c)
                 {
-                    if (_data[index] != characters[c])
+                    if (_data[index] == characters[c])
                     {
-                        return index;
+                        found = true;
+                        break;
                     }
+                }
+
+                if (!found)
+                {
+                    return index;
                 }
 
             } while (index > 0);
@@ -1389,7 +1396,7 @@ namespace iaux
         }
 
         int64 start = text.findFirstNotOf(chars.getData());
-        return text.getSubString(start);
+        return (start == iaString::INVALID_POSITION) ? "" : text.getSubString(start);
     }
 
     iaString iaString::trimRight(const iaString &text, const iaString &chars)

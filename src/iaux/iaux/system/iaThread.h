@@ -133,7 +133,11 @@ namespace iaux
 
         /*! id generator
          */
-        static iaIDGenerator32 _idGenerator;        
+        static iaIDGenerator32 _idGenerator;
+
+        /*! reserved id for the main thread
+         */
+        static const iaID32 _mainThreadID;
 
         /*! maps thread IDs to thread names
         */

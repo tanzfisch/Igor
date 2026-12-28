@@ -131,3 +131,69 @@ IAUX_TEST(ConvertTests, HSVtoRGB4c)
     IAUX_EXPECT_EQUAL(rgba._b, 200);
     IAUX_EXPECT_EQUAL(rgba._a, 50);
 }
+
+IAUX_TEST(ConvertTests, ColorEdgeCasesBlackWhiteGray)
+{
+    iaColor3f hsv;
+    iaColor3f rgb;
+
+    // Black (V=0, S=0)
+    iaConvert::convertRGBtoHSV(iaColor3f::black, hsv);
+    IAUX_EXPECT_NEAR(hsv._g, 0.0f, 0.0001f);
+    IAUX_EXPECT_NEAR(hsv._b, 0.0f, 0.0001f);
+    iaConvert::convertHSVtoRGB(hsv, rgb);
+    IAUX_EXPECT_NEAR(rgb._r, 0.0f, 0.0001f);
+    IAUX_EXPECT_NEAR(rgb._g, 0.0f, 0.0001f);
+    IAUX_EXPECT_NEAR(rgb._b, 0.0f, 0.0001f);
+
+    // White (S=0, V=1)
+    iaConvert::convertRGBtoHSV(iaColor3f::white, hsv);
+    IAUX_EXPECT_NEAR(hsv._g, 0.0f, 0.0001f);
+    IAUX_EXPECT_NEAR(hsv._b, 1.0f, 0.0001f);
+    iaConvert::convertHSVtoRGB(hsv, rgb);
+    IAUX_EXPECT_NEAR(rgb._r, 1.0f, 0.0001f);
+    IAUX_EXPECT_NEAR(rgb._g, 1.0f, 0.0001f);
+    IAUX_EXPECT_NEAR(rgb._b, 1.0f, 0.0001f);
+
+    // Pure primary & secondary colors round-trip
+    const iaColor3f colors[] = {
+        iaColor3f::red,
+        iaColor3f::green,
+        iaColor3f::blue,
+        iaColor3f::yellow,
+        iaColor3f::cyan,
+        iaColor3f::magenta,
+        iaColor3f::gray
+    };
+    for (const auto &c : colors)
+    {
+        iaConvert::convertRGBtoHSV(c, hsv);
+        iaConvert::convertHSVtoRGB(hsv, rgb);
+        IAUX_EXPECT_NEAR(rgb._r, c._r, 0.001f);
+        IAUX_EXPECT_NEAR(rgb._g, c._g, 0.001f);
+        IAUX_EXPECT_NEAR(rgb._b, c._b, 0.001f);
+    }
+}
+
+IAUX_TEST(ConvertTests, MatrixFloatDoubleRoundTrip)
+{
+    iaMatrixf mf;
+    for (int i = 0; i < 16; ++i)
+    {
+        mf[i] = static_cast<float32>(i - 7) * 0.5f;
+    }
+
+    iaMatrixd md;
+    iaConvert::convert(mf, md);
+    for (int i = 0; i < 16; ++i)
+    {
+        IAUX_EXPECT_NEAR(md[i], static_cast<float64>(mf[i]), 0.000001);
+    }
+
+    iaMatrixf mfBack;
+    iaConvert::convert(md, mfBack);
+    for (int i = 0; i < 16; ++i)
+    {
+        IAUX_EXPECT_NEAR(mfBack[i], mf[i], 0.000001f);
+    }
+}

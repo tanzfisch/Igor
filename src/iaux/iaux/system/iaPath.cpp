@@ -309,7 +309,7 @@ namespace iaux
 
 #ifdef IGOR_LINUX
         if (_path.getLength() == 1 &&
-            _path[1] == IGOR_PATHSEPARATOR)
+            _path[0] == IGOR_PATHSEPARATOR)
         {
             return true;
         }

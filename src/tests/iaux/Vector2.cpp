@@ -161,3 +161,58 @@ IAUX_TEST(Vector2Tests, Product)
 	a *= iaVector2d(10, 2);
 	IAUX_EXPECT_EQUAL(a, iaVector2d(5, 0));
 }
+IAUX_TEST(Vector2Tests, ArithmeticAndCompoundOperators)
+{
+    iaVector2d a(2.0, -3.0);
+    iaVector2d b(4.0, 5.0);
+
+    IAUX_EXPECT_EQUAL(a + b, iaVector2d(6.0, 2.0));
+    IAUX_EXPECT_EQUAL(a - b, iaVector2d(-2.0, -8.0));
+    IAUX_EXPECT_EQUAL(a * 3.0, iaVector2d(6.0, -9.0));
+    IAUX_EXPECT_EQUAL(iaVector2d(6.0, -9.0) / 3.0, a);
+
+    iaVector2d acc = a;
+    acc += b;
+    IAUX_EXPECT_EQUAL(acc, iaVector2d(6.0, 2.0));
+    acc -= b;
+    IAUX_EXPECT_EQUAL(acc, a);
+    acc *= 2.0;
+    IAUX_EXPECT_EQUAL(acc, iaVector2d(4.0, -6.0));
+    acc /= 2.0;
+    IAUX_EXPECT_EQUAL(acc, a);
+    acc *= b;
+    IAUX_EXPECT_EQUAL(acc, iaVector2d(8.0, -15.0));
+
+    // Self-assignment
+    acc = acc;
+    IAUX_EXPECT_EQUAL(acc, iaVector2d(8.0, -15.0));
+}
+
+IAUX_TEST(Vector2Tests, IndexZeroNegateLerpAndEdgeCases)
+{
+    iaVector2d zero;
+    IAUX_EXPECT_TRUE(zero.zero());
+    IAUX_EXPECT_NEAR(zero.distance(zero), 0.0, 1e-9);
+    // Normalizing zero vector must not produce NaN
+    zero.normalize();
+    IAUX_EXPECT_TRUE(zero.zero());
+
+    iaVector2d v(3.0, -4.0);
+    IAUX_EXPECT_FALSE(v.zero());
+    IAUX_EXPECT_EQUAL(v[0], 3.0);
+    IAUX_EXPECT_EQUAL(v[1], -4.0);
+    v[0] = 5.0;
+    IAUX_EXPECT_EQUAL(v._x, 5.0);
+    const iaVector2d &cv = v;
+    IAUX_EXPECT_EQUAL(cv[0], 5.0);
+    IAUX_EXPECT_EQUAL(cv[1], -4.0);
+    IAUX_EXPECT_EQUAL(cv.getData()[1], -4.0);
+
+    v.negate();
+    IAUX_EXPECT_EQUAL(v, iaVector2d(-5.0, 4.0));
+    IAUX_EXPECT_TRUE(v != iaVector2d(5.0, 4.0));
+
+    iaVector2d l = lerp(iaVector2d(0.0, 10.0), iaVector2d(10.0, 20.0), 0.25);
+    IAUX_EXPECT_NEAR(l._x, 2.5, 1e-9);
+    IAUX_EXPECT_NEAR(l._y, 12.5, 1e-9);
+}

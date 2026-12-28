@@ -148,7 +148,8 @@ IAUX_TEST(RectangleTests, Setter)
 IAUX_TEST(RectangleTests, AssignmentOperator)
 {
 	iaRectanglei rectangle1(iaVector2i(1, 2), iaVector2i(3, 4));
-	iaRectanglei rectangle2 = rectangle1;
+	iaRectanglei rectangle2;
+	rectangle2 = rectangle1;
 
 	IAUX_EXPECT_EQUAL(rectangle2._x, 1);
 	IAUX_EXPECT_EQUAL(rectangle2._y, 2);
@@ -310,7 +311,8 @@ IAUX_TEST(RectangleTests, SetterF)
 IAUX_TEST(RectangleTests, AssignmentOperatorF)
 {
 	iaRectanglef rectangle1(iaVector2f(1, 2), iaVector2f(3, 4));
-	iaRectanglef rectangle2 = rectangle1;
+	iaRectanglef rectangle2;
+	rectangle2 = rectangle1;
 
 	IAUX_EXPECT_EQUAL(rectangle2._x, 1);
 	IAUX_EXPECT_EQUAL(rectangle2._y, 2);
@@ -326,4 +328,30 @@ IAUX_TEST(RectangleTests, CompareRectanglesF)
 
 	IAUX_EXPECT_EQUAL(rectangle1, rectangle2);
 	IAUX_EXPECT_NOT_EQUAL(rectangle1, rectangle3);
+}
+IAUX_TEST(RectangleTests, EdgeCases)
+{
+    // Zero-size rectangle at negative origin
+    iaRectangled zeroRect(-5.0, -10.0, 0.0, 0.0);
+    IAUX_EXPECT_EQUAL(zeroRect.getLeft(), -5.0);
+    IAUX_EXPECT_EQUAL(zeroRect.getRight(), -5.0);
+    IAUX_EXPECT_EQUAL(zeroRect.getTop(), -10.0);
+    IAUX_EXPECT_EQUAL(zeroRect.getBottom(), -10.0);
+    IAUX_EXPECT_EQUAL(zeroRect.getCenter(), iaVector2d(-5.0, -10.0));
+    IAUX_EXPECT_EQUAL(zeroRect.getSize(), iaVector2d(0.0, 0.0));
+
+    // Negative adjust deltas
+    iaRectanglei rect(10, 20, 30, 40);
+    rect.adjust(-5, -10, -15, -20);
+    IAUX_EXPECT_EQUAL(rect, iaRectanglei(5, 10, 15, 20));
+
+    // Self-assignment
+    rect = rect;
+    IAUX_EXPECT_EQUAL(rect, iaRectanglei(5, 10, 15, 20));
+
+    // Single-field inequality checks
+    IAUX_EXPECT_NOT_EQUAL(rect, iaRectanglei(6, 10, 15, 20));
+    IAUX_EXPECT_NOT_EQUAL(rect, iaRectanglei(5, 11, 15, 20));
+    IAUX_EXPECT_NOT_EQUAL(rect, iaRectanglei(5, 10, 16, 20));
+    IAUX_EXPECT_NOT_EQUAL(rect, iaRectanglei(5, 10, 15, 21));
 }
