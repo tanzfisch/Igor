@@ -27,6 +27,27 @@
 
 namespace igor
 {
+    static const std::unordered_map<iaString, iAnyType> s_typeMap = {
+        {iAny::toString(iAnyType::Bool), iAnyType::Bool},
+        {iAny::toString(iAnyType::uint8), iAnyType::uint8},
+        {iAny::toString(iAnyType::int8), iAnyType::int8},
+        {iAny::toString(iAnyType::uint16), iAnyType::uint16},
+        {iAny::toString(iAnyType::int16), iAnyType::int16},
+        {iAny::toString(iAnyType::uint32), iAnyType::uint32},
+        {iAny::toString(iAnyType::int32), iAnyType::int32},
+        {iAny::toString(iAnyType::uint64), iAnyType::uint64},
+        {iAny::toString(iAnyType::int64), iAnyType::int64},
+        {iAny::toString(iAnyType::float32), iAnyType::float32},
+        {iAny::toString(iAnyType::float64), iAnyType::float64},
+        {iAny::toString(iAnyType::std_string), iAnyType::std_string},
+        {iAny::toString(iAnyType::iaString), iAnyType::iaString},
+        {iAny::toString(iAnyType::iaVector2f), iAnyType::iaVector2f},
+        {iAny::toString(iAnyType::iaVector2d), iAnyType::iaVector2d},
+        {iAny::toString(iAnyType::iaVector3f), iAnyType::iaVector3f},
+        {iAny::toString(iAnyType::iaVector3d), iAnyType::iaVector3d},
+        {iAny::toString(iAnyType::iaVector4f), iAnyType::iaVector4f},
+        {iAny::toString(iAnyType::iaVector4d), iAnyType::iaVector4d}};
+
     static void readAnimation(iEntityPtr entity, const json &componentJson)
     {
         iAnimationComponent *component = new iAnimationComponent();
@@ -65,20 +86,87 @@ namespace igor
 
     static void writeUserData(json &componentJson, iUserDataComponent *component)
     {
-        const auto userData = component->getData();
+        const auto &userData = component->getData();
 
-        json mimeDataJson = json::array();
+        json dataJson = json::array();
 
         for (const auto &pair : userData.getData())
         {
-            mimeDataJson.push_back({
+            const iAnyType type = pair.second.getType();
+            json valueJson;
+
+            switch (type)
+            {
+            case iAnyType::Bool:
+                valueJson = pair.second.getValue<bool>();
+                break;
+            case iAnyType::uint8:
+                valueJson = pair.second.getValue<uint8>();
+                break;
+            case iAnyType::int8:
+                valueJson = pair.second.getValue<int8>();
+                break;
+            case iAnyType::uint16:
+                valueJson = pair.second.getValue<uint16>();
+                break;
+            case iAnyType::int16:
+                valueJson = pair.second.getValue<int16>();
+                break;
+            case iAnyType::uint32:
+                valueJson = pair.second.getValue<uint32>();
+                break;
+            case iAnyType::int32:
+                valueJson = pair.second.getValue<int32>();
+                break;
+            case iAnyType::uint64:
+                valueJson = pair.second.getValue<uint64>();
+                break;
+            case iAnyType::int64:
+                valueJson = pair.second.getValue<int64>();
+                break;
+            case iAnyType::float32:
+                valueJson = pair.second.getValue<float32>();
+                break;
+            case iAnyType::float64:
+                valueJson = pair.second.getValue<float64>();
+                break;
+            case iAnyType::std_string:
+                valueJson = pair.second.getValue<std::string>();
+                break;
+            case iAnyType::iaString:
+                valueJson = pair.second.getValue<iaString>();
+                break;
+            case iAnyType::iaVector2f:
+                valueJson = pair.second.getValue<iaVector2f>();
+                break;
+            case iAnyType::iaVector2d:
+                valueJson = pair.second.getValue<iaVector2d>();
+                break;
+            case iAnyType::iaVector3f:
+                valueJson = pair.second.getValue<iaVector3f>();
+                break;
+            case iAnyType::iaVector3d:
+                valueJson = pair.second.getValue<iaVector3d>();
+                break;
+            case iAnyType::iaVector4f:
+                valueJson = pair.second.getValue<iaVector4f>();
+                break;
+            case iAnyType::iaVector4d:
+                valueJson = pair.second.getValue<iaVector4d>();
+                break;
+            default:
+                con_err("unsupported user data type " << iAny::toString(type));
+                continue;
+            }
+
+            dataJson.push_back({
                 {"key", pair.first},
-                {"type", toString(pair.second.getType())},
-                {"value", pair.second.toString()}
+                {"type", iAny::toString(type)},
+                {"value", valueJson}
             });
         }
 
-        componentJson["data"] = mimeDataJson;
+        componentJson["data"] = dataJson;
     }
 
     static void readUserData(iEntityPtr entity, const json &componentJson)
@@ -86,17 +174,90 @@ namespace igor
         iUserDataComponent *component = new iUserDataComponent();
         entity->addComponent(component);
 
-        if (!componentJson.contains("userData"))
+        if (!componentJson.contains("data"))
         {
             return;
         }
 
-        auto &mimeData = component->getData();
+        auto &userData = component->getData();
 
-        const auto mimeDataJson = componentJson["userData"];
-        for (const auto &dataJson : mimeDataJson)
+        const auto &dataJson = componentJson["data"];
+        for (const auto &entryJson : dataJson)
         {
-            // TODO
+            const iaString key = entryJson["key"].get<iaString>();
+            const iaString typeName = entryJson["type"].get<iaString>();
+            const auto &valueJson = entryJson["value"];
+
+            auto iter = s_typeMap.find(typeName);
+            if (iter == s_typeMap.end())
+            {
+                con_err("unsupported user data type "" << typeName << """);
+                continue;
+            }
+
+            switch (iter->second)
+            {
+            case iAnyType::Bool:
+                userData.setParameter(key, valueJson.get<bool>());
+                break;
+            case iAnyType::uint8:
+                userData.setParameter(key, valueJson.get<uint8>());
+                break;
+            case iAnyType::int8:
+                userData.setParameter(key, valueJson.get<int8>());
+                break;
+            case iAnyType::uint16:
+                userData.setParameter(key, valueJson.get<uint16>());
+                break;
+            case iAnyType::int16:
+                userData.setParameter(key, valueJson.get<int16>());
+                break;
+            case iAnyType::uint32:
+                userData.setParameter(key, valueJson.get<uint32>());
+                break;
+            case iAnyType::int32:
+                userData.setParameter(key, valueJson.get<int32>());
+                break;
+            case iAnyType::uint64:
+                userData.setParameter(key, valueJson.get<uint64>());
+                break;
+            case iAnyType::int64:
+                userData.setParameter(key, valueJson.get<int64>());
+                break;
+            case iAnyType::float32:
+                userData.setParameter(key, valueJson.get<float32>());
+                break;
+            case iAnyType::float64:
+                userData.setParameter(key, valueJson.get<float64>());
+                break;
+            case iAnyType::std_string:
+                userData.setParameter(key, valueJson.get<std::string>());
+                break;
+            case iAnyType::iaString:
+                userData.setParameter(key, valueJson.get<iaString>());
+                break;
+            case iAnyType::iaVector2f:
+                userData.setParameter(key, valueJson.get<iaVector2f>());
+                break;
+            case iAnyType::iaVector2d:
+                userData.setParameter(key, valueJson.get<iaVector2d>());
+                break;
+            case iAnyType::iaVector3f:
+                userData.setParameter(key, valueJson.get<iaVector3f>());
+                break;
+            case iAnyType::iaVector3d:
+                userData.setParameter(key, valueJson.get<iaVector3d>());
+                break;
+            case iAnyType::iaVector4f:
+                userData.setParameter(key, valueJson.get<iaVector4f>());
+                break;
+            case iAnyType::iaVector4d:
+                userData.setParameter(key, valueJson.get<iaVector4d>());
+                break;
+            default:
+                con_err("unsupported user data type "" << typeName << """);
+                break;
+            }
         }
     }
 
@@ -353,7 +514,7 @@ namespace igor
             {"spriteRender", readSpriteRender},
             {"script", readScript},
             {"velocity", readVelocity},
-            {"mimeData", readUserData},
+            {"userData", readUserData},
             {"meshReference", readMeshReference}};
 
         const iaString entityName = entityJson["name"].get<iaString>();
@@ -446,12 +607,12 @@ namespace igor
                 continue;
             }
 
-            iUserDataComponentPtr mimeData = dynamic_cast<iUserDataComponentPtr>(component);
-            if (mimeData != nullptr)
+            iUserDataComponentPtr userData = dynamic_cast<iUserDataComponentPtr>(component);
+            if (userData != nullptr)
             {
                 json componentJson;
                 componentJson["componentType"] = "userData";
-                writeUserData(componentJson, mimeData);
+                writeUserData(componentJson, userData);
                 componentsJson.push_back(componentJson);
                 continue;
             }

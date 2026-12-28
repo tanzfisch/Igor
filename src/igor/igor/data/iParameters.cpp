@@ -30,9 +30,35 @@ namespace igor
         }
     }
 
+    void iParameters::clear()
+    {
+        _parameters.clear();
+    }
+
     void iParameters::setParameter(const iaString &name, const iAny &value)
     {
         _parameters[name] = value;
+    }
+
+    void iParameters::removeParameter(const iaString &name)
+    {
+        auto iter = _parameters.find(name);
+        if (iter != _parameters.end())
+        {
+            _parameters.erase(iter);
+        }
+    }
+
+    void iParameters::renameParameter(const iaString &oldName, const iaString &newName)
+    {
+        if (hasParameter(newName) ||
+            !hasParameter(oldName))
+        {
+            return;
+        }
+
+        _parameters[newName] = _parameters[oldName];
+        removeParameter(oldName);
     }
 
     const iAny &iParameters::getParameter(const iaString &name, const iAny &defaultValue) const
@@ -75,7 +101,7 @@ namespace igor
 
         for (const auto &param : parameters.getData())
         {
-            stream << std::right << std::setw(40) << param.first << " | " << param.second << " (" << toString(param.second.getType()) << ")" << std::endl
+            stream << std::right << std::setw(40) << param.first << " | " << param.second << " (" << iAny::toString(param.second.getType()) << ")" << std::endl
                    << __IGOR_LOGGING_TAB__;
         }
 

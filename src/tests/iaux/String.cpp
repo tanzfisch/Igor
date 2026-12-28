@@ -136,8 +136,8 @@ IAUX_TEST(StringTests, ToString)
     IAUX_EXPECT_EQUAL(iaString::toString(100, 8), L"144");
     IAUX_EXPECT_EQUAL(iaString::toString(100, 16), L"64");
     IAUX_EXPECT_EQUAL(iaString::toString(-100), L"-100");
-    IAUX_EXPECT_EQUAL(iaString::toString(-10.23), L"-10.2300");
-    IAUX_EXPECT_EQUAL(iaString::toString(-10.234567, 3), L"-10.234");
+    IAUX_EXPECT_EQUAL(iaString::toString(-10.23), L"-10.23");
+    IAUX_EXPECT_EQUAL(iaString::toString(-10.234567, 3), L"-10.235");
 }
 
 IAUX_TEST(StringTests, Match)

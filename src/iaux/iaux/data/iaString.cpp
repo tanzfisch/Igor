@@ -19,6 +19,9 @@
 #include <cstring>
 #include <memory>
 #include <regex>
+#include <iomanip>
+#include <limits>
+#include <sstream>
 
 namespace iaux
 {
@@ -1200,44 +1203,33 @@ namespace iaux
 
     iaString iaString::toString(float32 value, int afterpoint)
     {
-        return toString(static_cast<float64>(value), afterpoint);
+        std::ostringstream stream;
+        if (afterpoint < 0)
+        {
+            stream << std::setprecision(std::numeric_limits<float32>::max_digits10) << value;
+        }
+        else
+        {
+            stream << std::fixed << std::setprecision(afterpoint) << value;
+        }
+
+        return iaString(stream.str().c_str());
     }
 
     // Converts a floating point number to string.
     iaString iaString::toString(float64 value, int afterpoint)
     {
-        iaString result;
-        float64 n = value;
-
-        if (value < 0)
+        std::ostringstream stream;
+        if (afterpoint < 0)
         {
-            result += "-";
-            n = abs(n);
+            stream << std::setprecision(std::numeric_limits<float64>::max_digits10) << value;
+        }
+        else
+        {
+            stream << std::fixed << std::setprecision(afterpoint) << value;
         }
 
-        // Extract integer part
-        int ipart = (int)n;
-
-        // Extract floating part
-        float64 fpart = n - static_cast<float64>(ipart);
-
-        // convert integer part to string
-        result += intToStrInternal(ipart, 0);
-
-        // check for display option after point
-        if (afterpoint != 0)
-        {
-            result += '.'; // add dot
-
-            // Get the value of fraction part upto given no.
-            // of points after dot. The third parameter is needed
-            // to handle cases like 233.007
-            fpart = fpart * pow(10, afterpoint);
-
-            result += intToStrInternal((int)fpart, afterpoint);
-        }
-
-        return result;
+        return iaString(stream.str().c_str());
     }
 
     bool iaString::toBool(const iaString &text)

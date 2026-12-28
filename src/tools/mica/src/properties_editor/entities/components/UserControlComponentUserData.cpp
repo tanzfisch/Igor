@@ -8,13 +8,13 @@
 #include <igor/data/iAny.h>
 
 static const std::vector<iaString> s_selectionTexts = {
-    toString(iAnyType::Bool),
-    toString(iAnyType::int64),
-    toString(iAnyType::float64),
-    toString(iAnyType::iaString),
-    toString(iAnyType::iaVector2d),
-    toString(iAnyType::iaVector3d),
-    toString(iAnyType::iaVector4d)};
+    iAny::toString(iAnyType::Bool),
+    iAny::toString(iAnyType::int64),
+    iAny::toString(iAnyType::float64),
+    iAny::toString(iAnyType::iaString),
+    iAny::toString(iAnyType::iaVector2d),
+    iAny::toString(iAnyType::iaVector3d),
+    iAny::toString(iAnyType::iaVector4d)};
 
 static const std::vector<iAnyType> s_selectionTypes = {
     iAnyType::Bool,
@@ -44,6 +44,7 @@ void UserControlComponentUserData::onInit()
     addButton->getClickEvent().add(iClickDelegate(this, &UserControlComponentUserData::onClickAdd));
 
     _dataLayout = new iWidgetBoxLayout(iWidgetBoxLayoutType::Vertical, _layout);
+    _dataLayout->setVerticalAlignment(iVerticalAlignment::Top);
     _dataLayout->setHorizontalAlignment(iHorizontalAlignment::Stretch);
 }
 
@@ -84,7 +85,7 @@ void UserControlComponentUserData::onDialogClosed(iDialogPtr source)
 
     int index = 0;
     iaString newKey = "parameter";
-    while(component->hasValue(newKey + iaString::toString(index)))
+    while (component->hasValue(newKey + iaString::toString(index)))
     {
         index++;
     }
@@ -96,30 +97,127 @@ void UserControlComponentUserData::onDialogClosed(iDialogPtr source)
 
 void UserControlComponentUserData::emptyUI()
 {
+    _parameterControls.clear();
     _dataLayout->clear();
     new iWidgetSpacer(100, 40, true, _dataLayout);
 }
 
-void UserControlComponentUserData::onUpdateUI()
+void UserControlComponentUserData::onKeyDelete(iWidgetPtr source)
 {
+    if (source->getWidgetType() != iWidgetType::iWidgetButton)
+    {
+        return;
+    }
+
+    iWidgetButtonPtr widget = static_cast<iWidgetButtonPtr>(source);
+    const auto &key = widget->getUserData().getValue<iaString>();
+
     iEntityScenePtr scene = iEntitySystemModule::getInstance().getScene(_sceneID);
     if (scene == nullptr)
     {
-        emptyUI();
         return;
     }
 
     iEntityPtr entity = scene->getEntity(_entityID);
     if (entity == nullptr)
     {
-        emptyUI();
         return;
     }
 
     iUserDataComponentPtr component = entity->getComponent<iUserDataComponent>();
     if (component == nullptr)
     {
-        emptyUI();
+        return;
+    }
+
+    auto &parameters = component->getData();
+    parameters.removeParameter(key);
+
+    refresh();
+}
+
+void UserControlComponentUserData::onRefresh()
+{
+    onUpdateUI();
+}
+
+void UserControlComponentUserData::onParameterChanged(iWidgetPtr source)
+{
+    if (_ignoreUpdate || source->getWidgetType() != iWidgetType::iUserControlParameter)
+    {
+        return;
+    }
+
+    auto control = static_cast<iUserControlParameterPtr>(source);
+    const auto oldKey = control->getUserData().getValue<iaString>();
+    const auto newKey = control->getName();
+
+    if (newKey.isEmpty())
+    {
+        _ignoreUpdate = true;
+        control->setName(oldKey);
+        _ignoreUpdate = false;
+        return;
+    }
+
+    iEntityScenePtr scene = iEntitySystemModule::getInstance().getScene(_sceneID);
+    if (scene == nullptr)
+    {
+        return;
+    }
+
+    iEntityPtr entity = scene->getEntity(_entityID);
+    if (entity == nullptr)
+    {
+        return;
+    }
+
+    iUserDataComponentPtr component = entity->getComponent<iUserDataComponent>();
+    if (component == nullptr)
+    {
+        return;
+    }
+
+    auto &parameters = component->getData();
+    if (oldKey != newKey)
+    {
+        if (parameters.hasParameter(newKey))
+        {
+            _ignoreUpdate = true;
+            control->setName(oldKey);
+            _ignoreUpdate = false;
+            return;
+        }
+
+        parameters.renameParameter(oldKey, newKey);
+        control->setUserData(newKey);
+        refresh();
+    }
+    else
+    {
+        parameters.setParameter(newKey, control->getValue());
+    }
+}
+
+void UserControlComponentUserData::onUpdateUI()
+{
+    emptyUI();
+
+    iEntityScenePtr scene = iEntitySystemModule::getInstance().getScene(_sceneID);
+    if (scene == nullptr)
+    {
+        return;
+    }
+
+    iEntityPtr entity = scene->getEntity(_entityID);
+    if (entity == nullptr)
+    {
+        return;
+    }
+
+    iUserDataComponentPtr component = entity->getComponent<iUserDataComponent>();
+    if (component == nullptr)
+    {
         return;
     }
 
@@ -130,129 +228,17 @@ void UserControlComponentUserData::onUpdateUI()
     {
         auto parameterLayout = new iWidgetBoxLayout(iWidgetBoxLayoutType::Horizontal, _dataLayout);
 
-        auto nameTextEdit = new iWidgetLineTextEdit(parameterLayout);
-        nameTextEdit->setText(pair.first);
-        nameTextEdit->setMinWidth(MICA_REGULAR_LABEL_SIZE);
-        //nameTextEdit->get
-        auto typeLabel = new iWidgetLabel(parameterLayout);
-        typeLabel->setText(toString(pair.second.getType()));
-        typeLabel->setMinWidth(MICA_REGULAR_LABEL_SIZE);
+        auto parameterControl = new iUserControlParameter(pair.second.getType(), parameterLayout);
+        parameterControl->setName(pair.first);
+        parameterControl->setValue(pair.second);
+        parameterControl->setUserData(pair.first);
+        parameterControl->getChangeEvent().add(iChangeDelegate(this, &UserControlComponentUserData::onParameterChanged));
+        _parameterControls.push_back(parameterControl);
 
-        iWidgetPtr dataWidget = nullptr;
-
-        switch (pair.second.getType())
-        {
-        case iAnyType::Bool:
-        {
-            auto widget = new iWidgetCheckBox(parameterLayout);
-            widget->setChecked(pair.second.getValue<bool>());
-            dataWidget = widget;
-            break;
-        }
-
-        case iAnyType::uint8:
-        {
-            auto widget = new iWidgetLineTextEdit(parameterLayout);
-            widget->setText(iaString::toString(pair.second.getValue<uint8>()));
-            dataWidget = widget;
-            break;
-        }
-
-        case iAnyType::int8:
-        {
-            auto widget = new iWidgetLineTextEdit(parameterLayout);
-            widget->setText(iaString::toString(pair.second.getValue<int8>()));
-            break;
-        }
-
-        case iAnyType::uint16:
-        {
-            auto widget = new iWidgetLineTextEdit(parameterLayout);
-            widget->setText(iaString::toString(pair.second.getValue<int8>()));
-            dataWidget = widget;
-            break;
-        }
-
-        case iAnyType::int16:
-        {
-            auto widget = new iWidgetLineTextEdit(parameterLayout);
-            widget->setText(iaString::toString(pair.second.getValue<int8>()));
-            dataWidget = widget;
-            break;
-        }
-
-        case iAnyType::uint32:
-        {
-            auto widget = new iWidgetLineTextEdit(parameterLayout);
-            widget->setText(iaString::toString(pair.second.getValue<int8>()));
-            dataWidget = widget;
-            break;
-        }
-
-        case iAnyType::int32:
-        {
-            auto widget = new iWidgetLineTextEdit(parameterLayout);
-            widget->setText(iaString::toString(pair.second.getValue<int8>()));
-            dataWidget = widget;
-            break;
-        }
-
-        case iAnyType::uint64:
-        {
-            auto widget = new iWidgetLineTextEdit(parameterLayout);
-            widget->setText(iaString::toString(pair.second.getValue<int8>()));
-            dataWidget = widget;
-            break;
-        }
-
-        case iAnyType::int64:
-        {
-            auto widget = new iWidgetLineTextEdit(parameterLayout);
-            widget->setText(iaString::toString(pair.second.getValue<int8>()));
-            dataWidget = widget;
-            break;
-        }
-
-        case iAnyType::float32:
-            break;
-        case iAnyType::float64:
-            break;
-        case iAnyType::std_string:
-            break;
-        case iAnyType::iaString:
-            break;
-        case iAnyType::iaVector2f:
-            break;
-        case iAnyType::iaVector2d:
-            break;
-        case iAnyType::iaVector2i:
-            break;
-        case iAnyType::iaVector2I:
-            break;
-        case iAnyType::iaVector3f:
-            break;
-        case iAnyType::iaVector3d:
-            break;
-        case iAnyType::iaVector3i:
-            break;
-        case iAnyType::iaVector3I:
-            break;
-        case iAnyType::iaVector4f:
-            break;
-        case iAnyType::iaVector4d:
-            break;
-        case iAnyType::iaVector4i:
-            break;
-        case iAnyType::iaVector4I:
-            break;
-        };
-
-        if (dataWidget != nullptr)
-        {
-            dataWidget->setUserData(pair.second.getType());
-        }
-
-        auto valueTextEdit = new iWidgetTextEdit(parameterLayout);
+        auto deletebutton = new iWidgetButton(parameterLayout);
+        deletebutton->setIcon("igor_icon_delete");
+        deletebutton->setUserData(pair.first);
+        deletebutton->getClickEvent().add(iClickDelegate(this, &UserControlComponentUserData::onKeyDelete));
     }
 
     _ignoreUpdate = false;
@@ -283,7 +269,13 @@ void UserControlComponentUserData::onUpdateComponent()
         return;
     }
 
-    // TODO
+    auto &parameters = component->getData();
+    parameters.clear();
+
+    for (auto control : _parameterControls)
+    {
+        parameters.setParameter(control->getName(), control->getValue());
+    }
 }
 
 void UserControlComponentUserData::onDestroyComponent(iEntityPtr entity)

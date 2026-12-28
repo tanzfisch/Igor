@@ -63,6 +63,10 @@ private:
      */
     iWidgetBoxLayoutPtr _dataLayout;
 
+    /*! parameter controls
+     */
+    std::vector<iUserControlParameterPtr> _parameterControls;
+
     /*! data type selection dialog
     */
     std::unique_ptr<iDialogDecisionBox> _typeSelectionDialog;
@@ -84,6 +88,18 @@ private:
     /*! handle on dialog closed
     */
     void onDialogClosed(iDialogPtr source);
+
+    /*! parameter key or value changed
+    */
+    void onParameterChanged(iWidgetPtr source);
+
+    /*! parameter key delete
+    */
+    void onKeyDelete(iWidgetPtr source);
+
+    /*! handle ui refresh
+    */
+    void onRefresh() override;
 };
 
 #endif // USERCONTROL_COMPONENT_USER_DATA_H

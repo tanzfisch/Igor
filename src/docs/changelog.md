@@ -7,6 +7,7 @@ Changelog                           {#changelog}
 - #460 mica splash screen
 - added special handling of const char* in iAny forcing it to convert to iaString
 - replaced long time ago depricated texture2D in all shaders
+- #461 full support for user data component in Mica
 
 0.46.0
 ------

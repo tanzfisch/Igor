@@ -70,13 +70,11 @@ namespace igor
         iaVector4f,
         iaVector4d,
         iaVector4i,
-        iaVector4I
+        iaVector4I,
+        iItemPath,
+        iResourceID,
+        iaUUID
     };
-
-    /*! \returns name of given enum value
-    \param value the given value
-    */
-    iaString IGOR_API toString(const iAnyType &type);
 
     /*! a wrapper for std::any that is aware of igor types
      */
@@ -126,6 +124,15 @@ namespace igor
         \param type the given type
         */
         static std::any getAny(const iAnyType &type);
+
+        /*! \returns true if contains value
+        */
+        bool hasValue() const;
+
+        /*! \returns name of given enum value
+        \param value the given value
+        */
+        static iaString toString(const iAnyType &type);
 
     private:
         /*! data
