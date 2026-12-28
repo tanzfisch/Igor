@@ -35,6 +35,7 @@
 #include <iaux/data/iaString.h>
 
 #include <any>
+#include <type_traits>
 
 namespace igor
 {

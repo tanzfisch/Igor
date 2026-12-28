@@ -5,6 +5,7 @@ Changelog                           {#changelog}
 ------
 
 - #460 mica splash screen
+- added special handling of const char* in iAny forcing it to convert to iaString
 
 0.46.0
 ------
