@@ -160,11 +160,42 @@ void UserControlComponentUserData::onParameterChanged(iWidgetPtr source)
         return;
     }
 
-    onUpdateComponent();
+    iEntityScenePtr scene = iEntitySystemModule::getInstance().getScene(_sceneID);
+    if (scene == nullptr)
+    {
+        return;
+    }
 
+    iEntityPtr entity = scene->getEntity(_entityID);
+    if (entity == nullptr)
+    {
+        return;
+    }
+
+    iUserDataComponentPtr component = entity->getComponent<iUserDataComponent>();
+    if (component == nullptr)
+    {
+        return;
+    }
+
+    auto &parameters = component->getData();
     if (oldKey != newKey)
     {
+        if (parameters.hasParameter(newKey))
+        {
+            _ignoreUpdate = true;
+            control->setName(oldKey);
+            _ignoreUpdate = false;
+            return;
+        }
+
+        parameters.renameParameter(oldKey, newKey);
+        control->setUserData(newKey);
         refresh();
+    }
+    else
+    {
+        parameters.setParameter(newKey, control->getValue());
     }
 }
 

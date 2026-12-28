@@ -445,18 +445,18 @@ namespace iaux
         /*! transforms a float to a iaString
 
         \param value the float value
-        \param afterPoint defines how many digits after the point
+        \param afterPoint defines how many digits after the point (-1 for full precision)
         \returns the string
         */
-        static iaString toString(float64 value, int afterPoint = 4);
+        static iaString toString(float64 value, int afterPoint = -1);
 
         /*! transforms a float to a iaString
 
         \param value the float value
-        \param afterPoint defines how many digits after the point
+        \param afterPoint defines how many digits after the point (-1 for full precision)
         \returns the string
         */
-        static iaString toString(float32 value, int afterPoint = 4);
+        static iaString toString(float32 value, int afterPoint = -1);
 
         /*! transforms a 2d vector to a iaString
 
