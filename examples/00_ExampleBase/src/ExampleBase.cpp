@@ -58,7 +58,7 @@ ExampleBase::ExampleBase(iWindowPtr window, const iaString &name, bool createBas
         _standardFont = iTextureFont::create(iResourceManager::getInstance().loadResource<iTexture>("igor_font_default"));
 
         // prepare igor logo
-        iParameters param({{IGOR_RESOURCE_PARAM_ALIAS, iaString("igor_texture_logo")},
+        iParameters param({{IGOR_RESOURCE_PARAM_ALIAS, "igor_texture_logo"},
                            {IGOR_RESOURCE_PARAM_TYPE, IGOR_RESOURCE_TEXTURE},
                            {IGOR_RESOURCE_PARAM_TEXTURE_BUILD_MODE, iTextureBuildMode::Normal}});
         _igorLogo = iResourceManager::getInstance().loadResource<iTexture>(param);

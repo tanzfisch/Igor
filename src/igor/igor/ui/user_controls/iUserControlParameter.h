@@ -56,7 +56,7 @@ namespace igor
 
         /*! \returns value
          */
-        const iAny &getValue() const;
+        const iAny getValue() const;
 
         /*! sets value
         */
@@ -73,6 +73,19 @@ namespace igor
         void setName(const iaString &name);
 
     private:
+
+        /*! value widget
+        */
+        iWidgetPtr _valueWidget = nullptr;
+
+        /*! type of data
+        */
+        iAnyType _type = iAnyType::Unknown;
+
+        /*! name text edit field
+        */
+        iWidgetLineTextEditPtr _nameTextEdit = nullptr;
+
         /*! initializes the gui
          */
         void onInitUI(const iAnyType &type);
