@@ -97,6 +97,7 @@ void UserControlComponentUserData::onDialogClosed(iDialogPtr source)
 
 void UserControlComponentUserData::emptyUI()
 {
+    _parameterControls.clear();
     _dataLayout->clear();
     new iWidgetSpacer(100, 40, true, _dataLayout);
 }
@@ -140,39 +141,31 @@ void UserControlComponentUserData::onRefresh()
     onUpdateUI();
 }
 
-void UserControlComponentUserData::onKeyChanged(iWidgetPtr source)
+void UserControlComponentUserData::onParameterChanged(iWidgetPtr source)
 {
-    if (source->getWidgetType() != iWidgetType::iWidgetLineTextEdit)
+    if (_ignoreUpdate || source->getWidgetType() != iWidgetType::iUserControlParameter)
     {
         return;
     }
 
-    iWidgetLineTextEditPtr widget = static_cast<iWidgetLineTextEditPtr>(source);
-
-    const auto &oldKey = widget->getUserData().getValue<iaString>();
-    const auto newKey = widget->getText();
-
-    if (oldKey == newKey)
-    {
-        return;
-    }
+    auto control = static_cast<iUserControlParameterPtr>(source);
+    const auto oldKey = control->getUserData().getValue<iaString>();
+    const auto newKey = control->getName();
 
     if (newKey.isEmpty())
     {
-        widget->setText(oldKey);
+        _ignoreUpdate = true;
+        control->setName(oldKey);
+        _ignoreUpdate = false;
         return;
     }
 
     onUpdateComponent();
 
-    refresh();
-}
-
-void UserControlComponentUserData::onValueChanged(iWidgetPtr source)
-{
-    onUpdateComponent();
-
-    refresh();
+    if (oldKey != newKey)
+    {
+        refresh();
+    }
 }
 
 void UserControlComponentUserData::onUpdateUI()
@@ -204,91 +197,12 @@ void UserControlComponentUserData::onUpdateUI()
     {
         auto parameterLayout = new iWidgetBoxLayout(iWidgetBoxLayoutType::Horizontal, _dataLayout);
 
-        auto nameTextEdit = new iWidgetLineTextEdit(parameterLayout);
-        nameTextEdit->setText(pair.first);
-        nameTextEdit->setUserData(pair.first);
-        nameTextEdit->setMinWidth(MICA_REGULAR_LABEL_SIZE);
-        nameTextEdit->getChangeEvent().add(iChangeDelegate(this, &UserControlComponentUserData::onKeyChanged));
-
-        auto typeLabel = new iWidgetLabel(parameterLayout);
-        typeLabel->setText(toString(pair.second.getType()));
-        typeLabel->setMinWidth(MICA_REGULAR_LABEL_SIZE);
-
-        iWidgetPtr dataWidget = nullptr;
-
-        switch (pair.second.getType())
-        {
-        case iAnyType::Bool:
-        {
-            auto widget = new iWidgetCheckBox(parameterLayout);
-            widget->setChecked(pair.second.getValue<bool>());
-            dataWidget = widget;
-            break;
-        }
-
-        case iAnyType::int64:
-        {
-            auto widget = new iWidgetLineTextEdit(parameterLayout);
-            widget->setText(iaString::toString(pair.second.getValue<int64>()));
-            dataWidget = widget;
-            break;
-        }
-
-        case iAnyType::float64:
-        {
-            auto widget = new iWidgetLineTextEdit(parameterLayout);
-            widget->setText(iaString::toString(pair.second.getValue<float64>()));
-            dataWidget = widget;
-            break;
-        }
-
-        case iAnyType::iaString:
-        {
-            auto widget = new iWidgetLineTextEdit(parameterLayout);
-            widget->setText(pair.second.getValue<iaString>());
-            dataWidget = widget;
-            break;
-        }
-
-        case iAnyType::iaVector2d:
-        {
-            auto widget = new iUserControlVector(2, parameterLayout);
-            const auto vec = pair.second.getValue<iaVector2d>();
-            widget->setValue(0, vec._x);
-            widget->setValue(1, vec._y);
-            dataWidget = widget;
-            break;
-        }
-
-        case iAnyType::iaVector3d:
-        {
-            auto widget = new iUserControlVector(3, parameterLayout);
-            const auto vec = pair.second.getValue<iaVector3d>();
-            widget->setValue(0, vec._x);
-            widget->setValue(1, vec._y);
-            widget->setValue(2, vec._z);
-            dataWidget = widget;
-            break;
-        }
-
-        case iAnyType::iaVector4d:
-        {
-            auto widget = new iUserControlVector(4, parameterLayout);
-            const auto vec = pair.second.getValue<iaVector4d>();
-            widget->setValue(0, vec._x);
-            widget->setValue(1, vec._y);
-            widget->setValue(2, vec._z);
-            widget->setValue(3, vec._w);
-            dataWidget = widget;
-            break;
-        }
-        };
-
-        if (dataWidget != nullptr)
-        {
-            dataWidget->setUserData(pair.second.getType());
-            dataWidget->getChangeEvent().add(iChangeDelegate(this, &UserControlComponentUserData::onValueChanged));
-        }
+        auto parameterControl = new iUserControlParameter(pair.second.getType(), parameterLayout);
+        parameterControl->setName(pair.first);
+        parameterControl->setValue(pair.second);
+        parameterControl->setUserData(pair.first);
+        parameterControl->getChangeEvent().add(iChangeDelegate(this, &UserControlComponentUserData::onParameterChanged));
+        _parameterControls.push_back(parameterControl);
 
         auto deletebutton = new iWidgetButton(parameterLayout);
         deletebutton->setIcon("igor_icon_delete");
@@ -327,66 +241,9 @@ void UserControlComponentUserData::onUpdateComponent()
     auto &parameters = component->getData();
     parameters.clear();
 
-    for (const auto layout : _dataLayout->getChildren())
+    for (auto control : _parameterControls)
     {
-        const auto &children = layout->getChildren();
-        iWidgetLabelPtr label = static_cast<iWidgetLabelPtr>(children[0]);
-        const auto key = label->getText();
-        const iAnyType &type = children[2]->getUserData().getValue<iAnyType>();
-        switch (type)
-        {
-        case iAnyType::Bool:
-        {
-            iWidgetCheckBoxPtr widget = static_cast<iWidgetCheckBoxPtr>(children[2]);
-            parameters.setParameter(key, widget->isChecked());
-            break;
-        }
-
-        case iAnyType::int64:
-        {
-            iWidgetLineTextEditPtr widget = static_cast<iWidgetLineTextEditPtr>(children[2]);
-            parameters.setParameter(key, iaString::toInt(widget->getText()));
-            break;
-        }
-
-        case iAnyType::float64:
-        {
-            iWidgetLineTextEditPtr widget = static_cast<iWidgetLineTextEditPtr>(children[2]);
-            parameters.setParameter(key, iaString::toFloat(widget->getText()));
-            break;
-        }
-
-        case iAnyType::iaString:
-        {
-            iWidgetLineTextEditPtr widget = static_cast<iWidgetLineTextEditPtr>(children[2]);
-            parameters.setParameter(key, widget->getText());
-            break;
-        }
-
-        case iAnyType::iaVector2d:
-        {
-            iUserControlVectorPtr widget = static_cast<iUserControlVectorPtr>(children[2]);
-            iaVector2d vec(widget->getValue(0), widget->getValue(1));
-            parameters.setParameter(key, vec);
-            break;
-        }
-
-        case iAnyType::iaVector3d:
-        {
-            iUserControlVectorPtr widget = static_cast<iUserControlVectorPtr>(children[2]);
-            iaVector3d vec(widget->getValue(0), widget->getValue(1), widget->getValue(2));
-            parameters.setParameter(key, vec);
-            break;
-        }
-
-        case iAnyType::iaVector4d:
-        {
-            iUserControlVectorPtr widget = static_cast<iUserControlVectorPtr>(children[2]);
-            iaVector4d vec(widget->getValue(0), widget->getValue(1), widget->getValue(2), widget->getValue(3));
-            parameters.setParameter(key, vec);
-            break;
-        }
-        }
+        parameters.setParameter(control->getName(), control->getValue());
     }
 }
 
