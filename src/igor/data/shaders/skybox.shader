@@ -38,7 +38,7 @@ uniform sampler2D igor_matTexture0;
 
 void main()
 {
-    out_color.rgba = texture2D(igor_matTexture0, VertexTexCoord).rgba;
+    out_color.rgba = texture(igor_matTexture0, VertexTexCoord).rgba;
 }
 ]]>
             </Fragment>

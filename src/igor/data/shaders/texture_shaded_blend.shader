@@ -45,7 +45,7 @@ layout (binding = 0) uniform sampler2D u_textures[32];
 void main()
 {
 	vec4 texColor = VertexColor;
-	texColor *= texture2D(u_textures[int(TexUnit)], TexCoord);
+	texColor *= texture(u_textures[int(TexUnit)], TexCoord);
 
 	if (texColor.a == 0.0)
 	{

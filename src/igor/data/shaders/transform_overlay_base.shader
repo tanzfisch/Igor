@@ -73,16 +73,16 @@ void main()
 	if(N.y > 0)
 	{
 		// top
-		diffuseTextureColor0 = texture2D(igor_matTexture0, P.xz * scale).rgb * texSelector.y;
+		diffuseTextureColor0 = texture(igor_matTexture0, P.xz * scale).rgb * texSelector.y;
 	}
 	else 
 	{
 		// bottom
-		diffuseTextureColor0 = texture2D(igor_matTexture2, P.xz * scale).rgb * texSelector.y; 
+		diffuseTextureColor0 = texture(igor_matTexture2, P.xz * scale).rgb * texSelector.y; 
 	}
 	
-	vec3 diffuseTextureColor1 = texture2D(igor_matTexture1, P.yz * scale).rgb * texSelector.x; 
-	vec3 diffuseTextureColor2 = texture2D(igor_matTexture1, P.xy * scale).rgb * texSelector.z;
+	vec3 diffuseTextureColor1 = texture(igor_matTexture1, P.yz * scale).rgb * texSelector.x; 
+	vec3 diffuseTextureColor2 = texture(igor_matTexture1, P.xy * scale).rgb * texSelector.z;
 	
 	vec3 diffuseTextureColor = diffuseTextureColor0 + diffuseTextureColor1 + diffuseTextureColor2;
 	
