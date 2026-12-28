@@ -194,3 +194,80 @@ IAUX_TEST(TransformTests, FloatTransform)
     IAUX_EXPECT_NEAR(mid._scale._z, 2.5f, 1e-5f);
     IAUX_EXPECT_NEAR(mid._orientation.norm(), 1.0f, 1e-5f);
 }
+
+IAUX_TEST(TransformTests, MultiplyAssign)
+{
+    iaTransformd a(
+        iaVector3d(1.0, 2.0, 3.0),
+        iaQuaterniond::fromAxisAngle(iaVector3d(0.0, 1.0, 0.0), M_PI * 0.5),
+        iaVector3d(2.0, 2.0, 2.0));
+    const iaTransformd b(
+        iaVector3d(4.0, -5.0, 6.0),
+        iaQuaterniond::fromAxisAngle(iaVector3d(1.0, 0.0, 0.0), M_PI * 0.25),
+        iaVector3d(0.5, 0.5, 0.5));
+
+    const iaTransformd expected = a * b;
+    a *= b;
+
+    IAUX_EXPECT_NEAR(a._position._x, expected._position._x, 1e-12);
+    IAUX_EXPECT_NEAR(a._position._y, expected._position._y, 1e-12);
+    IAUX_EXPECT_NEAR(a._position._z, expected._position._z, 1e-12);
+    IAUX_EXPECT_NEAR(a._orientation._w, expected._orientation._w, 1e-12);
+    IAUX_EXPECT_NEAR(a._orientation._x, expected._orientation._x, 1e-12);
+    IAUX_EXPECT_NEAR(a._orientation._y, expected._orientation._y, 1e-12);
+    IAUX_EXPECT_NEAR(a._orientation._z, expected._orientation._z, 1e-12);
+    IAUX_EXPECT_NEAR(a._scale._x, expected._scale._x, 1e-12);
+    IAUX_EXPECT_NEAR(a._scale._y, expected._scale._y, 1e-12);
+    IAUX_EXPECT_NEAR(a._scale._z, expected._scale._z, 1e-12);
+}
+
+IAUX_TEST(TransformTests, Inequality)
+{
+    const iaTransformd base(
+        iaVector3d(1.0, 2.0, 3.0),
+        iaQuaterniond::fromAxisAngle(iaVector3d(0.0, 0.0, 1.0), 0.5),
+        iaVector3d(2.0, 3.0, 4.0));
+
+    iaTransformd same = base;
+    IAUX_EXPECT_FALSE(base != same);
+    IAUX_EXPECT_TRUE(base == same);
+
+    iaTransformd diffPos = base;
+    diffPos._position._x = 9.0;
+    IAUX_EXPECT_TRUE(base != diffPos);
+    IAUX_EXPECT_FALSE(base == diffPos);
+
+    iaTransformd diffRot = base;
+    diffRot._orientation = iaQuaterniond::fromAxisAngle(iaVector3d(1.0, 0.0, 0.0), 0.5);
+    IAUX_EXPECT_TRUE(base != diffRot);
+    IAUX_EXPECT_FALSE(base == diffRot);
+
+    iaTransformd diffScale = base;
+    diffScale._scale._z = 99.0;
+    IAUX_EXPECT_TRUE(base != diffScale);
+    IAUX_EXPECT_FALSE(base == diffScale);
+}
+
+IAUX_TEST(TransformTests, SingleArgConstructor)
+{
+    const iaTransformd t(iaVector3d(3.0, -4.0, 5.0));
+    IAUX_EXPECT_EQUAL(t._position, iaVector3d(3.0, -4.0, 5.0));
+    IAUX_EXPECT_EQUAL(t._orientation, iaQuaterniond());
+    IAUX_EXPECT_EQUAL(t._scale, iaVector3d(1.0, 1.0, 1.0));
+}
+
+IAUX_TEST(TransformTests, EulerConstructor)
+{
+    iaVector3d pos(1.0, 2.0, 3.0);
+    iaVector3d euler(0.3, -0.5, 0.7);
+    iaVector3d scale(2.0, 3.0, 4.0);
+
+    iaTransformd fromEuler2(pos, euler);
+    iaTransformd expected2(pos, iaQuaterniond::fromEuler(euler));
+    IAUX_EXPECT_EQUAL(fromEuler2, expected2);
+
+    iaTransformd fromEuler3(pos, euler, scale);
+    iaTransformd expected3(pos, iaQuaterniond::fromEuler(euler), scale);
+    IAUX_EXPECT_EQUAL(fromEuler3, expected3);
+    IAUX_EXPECT_NEAR_MATRIX(fromEuler3.getMatrix(), expected3.getMatrix(), 1e-12);
+}

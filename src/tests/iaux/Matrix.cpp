@@ -2,6 +2,8 @@
 #include <iaux/test/iaTest.h>
 
 #include <iaux/math/iaMatrix.h>
+#include <iaux/math/iaQuaternion.h>
+#include <iaux/math/iaTransform.h>
 #include <iaux/math/iaRandomNumberGenerator.h>
 using namespace iaux;
 
@@ -352,4 +354,194 @@ IAUX_TEST(MatrixTests, ProjectionsLookAtAndGrammSchmidt)
     IAUX_EXPECT_NEAR(gs2._top.length(), 1.0, 1e-6);
     IAUX_EXPECT_NEAR(gs2._depth.length(), 1.0, 1e-6);
     IAUX_EXPECT_NEAR(gs2._right.dot(gs2._depth), 0.0, 1e-6);
+}
+
+IAUX_TEST(MatrixTests, GrammSchmidtSingleArg)
+{
+    const iaVector3d dirs[] = {
+        iaVector3d(0.0, 0.0, 1.0),
+        iaVector3d(0.0, 0.0, -1.0),
+        iaVector3d(0.2, 0.3, 0.9),
+        iaVector3d(1.0, 0.0, 0.0),
+        iaVector3d(0.0, 1.0, 0.0),
+        iaVector3d(1.0, 2.0, 0.1),
+    };
+
+    for (iaVector3d dir : dirs)
+    {
+        iaVector3d expectedDepth = dir;
+        expectedDepth.normalize();
+
+        iaMatrixd m;
+        m.grammSchmidt(dir);
+
+        IAUX_EXPECT_NEAR(m.determinant3x3(), 1.0, 1e-12);
+        IAUX_EXPECT_NEAR(m._right.length(), 1.0, 1e-12);
+        IAUX_EXPECT_NEAR(m._top.length(), 1.0, 1e-12);
+        IAUX_EXPECT_NEAR(m._depth.length(), 1.0, 1e-12);
+        IAUX_EXPECT_NEAR(m._right.dot(m._top), 0.0, 1e-12);
+        IAUX_EXPECT_NEAR(m._right.dot(m._depth), 0.0, 1e-12);
+        IAUX_EXPECT_NEAR(m._top.dot(m._depth), 0.0, 1e-12);
+        IAUX_EXPECT_NEAR(m._depth._x, expectedDepth._x, 1e-12);
+        IAUX_EXPECT_NEAR(m._depth._y, expectedDepth._y, 1e-12);
+        IAUX_EXPECT_NEAR(m._depth._z, expectedDepth._z, 1e-12);
+    }
+}
+
+IAUX_TEST(MatrixTests, ShearOverloads)
+{
+    iaMatrixd m1;
+    m1.shear(0.5, 1.5, 2.5);
+
+    iaMatrixd m2;
+    m2.shear(iaVector3d(2.5, 1.5, 0.5));
+
+    IAUX_EXPECT_NEAR(m1._right._y, 0.5, 1e-12);
+    IAUX_EXPECT_NEAR(m1._right._z, 1.5, 1e-12);
+    IAUX_EXPECT_NEAR(m1._top._z, 2.5, 1e-12);
+
+    for (int i = 0; i < 16; ++i)
+    {
+        IAUX_EXPECT_NEAR(m1[i], m2[i], 1e-12);
+    }
+}
+
+IAUX_TEST(MatrixTests, ComposeAndDecompose)
+{
+    auto expectMatrixNear = [this](const iaMatrixd &a, const iaMatrixd &b, float64 eps)
+    {
+        for (int i = 0; i < 16; ++i)
+        {
+            IAUX_EXPECT_NEAR(a[i], b[i], eps);
+        }
+    };
+
+    // Identity
+    {
+        iaMatrixd m;
+        iaVector3d pos, scale;
+        iaQuaterniond rot;
+        IAUX_EXPECT_TRUE(m.decompose(pos, rot, scale));
+        IAUX_EXPECT_NEAR(pos._x, 0.0, 1e-12);
+        IAUX_EXPECT_NEAR(pos._y, 0.0, 1e-12);
+        IAUX_EXPECT_NEAR(pos._z, 0.0, 1e-12);
+        IAUX_EXPECT_NEAR(scale._x, 1.0, 1e-12);
+        IAUX_EXPECT_NEAR(scale._y, 1.0, 1e-12);
+        IAUX_EXPECT_NEAR(scale._z, 1.0, 1e-12);
+        IAUX_EXPECT_NEAR(std::abs(dotProduct(rot, iaQuaterniond())), 1.0, 1e-12);
+    }
+
+    // Positive scales + diverse rotations (covering all 4 fromMatrix branches)
+    const iaQuaterniond rotations[] = {
+        iaQuaterniond(),
+        iaQuaterniond::fromAxisAngle(iaVector3d(1.0, 0.0, 0.0), M_PI * 0.5),
+        iaQuaterniond::fromAxisAngle(iaVector3d(1.0, 0.0, 0.0), M_PI),
+        iaQuaterniond::fromAxisAngle(iaVector3d(0.0, 1.0, 0.0), M_PI),
+        iaQuaterniond::fromAxisAngle(iaVector3d(0.0, 0.0, 1.0), M_PI),
+        iaQuaterniond::fromAxisAngle(iaVector3d(1.0, 2.0, 3.0), 1.23),
+        iaQuaterniond::fromEuler(0.4, -0.9, 1.7),
+    };
+
+    const iaVector3d scales[] = {
+        iaVector3d(1.0, 1.0, 1.0),
+        iaVector3d(2.5, 2.5, 2.5),
+        iaVector3d(0.5, 3.0, 7.25),
+    };
+
+    const iaVector3d testPos(10.5, -22.25, 3.75);
+
+    for (const auto &q : rotations)
+    {
+        for (const auto &s : scales)
+        {
+            iaMatrixd m;
+            m.compose(testPos, q, s);
+
+            // compose must match iaTransform::getMatrix()
+            const iaMatrixd fromTransform = iaTransformd(testPos, q, s).getMatrix();
+            expectMatrixNear(m, fromTransform, 1e-12);
+
+            iaVector3d outPos, outScale;
+            iaQuaterniond outRot;
+            IAUX_EXPECT_TRUE(m.decompose(outPos, outRot, outScale));
+
+            IAUX_EXPECT_NEAR(outPos._x, testPos._x, 1e-12);
+            IAUX_EXPECT_NEAR(outPos._y, testPos._y, 1e-12);
+            IAUX_EXPECT_NEAR(outPos._z, testPos._z, 1e-12);
+            IAUX_EXPECT_NEAR(outScale._x, s._x, 1e-12);
+            IAUX_EXPECT_NEAR(outScale._y, s._y, 1e-12);
+            IAUX_EXPECT_NEAR(outScale._z, s._z, 1e-12);
+            IAUX_EXPECT_NEAR(std::abs(dotProduct(outRot, q)), 1.0, 1e-12);
+
+            iaMatrixd recomposed;
+            recomposed.compose(outPos, outRot, outScale);
+            expectMatrixNear(recomposed, m, 1e-12);
+        }
+    }
+
+    // Negative scales / reflections must round-trip to the exact original matrix
+    const iaVector3d negScales[] = {
+        iaVector3d(-2.0, 3.0, 4.0),
+        iaVector3d(2.0, -3.0, 4.0),
+        iaVector3d(-2.0, -3.0, 4.0),
+        iaVector3d(-2.0, -3.0, -4.0),
+    };
+    const iaQuaterniond refRot = iaQuaterniond::fromEuler(0.6, -0.4, 1.1);
+    for (const auto &ns : negScales)
+    {
+        iaMatrixd m;
+        m.compose(testPos, refRot, ns);
+
+        iaVector3d outPos, outScale;
+        iaQuaterniond outRot;
+        IAUX_EXPECT_TRUE(m.decompose(outPos, outRot, outScale));
+        IAUX_EXPECT_NEAR(outRot.norm(), 1.0, 1e-12);
+
+        iaMatrixd recomposed;
+        recomposed.compose(outPos, outRot, outScale);
+        expectMatrixNear(recomposed, m, 1e-12);
+    }
+
+    // Singular / degenerate matrices return false
+    {
+        iaMatrixd zeroScale;
+        zeroScale.scale(0.0, 1.0, 1.0);
+        iaVector3d p, s;
+        iaQuaterniond r;
+        IAUX_EXPECT_FALSE(zeroScale.decompose(p, r, s));
+    }
+    {
+        iaMatrixd collinear;
+        collinear._right.set(1.0, 0.0, 0.0);
+        collinear._top.set(2.0, 0.0, 0.0);
+        collinear._depth.set(0.0, 0.0, 1.0);
+        iaVector3d p, s;
+        iaQuaterniond r;
+        IAUX_EXPECT_FALSE(collinear.decompose(p, r, s));
+    }
+    {
+        iaMatrixd zeroW3;
+        zeroW3._w3 = 0.0;
+        iaVector3d p, s;
+        iaQuaterniond r;
+        IAUX_EXPECT_FALSE(zeroW3.decompose(p, r, s));
+    }
+
+    // float32 instantiation
+    {
+        const iaVector3f posF(1.0f, -2.0f, 3.0f);
+        const iaQuaternionf rotF = iaQuaternionf::fromAxisAngle(iaVector3f(0.0f, 1.0f, 0.0f), 0.8f);
+        const iaVector3f scaleF(2.0f, 0.5f, 3.0f);
+        iaMatrixf mF;
+        mF.compose(posF, rotF, scaleF);
+        iaVector3f outPosF, outScaleF;
+        iaQuaternionf outRotF;
+        IAUX_EXPECT_TRUE(mF.decompose(outPosF, outRotF, outScaleF));
+        iaMatrixf recomposedF;
+        recomposedF.compose(outPosF, outRotF, outScaleF);
+        for (int i = 0; i < 16; ++i)
+        {
+            IAUX_EXPECT_NEAR(recomposedF[i], mF[i], 1e-5f);
+        }
+    }
 }

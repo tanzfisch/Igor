@@ -18,6 +18,14 @@ iaTransform<T>::iaTransform(const iaVector3<T> &position, const iaQuaternion<T> 
 }
 
 template <class T>
+iaTransform<T>::iaTransform(const iaVector3<T> &position, const iaVector3<T> &eulerOrientation, const iaVector3<T> &scale)
+{
+    _position = position;
+    _orientation = iaQuaternion<T>::fromEuler(eulerOrientation);
+    _scale = scale;
+}
+
+template <class T>
 void iaTransform<T>::set(const iaVector3<T> &position, const iaQuaternion<T> orientation, const iaVector3<T> &scale)
 {
     _position = position;
@@ -93,20 +101,7 @@ IGOR_INLINE bool iaTransform<T>::operator==(const iaTransform<T> &other) const
 template <class T>
 IGOR_INLINE bool iaTransform<T>::operator!=(const iaTransform<T> &other) const
 {
-    if (_position == other._position)
-    {
-        return false;
-    }
-    if (_orientation == other._orientation)
-    {
-        return false;
-    }
-    if (_scale == other._scale)
-    {
-        return false;
-    }
-
-    return true;
+    return !(*this == other);
 }
 
 template <class T>
@@ -124,9 +119,7 @@ IGOR_INLINE iaTransform<T> iaTransform<T>::operator*(const iaTransform<T> &other
 template <class T>
 IGOR_INLINE void iaTransform<T>::operator*=(const iaTransform<T> &other)
 {
-    iaTransform<T> transform;
-
-    (*this) = transform;
+    (*this) = (*this) * other;
 }
 
 template <class T>

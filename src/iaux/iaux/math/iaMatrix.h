@@ -40,6 +40,9 @@
 namespace iaux
 {
 
+	template <class T>
+	class iaQuaternion;
+
 	/*! right handed 4x4 Matrix
 
 	data by name
@@ -306,17 +309,38 @@ namespace iaux
 
 		/*! shears matrix in three axis
 
+		\warning Not advised to use; shearing can break the matrix for operations that assume a pure TRS transform (such as decompose).
+
 		\param vec the shear vector
 		*/
 		void shear(const iaVector3<T> &vec);
 
 		/*! shears matrix in three axis
 
+		\warning Not advised to use; shearing can break the matrix for operations that assume a pure TRS transform (such as decompose).
+
 		\param xy shear in xy plane
-		\param xz shear in yz plane
+		\param xz shear in xz plane
 		\param yz shear in yz plane
 		*/
 		void shear(T xy, T xz, T yz);
+
+		/*! composes this matrix from position, orientation and scale (T * R * S)
+
+		\param position the translation component
+		\param orientation the rotation component as quaternion
+		\param scale the scale component
+		*/
+		void compose(const iaVector3<T> &position, const iaQuaternion<T> &orientation, const iaVector3<T> &scale);
+
+		/*! decomposes this affine matrix into position, orientation and scale
+
+		\param[out] position the extracted translation component
+		\param[out] orientation the extracted rotation component as unit quaternion
+		\param[out] scale the extracted scale component
+		\returns true if decomposition succeeded, false if the matrix is singular or degenerate
+		*/
+		bool decompose(iaVector3<T> &position, iaQuaternion<T> &orientation, iaVector3<T> &scale) const;
 
 		/*! \returns pointer to the data
 		 */

@@ -150,6 +150,13 @@ namespace iaux
         */
         const iaMatrix<T> toMatrix() const;
 
+        /*! creates a unit quaternion from a 3x3 rotation matrix (upper-left of a 4x4 matrix)
+
+        \param matrix the rotation matrix
+        \returns the corresponding unit quaternion
+        */
+        static const iaQuaternion<T> fromMatrix(const iaMatrix<T> &matrix);
+
         /*! \returns true if both quaternions are equal
 
         \param other the right hand side quaternion

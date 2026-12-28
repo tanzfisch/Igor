@@ -2,6 +2,7 @@
 #include <iaux/test/iaTest.h>
 
 #include <iaux/math/iaMatrix2D.h>
+#include <sstream>
 using namespace iaux;
 
 #include <cstring>
@@ -290,4 +291,23 @@ IAUX_TEST(Matrix2DTests, EqualityAndInequality)
     IAUX_EXPECT_TRUE(f1 == f2);
     f2.translate(1.0f, 2.0f);
     IAUX_EXPECT_TRUE(f1 != f2);
+}
+
+IAUX_TEST(Matrix2DTests, StreamOperator)
+{
+    iaMatrix2D<float64> m;
+    for (int i = 0; i < 9; ++i)
+    {
+        m[i] = static_cast<float64>(i + 10);
+    }
+
+    std::wostringstream oss;
+    oss << m;
+    const std::wstring out = oss.str();
+
+    // _m[6] = 16.00 (appears once), _m[7] = 17.00 (must appear, not duplicated _m[6])
+    const auto pos16 = out.find(L"16.00");
+    IAUX_EXPECT_TRUE(pos16 != std::wstring::npos);
+    IAUX_EXPECT_TRUE(out.find(L"16.00", pos16 + 1) == std::wstring::npos);
+    IAUX_EXPECT_TRUE(out.find(L"17.00") != std::wstring::npos);
 }

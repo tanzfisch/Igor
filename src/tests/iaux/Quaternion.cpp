@@ -253,7 +253,7 @@ IAUX_TEST(QuaternionTests, ArithmeticAndScalarOps)
 
     iaQuaterniond neg = q1;
     neg.negate();
-    IAUX_EXPECT_EQUAL(neg, iaQuaterniond(1.0, -2.0, -3.0, -4.0));
+    IAUX_EXPECT_EQUAL(neg, iaQuaterniond(-1.0, -2.0, -3.0, -4.0));
 
     // Self-assignment
     q1 = q1;
@@ -372,4 +372,99 @@ IAUX_TEST(QuaternionTests, SlerpNonUnitQuaternions)
     // The input quaternions remain unchanged
     IAUX_EXPECT_NEAR(scaledA.norm(), 3.0, 1e-9);
     IAUX_EXPECT_NEAR(scaledB.norm(), 0.25, 1e-9);
+}
+
+IAUX_TEST(QuaternionTests, ToEulerGimbalLock)
+{
+    const float64 yaws[] = {M_PI * 0.5, -M_PI * 0.5};
+    const std::pair<float64, float64> pitchRolls[] = {
+        {0.7, 0.3},
+        {-1.1, 0.8},
+        {0.0, 1.2},
+        {2.1, -0.5},
+        {0.0, 0.0},
+    };
+
+    for (float64 yaw : yaws)
+    {
+        for (const auto &[pitch, roll] : pitchRolls)
+        {
+            const iaQuaterniond q = iaQuaterniond::fromEuler(pitch, yaw, roll);
+            const iaVector3d euler = q.toEuler();
+            const iaQuaterniond q2 = iaQuaterniond::fromEuler(euler);
+
+            const iaMatrixd m1 = q.toMatrix();
+            const iaMatrixd m2 = q2.toMatrix();
+            for (int i = 0; i < 16; ++i)
+            {
+                IAUX_EXPECT_NEAR(m1[i], m2[i], 1e-9);
+            }
+        }
+    }
+}
+
+IAUX_TEST(QuaternionTests, ToAxisAngleClampedW)
+{
+    iaVector3d axis;
+    float64 angle = -1.0;
+
+    // Slight floating-point drift past +1.0
+    const iaQuaterniond qPos(1.0 + 1e-12, 1e-4, 0.0, 0.0);
+    qPos.toAxisAngle(axis, angle);
+    IAUX_EXPECT_FALSE(std::isnan(angle));
+    IAUX_EXPECT_NEAR(angle, 0.0, 1e-9);
+    IAUX_EXPECT_NEAR(axis._x, 1.0, 1e-9);
+    IAUX_EXPECT_NEAR(axis._y, 0.0, 1e-9);
+    IAUX_EXPECT_NEAR(axis._z, 0.0, 1e-9);
+
+    // Slight floating-point drift past -1.0
+    const iaQuaterniond qNeg(-1.0 - 1e-12, 0.0, 1e-4, 0.0);
+    qNeg.toAxisAngle(axis, angle);
+    IAUX_EXPECT_FALSE(std::isnan(angle));
+    IAUX_EXPECT_NEAR(angle, 2.0 * M_PI, 1e-9);
+    IAUX_EXPECT_NEAR(axis._x, 0.0, 1e-9);
+    IAUX_EXPECT_NEAR(axis._y, 1.0, 1e-9);
+    IAUX_EXPECT_NEAR(axis._z, 0.0, 1e-9);
+}
+
+IAUX_TEST(QuaternionTests, FromMatrix)
+{
+    const iaQuaterniond cases[] = {
+        // Branch 1: trace > 0
+        iaQuaterniond(),
+        iaQuaterniond::fromAxisAngle(iaVector3d(1.0, 1.0, 1.0), M_PI / 3.0),
+        // Branch 2: m00 largest
+        iaQuaterniond::fromAxisAngle(iaVector3d(1.0, 0.0, 0.0), M_PI),
+        iaQuaterniond::fromAxisAngle(iaVector3d(1.0, 0.1, 0.05), 3.0),
+        // Branch 3: m11 largest
+        iaQuaterniond::fromAxisAngle(iaVector3d(0.0, 1.0, 0.0), M_PI),
+        iaQuaterniond::fromAxisAngle(iaVector3d(0.1, 1.0, 0.05), 3.0),
+        // Branch 4: m22 largest
+        iaQuaterniond::fromAxisAngle(iaVector3d(0.0, 0.0, 1.0), M_PI),
+        iaQuaterniond::fromAxisAngle(iaVector3d(0.05, 0.1, 1.0), 3.0),
+        // Arbitrary Euler rotations
+        iaQuaterniond::fromEuler(0.3, -1.2, 2.4),
+        iaQuaterniond::fromEuler(-2.1, 0.7, -0.9),
+    };
+
+    for (const auto &q : cases)
+    {
+        const iaMatrixd m = q.toMatrix();
+        const iaQuaterniond q2 = iaQuaterniond::fromMatrix(m);
+
+        IAUX_EXPECT_NEAR(q2.norm(), 1.0, 1e-12);
+        IAUX_EXPECT_NEAR(std::abs(dotProduct(q, q2)), 1.0, 1e-12);
+
+        const iaMatrixd m2 = q2.toMatrix();
+        for (int i = 0; i < 16; ++i)
+        {
+            IAUX_EXPECT_NEAR(m[i], m2[i], 1e-12);
+        }
+    }
+
+    // float32 instantiation
+    const iaQuaternionf qf = iaQuaternionf::fromAxisAngle(iaVector3f(1.0f, 2.0f, 3.0f), 1.1f);
+    const iaQuaternionf qf2 = iaQuaternionf::fromMatrix(qf.toMatrix());
+    IAUX_EXPECT_NEAR(qf2.norm(), 1.0f, 1e-5f);
+    IAUX_EXPECT_NEAR(std::abs(dotProduct(qf, qf2)), 1.0f, 1e-5f);
 }

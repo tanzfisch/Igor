@@ -44,7 +44,7 @@ namespace iaux
          */
         iaVector3<T> _position;
 
-        /*! orientation component with euler angles
+        /*! orientation component as quaternion
          */
         iaQuaternion<T> _orientation;
 
@@ -134,7 +134,15 @@ namespace iaux
         \param orientation the orientation component
         \param scale the scale component
         */
-        iaTransform(const iaVector3<T> &position, const iaQuaternion<T> orientation = iaVector3<T>(0.0, 0.0, 0.0), const iaVector3<T> &scale = iaVector3<T>(1.0, 1.0, 1.0));
+        iaTransform(const iaVector3<T> &position, const iaQuaternion<T> orientation = iaQuaternion<T>(), const iaVector3<T> &scale = iaVector3<T>(1.0, 1.0, 1.0));
+
+        /*! initializes the transform with given components using Euler angles for orientation
+
+        \param position translation component
+        \param eulerOrientation the orientation component as Euler angles (radians)
+        \param scale the scale component
+        */
+        iaTransform(const iaVector3<T> &position, const iaVector3<T> &eulerOrientation, const iaVector3<T> &scale = iaVector3<T>(1.0, 1.0, 1.0));
 
         /*! does nothing
          */

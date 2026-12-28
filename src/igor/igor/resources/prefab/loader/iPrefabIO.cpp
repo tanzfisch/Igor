@@ -293,7 +293,7 @@ namespace igor
             iaTransformd offset;
 
             offset._position = componentJson["offsetPosition"].get<iaVector3d>();
-            offset._orientation.fromEuler(componentJson["offsetOrientation"].get<iaVector3d>());
+            offset._orientation = iaQuaterniond::fromEuler(componentJson["offsetOrientation"].get<iaVector3d>());
             offset._scale = componentJson["offsetScale"].get<iaVector3d>();
 
             component->setOffset(offset);
