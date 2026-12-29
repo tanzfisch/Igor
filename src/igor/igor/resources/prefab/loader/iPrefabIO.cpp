@@ -502,7 +502,7 @@ namespace igor
     }
 
     void iPrefabIO::readEntity(iEntityScenePtr scene, const json &entityJson)
-    {
+    {        
         using ReadComponentFunc = std::function<void(iEntityPtr, const json &)>;
         const std::unordered_map<iaString, ReadComponentFunc> func = {
             {"transform", readTransform},
@@ -570,6 +570,7 @@ namespace igor
         {
             readEntity(scene, entityJson);
         }
+
         for (const auto &entityJson : entitiesJson)
         {
             connectEntity(scene, entityJson);
