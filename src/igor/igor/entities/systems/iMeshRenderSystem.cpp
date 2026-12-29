@@ -47,7 +47,7 @@ namespace igor
 		const auto &frustum = renderEngine->getFrustum();
 
 		// frustum culling
-		auto octree = scene->getOctree();
+		auto &octree = scene->getOctree();
 		iOctreed::Objects objects;
 		octree.query(frustum, objects);
 

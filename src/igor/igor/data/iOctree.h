@@ -38,13 +38,26 @@
 
 namespace igor
 {
-    /*! octree implementation
+    /*! loose octree implementation
+
+    Each node has a tight cube (used to partition object centers) and a loose cube
+    with the same center and half edge scaled by LOOSENESS (k = 2).
+
+    An object is stored in the deepest node whose tight cube contains its center
+    and whose loose cube contains its full sphere (radius <= (LOOSENESS - 1) * halfEdge).
+    Objects can therefore live in inner nodes as well as leaves. Objects whose center is
+    inside the root but whose sphere extends beyond the root's loose bounds are stored at
+    the root and are always tested during queries.
      */
     template <typename F>
     class IGOR_API_EXPORT_ONLY iOctree
     {
 
     public:
+        /*! looseness factor applied to each node's half edge for loose bounds
+         */
+        static constexpr F LOOSENESS = static_cast<F>(2);
+
         struct iOctreeNode;
 
         /*! octree object
@@ -83,11 +96,11 @@ namespace igor
              */
             std::shared_ptr<iOctreeNode> _children[8];
 
-            /*! node cube
+            /*! tight node cube
              */
             iAACube<F> _cube;
 
-            /*! octree objects
+            /*! octree objects stored at this node (inner nodes may hold objects too large to descend)
              */
             std::vector<std::shared_ptr<iOctreeObject>> _objects;
         };
@@ -108,13 +121,13 @@ namespace igor
 
         /*! insert object at given position
 
-        \param userData the user data
+        \param object the object to insert
         */
         void insert(const std::shared_ptr<iOctreeObject> object);
 
         /*! remove given object
 
-        \param userData the user data
+        \param object the object to remove
         */
         void remove(const std::shared_ptr<iOctreeObject> object);
 
@@ -155,7 +168,7 @@ namespace igor
         \param frustum the given frustum
         \param objects the resulting found objects
         */
-        void query(const iFrustumd &frustum, std::vector<std::shared_ptr<iOctreeObject>> &objects);
+        void query(const iFrustum<F> &frustum, std::vector<std::shared_ptr<iOctreeObject>> &objects);
 
         /*! clears the tree
          */
@@ -195,17 +208,10 @@ namespace igor
         /*! recursive insert new data implementation
 
         \param node the current node
-        \param userData the user data
-        \param depth variable to measure depth
+        \param object the object to insert
+        \param depth current depth in the tree
         */
-        void insertInternal(const std::shared_ptr<iOctreeNode> &node, const std::shared_ptr<iOctreeObject> object, uint32 &depth);
-
-        /*! removes user data
-
-        \param node the current node
-        \param userData the user data to remove
-        */
-        bool removeInternal(const std::shared_ptr<iOctreeNode> &node, const std::shared_ptr<iOctreeObject> object);
+        void insertInternal(const std::shared_ptr<iOctreeNode> &node, const std::shared_ptr<iOctreeObject> object, uint32 depth);
 
         /*! queries for user data within given sphere
 
@@ -229,7 +235,7 @@ namespace igor
         \param frustum the given frustum
         \param objects the resulting found user data
         */
-        void queryInternal(const std::shared_ptr<iOctreeNode> &node, const iFrustumd &frustum, std::vector<std::shared_ptr<iOctreeObject>> &objects);
+        void queryInternal(const std::shared_ptr<iOctreeNode> &node, const iFrustum<F> &frustum, std::vector<std::shared_ptr<iOctreeObject>> &objects);
 
         /*! split given node
 
@@ -248,6 +254,33 @@ namespace igor
         \param node the node to test
         */
         bool isLeaf(const std::shared_ptr<iOctreeNode> &node) const;
+
+        /*! \returns the loose cube for the given node
+
+        \param node the node to get loose bounds for
+        */
+        iAACube<F> getLooseCube(const std::shared_ptr<iOctreeNode> &node) const;
+
+        /*! \returns true if an object with the given radius fits inside the node's loose bounds
+
+        \param node the node to test
+        \param radius the object's radius
+        */
+        bool fitsInNode(const std::shared_ptr<iOctreeNode> &node, F radius) const;
+
+        /*! \returns true if an object with the given radius fits inside a child of the given node
+
+        \param node the parent node
+        \param radius the object's radius
+        */
+        bool fitsInChild(const std::shared_ptr<iOctreeNode> &node, F radius) const;
+
+        /*! \returns child index (0..7) for the given position within node
+
+        \param node the parent node
+        \param position the position to classify
+        */
+        uint32 getChildIndex(const std::shared_ptr<iOctreeNode> &node, const iaVector3<F> &position) const;
     };
 
 #include <igor/data/iOctree.inl>

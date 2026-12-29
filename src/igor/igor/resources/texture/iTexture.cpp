@@ -74,6 +74,8 @@ namespace igor
 
     uint32 iTexture::calcMipMapLevels(int32 width, int32 height)
     {
+        con_assert(width > 0 && height > 0, "invalid texture size " << width << "x" << height);
+
         return 1 + std::floor(std::log2(std::max(width, height)));
     }
 

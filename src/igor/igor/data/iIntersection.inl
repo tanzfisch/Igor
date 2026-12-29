@@ -59,25 +59,28 @@ template <typename T>
 bool iIntersection::inFrontOf(const iAACube<T> &cube, const iPlane<T> &plane)
 {
     const T distancePlanePoint = (plane._normal.dot(cube._center)) - plane._distance;
-    return distancePlanePoint > (-cube._halfEdgeLength * 3);
+
+    // how far the cube reaches along the plane normal (projected half extent)
+    const T extent = cube._halfEdgeLength * (std::abs(plane._normal._x) + std::abs(plane._normal._y) + std::abs(plane._normal._z));
+    return distancePlanePoint > -extent;
 }
 
 template <typename T>
 bool iIntersection::intersects(const iAACube<T> &cube, const iaSphere<T> &sphere)
 {
-    T maxDistance = cube._halfEdgeLength + sphere._radius;
+    // squared distance from the sphere center to the closest point on the cube
+    T distanceSquared = static_cast<T>(0);
 
-    if (abs(cube._center._x - sphere._center._x) < maxDistance)
+    for (int i = 0; i < 3; ++i)
     {
-        if (abs(cube._center._y - sphere._center._y) < maxDistance)
+        const T excess = std::abs(sphere._center[i] - cube._center[i]) - cube._halfEdgeLength;
+        if (excess > static_cast<T>(0))
         {
-            if (abs(cube._center._z - sphere._center._z) < maxDistance)
-            {
-                return true;
-            }
+            distanceSquared += excess * excess;
         }
     }
-    return false;
+
+    return distanceSquared <= sphere._radius * sphere._radius;
 }
 
 template <typename T>
@@ -119,11 +122,11 @@ bool iIntersection::intersects(const iAACube<T> &cube, const iFrustum<T> &frustu
 template <typename T>
 bool iIntersection::intersects(const iaVector3<T> &vec, const iAACube<T> &cube)
 {
-    if (abs(cube._center._x - vec._x) < cube._halfEdgeLength)
+    if (std::abs(cube._center._x - vec._x) <= cube._halfEdgeLength)
     {
-        if (abs(cube._center._y - vec._y) < cube._halfEdgeLength)
+        if (std::abs(cube._center._y - vec._y) <= cube._halfEdgeLength)
         {
-            if (abs(cube._center._z - vec._z) < cube._halfEdgeLength)
+            if (std::abs(cube._center._z - vec._z) <= cube._halfEdgeLength)
             {
                 return true;
             }
@@ -137,11 +140,11 @@ bool iIntersection::intersects(const iAACube<T> &cubeA, const iAACube<T> &cubeB)
 {
     T sum = cubeA._halfEdgeLength + cubeB._halfEdgeLength;
 
-    if (abs(cubeA._center._x - cubeB._center._x) < sum)
+    if (std::abs(cubeA._center._x - cubeB._center._x) <= sum)
     {
-        if (abs(cubeA._center._y - cubeB._center._y) < sum)
+        if (std::abs(cubeA._center._y - cubeB._center._y) <= sum)
         {
-            if (abs(cubeA._center._z - cubeB._center._z) < sum)
+            if (std::abs(cubeA._center._z - cubeB._center._z) <= sum)
             {
                 return true;
             }
@@ -156,11 +159,11 @@ bool iIntersection::intersects(const iAABox<T> &boxA, const iAABox<T> &boxB)
     iaVector3<T> sum = boxA._halfWidths;
     sum += boxB._halfWidths;
 
-    if (abs(boxA._center._x - boxB._center._x) < sum._x)
+    if (std::abs(boxA._center._x - boxB._center._x) <= sum._x)
     {
-        if (abs(boxA._center._y - boxB._center._y) < sum._y)
+        if (std::abs(boxA._center._y - boxB._center._y) <= sum._y)
         {
-            if (abs(boxA._center._z - boxB._center._z) < sum._z)
+            if (std::abs(boxA._center._z - boxB._center._z) <= sum._z)
             {
                 return true;
             }
@@ -264,7 +267,8 @@ template <typename T>
 bool iIntersection::intersects(const iaCircle<T> &circleA, const iaCircle<T> &circleB)
 {
     const T diffSq = circleA._center.distance2(circleB._center);
-    return diffSq <= circleA._radius * circleA._radius + circleB._radius * circleB._radius;
+    const T radiusSum = circleA._radius + circleB._radius;
+    return diffSq <= radiusSum * radiusSum;
 }
 
 template <typename T>
@@ -277,11 +281,11 @@ bool iIntersection::intersects(const iaVector2<T> &point, const iaCircle<T> &cir
 template <typename T>
 bool iIntersection::intersects(const iaVector3<T> &vec, const iAABox<T> &box)
 {
-    if (abs(box._center._x - vec._x) < box._halfWidths._x)
+    if (std::abs(box._center._x - vec._x) <= box._halfWidths._x)
     {
-        if (abs(box._center._y - vec._y) < box._halfWidths._y)
+        if (std::abs(box._center._y - vec._y) <= box._halfWidths._y)
         {
-            if (abs(box._center._z - vec._z) < box._halfWidths._z)
+            if (std::abs(box._center._z - vec._z) <= box._halfWidths._z)
             {
                 return true;
             }
@@ -293,13 +297,13 @@ bool iIntersection::intersects(const iaVector3<T> &vec, const iAABox<T> &box)
 template <typename T>
 bool iIntersection::intersects(const iPlane<T> &plane, const iRay<T> &ray, iaVector3<T> &intersection)
 {
-    T denom = plane._normal * ray.m_dir;
+    const T denom = plane._normal.dot(ray.m_dir);
     if (std::abs(denom) < 0.00001)
     {
         return false;
     }
 
-    T t = ((plane._normal * (plane._normal * plane._distance)) - (plane._normal * ray.m_pos)) / (plane._normal * ray.m_dir);
+    const T t = (plane._normal.dot(plane._normal * plane._distance) - plane._normal.dot(ray.m_pos)) / denom;
     intersection = ray.m_dir;
     intersection *= t;
     intersection += ray.m_pos;

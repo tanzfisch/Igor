@@ -37,13 +37,26 @@
 
 namespace igor
 {
-    /*! quadtree implementation
+    /*! loose quadtree implementation
+
+    Each node has a tight box (used to partition object centers) and a loose box
+    with the same center and dimensions scaled by LOOSENESS (k = 2).
+
+    An object is stored in the deepest node whose tight box contains its center
+    and whose loose box contains its full circle (radius <= (LOOSENESS - 1) * min(width, height) / 2).
+    Objects can therefore live in inner nodes as well as leaves. Objects whose center is
+    inside the root but whose circle extends beyond the root's loose bounds are stored at
+    the root and are always tested during queries.
      */
     template <typename F>
     class IGOR_API_EXPORT_ONLY iQuadtree
     {
 
     public:
+        /*! looseness factor applied to each node's dimensions for loose bounds
+         */
+        static constexpr F LOOSENESS = static_cast<F>(2);
+
         struct iQuadtreeNode;
 
         /*! quadtree object
@@ -82,11 +95,11 @@ namespace igor
              */
             std::shared_ptr<iQuadtreeNode> _children[4];
 
-            /*! node box
+            /*! tight node box
              */
             iaRectangle<F> _box;
 
-            /*! quadtree objects
+            /*! quadtree objects stored at this node (inner nodes may hold objects too large to descend)
              */
             std::vector<std::shared_ptr<iQuadtreeObject>> _objects;
         };
@@ -107,13 +120,13 @@ namespace igor
 
         /*! insert object at given position
 
-        \param userData the user data
+        \param object the object to insert
         */
         void insert(const std::shared_ptr<iQuadtreeObject> object);
 
         /*! remove given object
 
-        \param userData the user data
+        \param object the object to remove
         */
         void remove(const std::shared_ptr<iQuadtreeObject> object);
 
@@ -187,17 +200,10 @@ namespace igor
         /*! recursive insert new data implementation
 
         \param node the current node
-        \param userData the user data
-        \param depth variable to measure depth
+        \param object the object to insert
+        \param depth current depth in the tree
         */
-        void insertInternal(const std::shared_ptr<iQuadtreeNode> &node, const std::shared_ptr<iQuadtreeObject> object, uint32 &depth);
-
-        /*! removes user data
-
-        \param node the current node
-        \param userData the user data to remove
-        */
-        bool removeInternal(const std::shared_ptr<iQuadtreeNode> &node, const std::shared_ptr<iQuadtreeObject> object);
+        void insertInternal(const std::shared_ptr<iQuadtreeNode> &node, const std::shared_ptr<iQuadtreeObject> object, uint32 depth);
 
         /*! queries for user data within given circle
 
@@ -210,7 +216,7 @@ namespace igor
         /*! queries for user data within given rectangle
 
         \param node the current node
-        \param circle the given rectangle
+        \param rectangle the given rectangle
         \param objects the resulting found user data
         */
         void queryInternal(const std::shared_ptr<iQuadtreeNode> &node, const iaRectangle<F> &rectangle, std::vector<std::shared_ptr<iQuadtreeObject>> &objects);
@@ -232,6 +238,33 @@ namespace igor
         \param node the node to test
         */
         bool isLeaf(const std::shared_ptr<iQuadtreeNode> &node) const;
+
+        /*! \returns the loose box for the given node
+
+        \param node the node to get loose bounds for
+        */
+        iaRectangle<F> getLooseBox(const std::shared_ptr<iQuadtreeNode> &node) const;
+
+        /*! \returns true if an object with the given radius fits inside the node's loose bounds
+
+        \param node the node to test
+        \param radius the object's radius
+        */
+        bool fitsInNode(const std::shared_ptr<iQuadtreeNode> &node, F radius) const;
+
+        /*! \returns true if an object with the given radius fits inside a child of the given node
+
+        \param node the parent node
+        \param radius the object's radius
+        */
+        bool fitsInChild(const std::shared_ptr<iQuadtreeNode> &node, F radius) const;
+
+        /*! \returns child index (0..3) for the given position within node
+
+        \param node the parent node
+        \param position the position to classify
+        */
+        uint32 getChildIndex(const std::shared_ptr<iQuadtreeNode> &node, const iaVector2<F> &position) const;
     };
 
 #include <igor/data/iQuadtree.inl>
