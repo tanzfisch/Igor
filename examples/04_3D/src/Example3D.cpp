@@ -66,6 +66,32 @@ void Example3D::onEvent(iEvent &event)
     event.dispatch<iEventMouseMove>(IGOR_BIND_EVENT_FUNCTION(Example3D::onMouseMoveEvent));
     event.dispatch<iEventMouseWheel>(IGOR_BIND_EVENT_FUNCTION(Example3D::onMouseWheelEvent));
     event.dispatch<iEventKeyDown>(IGOR_BIND_EVENT_FUNCTION(Example3D::onKeyDown));
+    event.dispatch<iEventMouseKeyDown>(IGOR_BIND_EVENT_FUNCTION(Example3D::onMouseKeyDownEvent));
+    event.dispatch<iEventMouseKeyUp>(IGOR_BIND_EVENT_FUNCTION(Example3D::onMouseKeyUpEvent));
+}
+
+bool Example3D::onMouseKeyDownEvent(iEventMouseKeyDown &event)
+{
+    if (event.getKey() == iKeyCode::MouseLeft)
+    {
+        // hidden cursor is needed for pointer warps to work under XWayland
+        iMouse::getInstance().hideCursor(true);
+        iMouse::getInstance().setCenter();
+        return true;
+    }
+
+    return false;
+}
+
+bool Example3D::onMouseKeyUpEvent(iEventMouseKeyUp &event)
+{
+    if (event.getKey() == iKeyCode::MouseLeft)
+    {
+        iMouse::getInstance().hideCursor(false);
+        return true;
+    }
+
+    return false;
 }
 
 bool Example3D::onKeyDown(iEventKeyDown &event)

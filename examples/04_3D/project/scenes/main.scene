@@ -14,7 +14,7 @@
                         "clearColorActive": true,
                         "clearDepth": 1.0,
                         "clearDepthActive": true,
-                        "clipFar": 100.0,
+                        "clipFar": 10000.0,
                         "clipNear": 0.009999999776482582,
                         "componentType": "camera",
                         "fov": 45.0,
