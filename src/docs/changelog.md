@@ -8,6 +8,7 @@ Changelog                           {#changelog}
 - added special handling of const char* in iAny forcing it to convert to iaString
 - replaced long time ago depricated texture2D in all shaders
 - #461 full support for user data component in Mica
+- #462 more unit tests
 
 0.46.0
 ------
