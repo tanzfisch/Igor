@@ -13,16 +13,6 @@
 
 namespace igor
 {
-    static iaString getIndent(uint32 indentation)
-    {
-        iaString indent;
-        for (int i = 0; i < indentation; ++i)
-        {
-            indent += "    ";
-        }
-        return indent;
-    }
-
     iEntityPrintTraverser::iEntityPrintTraverser(bool verbose)
         : _verbose(verbose)
     {
@@ -31,7 +21,8 @@ namespace igor
 
     void iEntityPrintTraverser::preTraverse()
     {
-        _indentation = 0;
+        _prefixStack.clear();
+        _stream.str(L"");
         _stream.clear();
     }
 
@@ -76,39 +67,68 @@ namespace igor
         return result;
     }
 
+    /*! \returns true if given entity is the last child of it's parent (active children first, then inactive)
+     */
+    static bool isLastChild(iEntityPtr entity)
+    {
+        iEntityPtr parent = entity->hasParent() ? entity->getParent() : entity->getScene()->getRootEntity();
+        if (parent == nullptr)
+        {
+            return true;
+        }
+
+        const auto &inactiveChildren = parent->getInactiveChildren();
+        if (!inactiveChildren.empty())
+        {
+            return inactiveChildren.back() == entity;
+        }
+
+        const auto &children = parent->getChildren();
+        return !children.empty() && children.back() == entity;
+    }
+
     bool iEntityPrintTraverser::preOrderVisit(iEntityPtr entity)
     {
-        _stream << getIndent(_indentation) << " _______________________________________________________________" << std::endl;
-        _stream << getIndent(_indentation) << "| " << entity->getID() << " \"" << entity->getName() << "\" " << (entity->isActive() ? "Active" : "Inactive") << std::endl;
+        const iaString prefix = _prefixStack.empty() ? iaString() : _prefixStack.back();
+        const bool last = isLastChild(entity);
+        const iaString childPrefix = prefix + (last ? "    " : "|   ");
+        const bool hasChildren = !entity->getChildren().empty() || !entity->getInactiveChildren().empty();
+        const iaString detailPrefix = childPrefix + (hasChildren ? "|   " : "    ");
+
+        _stream << prefix << (last ? "`-- " : "|-- ")
+                << entity->getID() << " \"" << entity->getName() << "\" "
+                << (entity->isActive() ? "Active" : "Inactive")
+                << (entity->isHierarchyDirty() ? " Dirty" : " Clean") << std::endl;
 
         for (const auto &compType : entity->getComponentTypes())
         {
             auto component = entity->getComponent(compType);
             con_assert(component != nullptr, "zero pointer");
 
-            _stream << getIndent(_indentation) << "|  * " << cleanupTypeName(compType.name()) << " " << component->getID() << " " << component->getState() << std::endl;
+            _stream << detailPrefix << cleanupTypeName(compType.name()) << " " << component->getID() << " " << component->getState() << std::endl;
 
             if (_verbose)
             {
                 for (const auto &info : component->getInfo())
                 {
-                    con_endl(getIndent(_indentation) << "|        " << info);
+                    _stream << detailPrefix << "      " << info << std::endl;
                 }
             }
         }
 
-        _indentation++;
+        _prefixStack.push_back(childPrefix);
         return true;
     }
 
     void iEntityPrintTraverser::postOrderVisit(iEntityPtr entity)
     {
-        _indentation--;
+        con_assert(!_prefixStack.empty(), "prefix stack underflow");
+        _prefixStack.pop_back();
     }
 
     void iEntityPrintTraverser::postTraverse()
     {
-        con_assert(_indentation == 0, "invalid indentation");
+        con_assert(_prefixStack.empty(), "invalid indentation");
     }
 
     const iaString iEntityPrintTraverser::getOutput() const

@@ -109,8 +109,12 @@ bool ExampleBase::onKeyUp(iEventKeyUp &event)
         return true;
 
     case iKeyCode::F6:
-        con_err("currently there is no print tree for entities implemented");
-        return true;
+        {
+            iEntityPrintTraverser print;
+            print.traverse(iProject::getInstance().getRootScene());
+            con_endl("\n" << print.getOutput());
+            return true;
+        }
 
     case iKeyCode::F10:
         getView().setWireframeVisible(!getView().isWireframeVisible());
@@ -198,7 +202,7 @@ iaString ExampleBase::getHelpString()
                     "[ESC] Exit\n"
                     "[F1] Display this screen\n"
                     "[F3] Cycle profiler verbosity\n"
-                    "[F6] Print scene graph to console\n"
+                    "[F6] Print entities to terminal\n"
                     "[F10] Toggle wireframe\n"
                     "[F11] Toggle octree debug display\n"
                     "[F12] Toggle bounding box display\n";
