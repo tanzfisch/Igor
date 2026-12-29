@@ -187,11 +187,109 @@ IAUX_TEST(VoxelDataTests, Intersection)
 
 IAUX_TEST(VoxelDataTests, NonCubicDimensions)
 {
-    // pole index is z * _depth + x, and the pole array has _width * _depth entries
-    // (iVoxelData.cpp). With width != depth this reads and writes out of bounds, which can
-    // crash, so non-cubic sizes are not tested.
-    // The same index expression is used by getDensityPole and getMaterialPole.
+    // width 4, height 8, depth 6: all three dimensions differ
     iVoxelData data;
-    data.initData(4, 8, 4);
-    IAUX_EXPECT_EQUAL(data.getDepth(), 4);
+    data.initData(4, 8, 6);
+    IAUX_EXPECT_EQUAL(data.getWidth(), 4);
+    IAUX_EXPECT_EQUAL(data.getHeight(), 8);
+    IAUX_EXPECT_EQUAL(data.getDepth(), 6);
+
+    // every voxel gets its own value, so a wrong pole index shows up as a wrong value
+    auto densityAt = [](int64 x, int64 y, int64 z) -> uint8
+    {
+        return static_cast<uint8>(1 + x + 4 * y + 32 * z);
+    };
+    auto materialAt = [](int64 x, int64 y, int64 z) -> uint8
+    {
+        return static_cast<uint8>(200 - x - 4 * y - 32 * z);
+    };
+
+    for (int64 x = 0; x < 4; ++x)
+    {
+        for (int64 y = 0; y < 8; ++y)
+        {
+            for (int64 z = 0; z < 6; ++z)
+            {
+                data.setVoxelDensity(iaVector3I(x, y, z), densityAt(x, y, z));
+                data.setVoxelMaterial(iaVector3I(x, y, z), materialAt(x, y, z));
+            }
+        }
+    }
+
+    bool allMatch = true;
+    for (int64 x = 0; x < 4; ++x)
+    {
+        for (int64 y = 0; y < 8; ++y)
+        {
+            for (int64 z = 0; z < 6; ++z)
+            {
+                if (data.getVoxelDensity(iaVector3I(x, y, z)) != densityAt(x, y, z) ||
+                    data.getVoxelMaterial(iaVector3I(x, y, z)) != materialAt(x, y, z))
+                {
+                    allMatch = false;
+                }
+            }
+        }
+    }
+    IAUX_EXPECT_TRUE(allMatch);
+
+    // pole accessors address the same poles
+    bool polesMatch = true;
+    for (int64 x = 0; x < 4; ++x)
+    {
+        for (int64 z = 0; z < 6; ++z)
+        {
+            for (int64 y = 0; y < 8; ++y)
+            {
+                if (data.getDensityPole(x, z).getValue(static_cast<uint8>(y)) != densityAt(x, y, z) ||
+                    data.getMaterialPole(x, z).getValue(static_cast<uint8>(y)) != materialAt(x, y, z))
+                {
+                    polesMatch = false;
+                }
+            }
+        }
+    }
+    IAUX_EXPECT_TRUE(polesMatch);
+
+    // setVoxelPole writes a vertical range of one pole only
+    data.setVoxelPole(iaVector3I(3, 2, 5), 4, 250);
+    IAUX_EXPECT_EQUAL(data.getVoxelDensity(iaVector3I(3, 1, 5)), densityAt(3, 1, 5));
+    IAUX_EXPECT_EQUAL(data.getVoxelDensity(iaVector3I(3, 2, 5)), 250);
+    IAUX_EXPECT_EQUAL(data.getVoxelDensity(iaVector3I(3, 5, 5)), 250);
+    IAUX_EXPECT_EQUAL(data.getVoxelDensity(iaVector3I(3, 6, 5)), densityAt(3, 6, 5));
+    IAUX_EXPECT_EQUAL(data.getVoxelDensity(iaVector3I(2, 3, 5)), densityAt(2, 3, 5));
+    IAUX_EXPECT_EQUAL(data.getVoxelDensity(iaVector3I(3, 3, 4)), densityAt(3, 3, 4));
+
+    // copy keeps the dimensions and the values
+    iVoxelData copy;
+    data.getCopy(copy);
+    IAUX_EXPECT_EQUAL(copy.getWidth(), 4);
+    IAUX_EXPECT_EQUAL(copy.getHeight(), 8);
+    IAUX_EXPECT_EQUAL(copy.getDepth(), 6);
+    IAUX_EXPECT_EQUAL(copy.getVoxelDensity(iaVector3I(0, 7, 5)), densityAt(0, 7, 5));
+    IAUX_EXPECT_EQUAL(copy.getVoxelMaterial(iaVector3I(3, 0, 5)), materialAt(3, 0, 5));
+
+    // clear keeps the dimensions and resets every voxel to the clear value
+    data.setClearValue(3);
+    data.clear();
+    IAUX_EXPECT_EQUAL(data.getWidth(), 4);
+    IAUX_EXPECT_EQUAL(data.getHeight(), 8);
+    IAUX_EXPECT_EQUAL(data.getDepth(), 6);
+
+    bool allClear = true;
+    for (int64 x = 0; x < 4; ++x)
+    {
+        for (int64 y = 0; y < 8; ++y)
+        {
+            for (int64 z = 0; z < 6; ++z)
+            {
+                if (data.getVoxelDensity(iaVector3I(x, y, z)) != 3 ||
+                    data.getVoxelMaterial(iaVector3I(x, y, z)) != 3)
+                {
+                    allClear = false;
+                }
+            }
+        }
+    }
+    IAUX_EXPECT_TRUE(allClear);
 }
