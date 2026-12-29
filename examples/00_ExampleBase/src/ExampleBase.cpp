@@ -109,13 +109,7 @@ bool ExampleBase::onKeyUp(iEventKeyUp &event)
         return true;
 
     case iKeyCode::F6:
-    {
-        /*iNodeVisitorPrintTree printTree;
-        if (getScene() != nullptr)
-        {
-            printTree.printToConsole(getScene()->getRoot());
-        }*/
-    }
+        con_err("currently there is no print tree for entities implemented");
         return true;
 
     case iKeyCode::F10:
