@@ -1,27 +1,27 @@
 [
     {
         "alias": "example_texture_dirt",
-        "id": "0x01df458f75478c07",
+        "id": "01df-458f-7547-8c07",
         "source": "textures/dirt.png"
     },
     {
         "alias": "example_texture_grass",
-        "id": "0x1e37e69b09662bc5",
+        "id": "1e37-e69b-0966-2bc5",
         "source": "textures/grass.png"
     },
     {
         "alias": "example_material_voxel_terrain_directional_light",
-        "id": "0x432855e2f70bcd70",
+        "id": "4328-55e2-f70b-cd70",
         "source": "shaders/voxel_terrain_directional_light.shader"
     },
     {
         "alias": "example_texture_skybox_stars",
-        "id": "0x9a9c80439e25a7d2",
+        "id": "9a9c-8043-9e25-a7d2",
         "source": "textures/skyboxes/stars.png"
     },
     {
         "alias": "example_texture_rock",
-        "id": "0xb6ab30d9af192b74",
+        "id": "b6ab-30d9-af19-2b74",
         "source": "textures/rock.png"
     }
 ]

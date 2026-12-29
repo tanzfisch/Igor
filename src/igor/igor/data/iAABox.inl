@@ -31,11 +31,11 @@ void iAABox<T>::setMinMax(const iaVector3<T>& min, const iaVector3<T>& max)
 {
     _center = min;
     _center += max;
-    _center *= 0.5;
+    _center /= 2;
 
     _halfWidths = max;
     _halfWidths -= min;
-    _halfWidths *= 0.5;
+    _halfWidths /= 2;
 }
 
 template <class T>

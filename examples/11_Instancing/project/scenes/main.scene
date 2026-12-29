@@ -9,7 +9,7 @@
                     },
                     {
                         "componentType": "meshReference",
-                        "model": "0x0d930cfa6f049a1c"
+                        "model": "0d93-0cfa-6f04-9a1c"
                     },
                     {
                         "componentType": "octree"
@@ -42,7 +42,7 @@
                         }
                     }
                 ],
-                "id": "0xf2b235158a9450c6",
+                "id": "f2b2-3515-8a94-50c6",
                 "name": ""
             },
             {
@@ -53,7 +53,7 @@
                     },
                     {
                         "componentType": "meshReference",
-                        "model": "0x0d930cfa6f049a1c"
+                        "model": "0d93-0cfa-6f04-9a1c"
                     },
                     {
                         "componentType": "octree"
@@ -86,7 +86,7 @@
                         }
                     }
                 ],
-                "id": "0xb95cc09630ddb624",
+                "id": "b95c-c096-30dd-b624",
                 "name": ""
             },
             {
@@ -97,7 +97,7 @@
                     },
                     {
                         "componentType": "meshReference",
-                        "model": "0x0d930cfa6f049a1c"
+                        "model": "0d93-0cfa-6f04-9a1c"
                     },
                     {
                         "componentType": "octree"
@@ -130,7 +130,7 @@
                         }
                     }
                 ],
-                "id": "0x947bbfa7d9afd5e2",
+                "id": "947b-bfa7-d9af-d5e2",
                 "name": ""
             },
             {
@@ -141,7 +141,7 @@
                     },
                     {
                         "componentType": "meshReference",
-                        "model": "0xacc860ab083b29ff"
+                        "model": "acc8-60ab-083b-29ff"
                     },
                     {
                         "componentType": "octree"
@@ -174,7 +174,7 @@
                         }
                     }
                 ],
-                "id": "0xf72131f09bb40762",
+                "id": "f721-31f0-9bb4-0762",
                 "name": ""
             },
             {
@@ -185,7 +185,7 @@
                     },
                     {
                         "componentType": "meshReference",
-                        "model": "0x0d930cfa6f049a1c"
+                        "model": "0d93-0cfa-6f04-9a1c"
                     },
                     {
                         "componentType": "octree"
@@ -218,7 +218,7 @@
                         }
                     }
                 ],
-                "id": "0x785f7d69572085ec",
+                "id": "785f-7d69-5720-85ec",
                 "name": ""
             },
             {
@@ -229,7 +229,7 @@
                     },
                     {
                         "componentType": "meshReference",
-                        "model": "0xacc860ab083b29ff"
+                        "model": "acc8-60ab-083b-29ff"
                     },
                     {
                         "componentType": "octree"
@@ -262,7 +262,7 @@
                         }
                     }
                 ],
-                "id": "0xbe0e6de4fb67dc58",
+                "id": "be0e-6de4-fb67-dc58",
                 "name": ""
             },
             {
@@ -273,7 +273,7 @@
                     },
                     {
                         "componentType": "meshReference",
-                        "model": "0xacc860ab083b29ff"
+                        "model": "acc8-60ab-083b-29ff"
                     },
                     {
                         "componentType": "octree"
@@ -306,7 +306,7 @@
                         }
                     }
                 ],
-                "id": "0x8fac447333b29055",
+                "id": "8fac-4473-33b2-9055",
                 "name": ""
             },
             {
@@ -317,7 +317,7 @@
                     },
                     {
                         "componentType": "meshReference",
-                        "model": "0xacc860ab083b29ff"
+                        "model": "acc8-60ab-083b-29ff"
                     },
                     {
                         "componentType": "octree"
@@ -350,7 +350,7 @@
                         }
                     }
                 ],
-                "id": "0xdba0009524f65727",
+                "id": "dba0-0095-24f6-5727",
                 "name": ""
             },
             {
@@ -361,7 +361,7 @@
                     },
                     {
                         "componentType": "meshReference",
-                        "model": "0x42000caa82a2e5e0"
+                        "model": "4200-0caa-82a2-e5e0"
                     },
                     {
                         "componentType": "octree"
@@ -394,7 +394,7 @@
                         }
                     }
                 ],
-                "id": "0xb9b56420ecbdf8e2",
+                "id": "b9b5-6420-ecbd-f8e2",
                 "name": ""
             },
             {
@@ -405,7 +405,7 @@
                     },
                     {
                         "componentType": "meshReference",
-                        "model": "0x0d930cfa6f049a1c"
+                        "model": "0d93-0cfa-6f04-9a1c"
                     },
                     {
                         "componentType": "octree"
@@ -438,7 +438,7 @@
                         }
                     }
                 ],
-                "id": "0x34b3cc708614ea03",
+                "id": "34b3-cc70-8614-ea03",
                 "name": ""
             },
             {
@@ -449,7 +449,7 @@
                     },
                     {
                         "componentType": "meshReference",
-                        "model": "0x0d930cfa6f049a1c"
+                        "model": "0d93-0cfa-6f04-9a1c"
                     },
                     {
                         "componentType": "octree"
@@ -482,7 +482,7 @@
                         }
                     }
                 ],
-                "id": "0xc1f8115d0bb43165",
+                "id": "c1f8-115d-0bb4-3165",
                 "name": ""
             },
             {
@@ -493,7 +493,7 @@
                     },
                     {
                         "componentType": "meshReference",
-                        "model": "0x42000caa82a2e5e0"
+                        "model": "4200-0caa-82a2-e5e0"
                     },
                     {
                         "componentType": "octree"
@@ -526,7 +526,7 @@
                         }
                     }
                 ],
-                "id": "0x503cba56a7f2d6a4",
+                "id": "503c-ba56-a7f2-d6a4",
                 "name": ""
             },
             {
@@ -537,7 +537,7 @@
                     },
                     {
                         "componentType": "meshReference",
-                        "model": "0x98861236315ccdf1"
+                        "model": "9886-1236-315c-cdf1"
                     },
                     {
                         "componentType": "octree"
@@ -570,7 +570,7 @@
                         }
                     }
                 ],
-                "id": "0x530b611839aa67a2",
+                "id": "530b-6118-39aa-67a2",
                 "name": ""
             },
             {
@@ -581,7 +581,7 @@
                     },
                     {
                         "componentType": "meshReference",
-                        "model": "0x42000caa82a2e5e0"
+                        "model": "4200-0caa-82a2-e5e0"
                     },
                     {
                         "componentType": "octree"
@@ -614,7 +614,7 @@
                         }
                     }
                 ],
-                "id": "0x3f12a4390619b878",
+                "id": "3f12-a439-0619-b878",
                 "name": ""
             },
             {
@@ -625,7 +625,7 @@
                     },
                     {
                         "componentType": "meshReference",
-                        "model": "0x42000caa82a2e5e0"
+                        "model": "4200-0caa-82a2-e5e0"
                     },
                     {
                         "componentType": "octree"
@@ -658,7 +658,7 @@
                         }
                     }
                 ],
-                "id": "0xfbfdd8e11ac662a0",
+                "id": "fbfd-d8e1-1ac6-62a0",
                 "name": ""
             },
             {
@@ -669,7 +669,7 @@
                     },
                     {
                         "componentType": "meshReference",
-                        "model": "0x42000caa82a2e5e0"
+                        "model": "4200-0caa-82a2-e5e0"
                     },
                     {
                         "componentType": "octree"
@@ -702,7 +702,7 @@
                         }
                     }
                 ],
-                "id": "0x8e9e28f642b69ee3",
+                "id": "8e9e-28f6-42b6-9ee3",
                 "name": ""
             },
             {
@@ -713,7 +713,7 @@
                     },
                     {
                         "componentType": "meshReference",
-                        "model": "0x0d930cfa6f049a1c"
+                        "model": "0d93-0cfa-6f04-9a1c"
                     },
                     {
                         "componentType": "octree"
@@ -746,7 +746,7 @@
                         }
                     }
                 ],
-                "id": "0x99dadf2c3bacc54d",
+                "id": "99da-df2c-3bac-c54d",
                 "name": ""
             },
             {
@@ -757,7 +757,7 @@
                     },
                     {
                         "componentType": "meshReference",
-                        "model": "0x98861236315ccdf1"
+                        "model": "9886-1236-315c-cdf1"
                     },
                     {
                         "componentType": "octree"
@@ -790,7 +790,7 @@
                         }
                     }
                 ],
-                "id": "0xabb81b083ddfc19f",
+                "id": "abb8-1b08-3ddf-c19f",
                 "name": ""
             },
             {
@@ -801,7 +801,7 @@
                     },
                     {
                         "componentType": "meshReference",
-                        "model": "0x0d930cfa6f049a1c"
+                        "model": "0d93-0cfa-6f04-9a1c"
                     },
                     {
                         "componentType": "octree"
@@ -834,7 +834,7 @@
                         }
                     }
                 ],
-                "id": "0x88bde16f4fdb69e4",
+                "id": "88bd-e16f-4fdb-69e4",
                 "name": ""
             },
             {
@@ -845,7 +845,7 @@
                     },
                     {
                         "componentType": "meshReference",
-                        "model": "0x0d930cfa6f049a1c"
+                        "model": "0d93-0cfa-6f04-9a1c"
                     },
                     {
                         "componentType": "octree"
@@ -878,7 +878,7 @@
                         }
                     }
                 ],
-                "id": "0x87a39d4e7e21bfe6",
+                "id": "87a3-9d4e-7e21-bfe6",
                 "name": ""
             },
             {
@@ -889,7 +889,7 @@
                     },
                     {
                         "componentType": "meshReference",
-                        "model": "0x0d930cfa6f049a1c"
+                        "model": "0d93-0cfa-6f04-9a1c"
                     },
                     {
                         "componentType": "octree"
@@ -922,7 +922,7 @@
                         }
                     }
                 ],
-                "id": "0xe398131b97e21bb3",
+                "id": "e398-131b-97e2-1bb3",
                 "name": ""
             },
             {
@@ -933,7 +933,7 @@
                     },
                     {
                         "componentType": "meshReference",
-                        "model": "0x0d930cfa6f049a1c"
+                        "model": "0d93-0cfa-6f04-9a1c"
                     },
                     {
                         "componentType": "octree"
@@ -966,7 +966,7 @@
                         }
                     }
                 ],
-                "id": "0xfe6f122765663303",
+                "id": "fe6f-1227-6566-3303",
                 "name": ""
             },
             {
@@ -977,7 +977,7 @@
                     },
                     {
                         "componentType": "meshReference",
-                        "model": "0x0d930cfa6f049a1c"
+                        "model": "0d93-0cfa-6f04-9a1c"
                     },
                     {
                         "componentType": "octree"
@@ -1010,7 +1010,7 @@
                         }
                     }
                 ],
-                "id": "0x5fea1568a58abe5e",
+                "id": "5fea-1568-a58a-be5e",
                 "name": ""
             },
             {
@@ -1021,7 +1021,7 @@
                     },
                     {
                         "componentType": "meshReference",
-                        "model": "0x98861236315ccdf1"
+                        "model": "9886-1236-315c-cdf1"
                     },
                     {
                         "componentType": "octree"
@@ -1054,7 +1054,7 @@
                         }
                     }
                 ],
-                "id": "0x87bb8b7e6e9ffc51",
+                "id": "87bb-8b7e-6e9f-fc51",
                 "name": ""
             },
             {
@@ -1065,7 +1065,7 @@
                     },
                     {
                         "componentType": "meshReference",
-                        "model": "0x42000caa82a2e5e0"
+                        "model": "4200-0caa-82a2-e5e0"
                     },
                     {
                         "componentType": "octree"
@@ -1098,7 +1098,7 @@
                         }
                     }
                 ],
-                "id": "0xf71b91d098f5c662",
+                "id": "f71b-91d0-98f5-c662",
                 "name": ""
             },
             {
@@ -1109,7 +1109,7 @@
                     },
                     {
                         "componentType": "meshReference",
-                        "model": "0x42000caa82a2e5e0"
+                        "model": "4200-0caa-82a2-e5e0"
                     },
                     {
                         "componentType": "octree"
@@ -1142,7 +1142,7 @@
                         }
                     }
                 ],
-                "id": "0x7d4125c3116db068",
+                "id": "7d41-25c3-116d-b068",
                 "name": ""
             },
             {
@@ -1153,7 +1153,7 @@
                     },
                     {
                         "componentType": "meshReference",
-                        "model": "0x42000caa82a2e5e0"
+                        "model": "4200-0caa-82a2-e5e0"
                     },
                     {
                         "componentType": "octree"
@@ -1186,7 +1186,7 @@
                         }
                     }
                 ],
-                "id": "0xdb686bf7dca0c49b",
+                "id": "db68-6bf7-dca0-c49b",
                 "name": ""
             },
             {
@@ -1197,7 +1197,7 @@
                     },
                     {
                         "componentType": "meshReference",
-                        "model": "0x98861236315ccdf1"
+                        "model": "9886-1236-315c-cdf1"
                     },
                     {
                         "componentType": "octree"
@@ -1230,7 +1230,7 @@
                         }
                     }
                 ],
-                "id": "0x4bbd576b9265f72f",
+                "id": "4bbd-576b-9265-f72f",
                 "name": ""
             },
             {
@@ -1255,9 +1255,9 @@
                         }
                     }
                 ],
-                "id": "0xfd63411dd99a43fa",
+                "id": "fd63-411d-d99a-43fa",
                 "name": "camera_pitch",
-                "parent": "0x78850f5517de0fe9"
+                "parent": "7885-0f55-17de-0fe9"
             },
             {
                 "active": true,
@@ -1267,7 +1267,7 @@
                     },
                     {
                         "componentType": "meshReference",
-                        "model": "0x42000caa82a2e5e0"
+                        "model": "4200-0caa-82a2-e5e0"
                     },
                     {
                         "componentType": "octree"
@@ -1300,7 +1300,7 @@
                         }
                     }
                 ],
-                "id": "0x0de168500cf0602a",
+                "id": "0de1-6850-0cf0-602a",
                 "name": ""
             },
             {
@@ -1311,7 +1311,7 @@
                     },
                     {
                         "componentType": "meshReference",
-                        "model": "0xacc860ab083b29ff"
+                        "model": "acc8-60ab-083b-29ff"
                     },
                     {
                         "componentType": "octree"
@@ -1344,7 +1344,7 @@
                         }
                     }
                 ],
-                "id": "0x35b26f83d54ab177",
+                "id": "35b2-6f83-d54a-b177",
                 "name": ""
             },
             {
@@ -1355,7 +1355,7 @@
                     },
                     {
                         "componentType": "meshReference",
-                        "model": "0x42000caa82a2e5e0"
+                        "model": "4200-0caa-82a2-e5e0"
                     },
                     {
                         "componentType": "octree"
@@ -1388,7 +1388,7 @@
                         }
                     }
                 ],
-                "id": "0x2ea7bb557ce72f94",
+                "id": "2ea7-bb55-7ce7-2f94",
                 "name": ""
             },
             {
@@ -1432,7 +1432,7 @@
                         }
                     }
                 ],
-                "id": "0x587aac7ccdb86e1c",
+                "id": "587a-ac7c-cdb8-6e1c",
                 "name": "sun_light"
             },
             {
@@ -1443,7 +1443,7 @@
                     },
                     {
                         "componentType": "meshReference",
-                        "model": "0x0d930cfa6f049a1c"
+                        "model": "0d93-0cfa-6f04-9a1c"
                     },
                     {
                         "componentType": "octree"
@@ -1476,7 +1476,7 @@
                         }
                     }
                 ],
-                "id": "0xd262f1e08e255b6e",
+                "id": "d262-f1e0-8e25-5b6e",
                 "name": ""
             },
             {
@@ -1487,7 +1487,7 @@
                     },
                     {
                         "componentType": "meshReference",
-                        "model": "0x42000caa82a2e5e0"
+                        "model": "4200-0caa-82a2-e5e0"
                     },
                     {
                         "componentType": "octree"
@@ -1520,7 +1520,7 @@
                         }
                     }
                 ],
-                "id": "0x53eeb815ebb4b3a4",
+                "id": "53ee-b815-ebb4-b3a4",
                 "name": ""
             },
             {
@@ -1531,7 +1531,7 @@
                     },
                     {
                         "componentType": "meshReference",
-                        "model": "0x98861236315ccdf1"
+                        "model": "9886-1236-315c-cdf1"
                     },
                     {
                         "componentType": "octree"
@@ -1564,7 +1564,7 @@
                         }
                     }
                 ],
-                "id": "0xe7d92906d70b9d18",
+                "id": "e7d9-2906-d70b-9d18",
                 "name": ""
             },
             {
@@ -1575,7 +1575,7 @@
                     },
                     {
                         "componentType": "meshReference",
-                        "model": "0x0d930cfa6f049a1c"
+                        "model": "0d93-0cfa-6f04-9a1c"
                     },
                     {
                         "componentType": "octree"
@@ -1608,7 +1608,7 @@
                         }
                     }
                 ],
-                "id": "0xd343847fd1f1e9d1",
+                "id": "d343-847f-d1f1-e9d1",
                 "name": ""
             },
             {
@@ -1619,7 +1619,7 @@
                     },
                     {
                         "componentType": "meshReference",
-                        "model": "0x98861236315ccdf1"
+                        "model": "9886-1236-315c-cdf1"
                     },
                     {
                         "componentType": "octree"
@@ -1652,7 +1652,7 @@
                         }
                     }
                 ],
-                "id": "0x9a66cdded74f7dd1",
+                "id": "9a66-cdde-d74f-7dd1",
                 "name": ""
             },
             {
@@ -1663,7 +1663,7 @@
                     },
                     {
                         "componentType": "meshReference",
-                        "model": "0xacc860ab083b29ff"
+                        "model": "acc8-60ab-083b-29ff"
                     },
                     {
                         "componentType": "octree"
@@ -1696,7 +1696,7 @@
                         }
                     }
                 ],
-                "id": "0x69e8654936ad18f0",
+                "id": "69e8-6549-36ad-18f0",
                 "name": ""
             },
             {
@@ -1707,7 +1707,7 @@
                     },
                     {
                         "componentType": "meshReference",
-                        "model": "0xacc860ab083b29ff"
+                        "model": "acc8-60ab-083b-29ff"
                     },
                     {
                         "componentType": "octree"
@@ -1740,7 +1740,7 @@
                         }
                     }
                 ],
-                "id": "0x2061b3fd41630119",
+                "id": "2061-b3fd-4163-0119",
                 "name": ""
             },
             {
@@ -1751,7 +1751,7 @@
                     },
                     {
                         "componentType": "meshReference",
-                        "model": "0x42000caa82a2e5e0"
+                        "model": "4200-0caa-82a2-e5e0"
                     },
                     {
                         "componentType": "octree"
@@ -1784,7 +1784,7 @@
                         }
                     }
                 ],
-                "id": "0xefac340828b5cabf",
+                "id": "efac-3408-28b5-cabf",
                 "name": ""
             },
             {
@@ -1795,7 +1795,7 @@
                     },
                     {
                         "componentType": "meshReference",
-                        "model": "0x0d930cfa6f049a1c"
+                        "model": "0d93-0cfa-6f04-9a1c"
                     },
                     {
                         "componentType": "octree"
@@ -1828,7 +1828,7 @@
                         }
                     }
                 ],
-                "id": "0x374f38307b4c1488",
+                "id": "374f-3830-7b4c-1488",
                 "name": ""
             },
             {
@@ -1839,7 +1839,7 @@
                     },
                     {
                         "componentType": "meshReference",
-                        "model": "0x0d930cfa6f049a1c"
+                        "model": "0d93-0cfa-6f04-9a1c"
                     },
                     {
                         "componentType": "octree"
@@ -1872,7 +1872,7 @@
                         }
                     }
                 ],
-                "id": "0x0d6a5d4a800ece2c",
+                "id": "0d6a-5d4a-800e-ce2c",
                 "name": ""
             },
             {
@@ -1883,7 +1883,7 @@
                     },
                     {
                         "componentType": "meshReference",
-                        "model": "0x98861236315ccdf1"
+                        "model": "9886-1236-315c-cdf1"
                     },
                     {
                         "componentType": "octree"
@@ -1916,7 +1916,7 @@
                         }
                     }
                 ],
-                "id": "0xf0dc150862917027",
+                "id": "f0dc-1508-6291-7027",
                 "name": ""
             },
             {
@@ -1927,7 +1927,7 @@
                     },
                     {
                         "componentType": "meshReference",
-                        "model": "0x0d930cfa6f049a1c"
+                        "model": "0d93-0cfa-6f04-9a1c"
                     },
                     {
                         "componentType": "octree"
@@ -1960,7 +1960,7 @@
                         }
                     }
                 ],
-                "id": "0xc32cd8ca0a8ec85a",
+                "id": "c32c-d8ca-0a8e-c85a",
                 "name": ""
             },
             {
@@ -1971,7 +1971,7 @@
                     },
                     {
                         "componentType": "meshReference",
-                        "model": "0x0d930cfa6f049a1c"
+                        "model": "0d93-0cfa-6f04-9a1c"
                     },
                     {
                         "componentType": "octree"
@@ -2004,7 +2004,7 @@
                         }
                     }
                 ],
-                "id": "0x5fd88ce4eea6a32d",
+                "id": "5fd8-8ce4-eea6-a32d",
                 "name": ""
             },
             {
@@ -2055,9 +2055,9 @@
                         }
                     }
                 ],
-                "id": "0xc49cd7f032e75e27",
+                "id": "c49c-d7f0-32e7-5e27",
                 "name": "camera",
-                "parent": "0xfd63411dd99a43fa"
+                "parent": "fd63-411d-d99a-43fa"
             },
             {
                 "active": true,
@@ -2081,7 +2081,7 @@
                         }
                     }
                 ],
-                "id": "0x78850f5517de0fe9",
+                "id": "7885-0f55-17de-0fe9",
                 "name": "camera_heading"
             },
             {
@@ -2092,7 +2092,7 @@
                     },
                     {
                         "componentType": "meshReference",
-                        "model": "0x42000caa82a2e5e0"
+                        "model": "4200-0caa-82a2-e5e0"
                     },
                     {
                         "componentType": "octree"
@@ -2125,11 +2125,11 @@
                         }
                     }
                 ],
-                "id": "0xe3a22ec7aeef1ce7",
+                "id": "e3a2-2ec7-aeef-1ce7",
                 "name": ""
             }
         ],
-        "id": "0x39641c77a4e872ee",
+        "id": "3964-1c77-a4e8-72ee",
         "name": "",
         "octree": {
             "maxDepth": 16,

@@ -1,169 +1,169 @@
 [
     {
         "alias": "igor_icon_dock_center",
-        "id": "0x02b48a88012c1205",
+        "id": "02b4-8a88-012c-1205",
         "internal": true,
         "source": "icons/dockCenter.png"
     },
     {
         "alias": "igor_shader_material_color_id",
-        "id": "0x058225918ed11dab",
+        "id": "0582-2591-8ed1-1dab",
         "internal": true,
         "source": "shaders/colorID.shader"
     },
     {
         "alias": "igor_icon_add_group",
-        "id": "0x05a78ac33b4bb1de",
+        "id": "05a7-8ac3-3b4b-b1de",
         "internal": true,
         "source": "icons/addGroup.png"
     },
     {
         "alias": "igor_texture_gradient_s",
-        "id": "0x078bc158e6d4456b",
+        "id": "078b-c158-e6d4-456b",
         "internal": true,
         "source": "textures/gradientS.png"
     },
     {
         "alias": "igor_texture_logo",
-        "id": "0x078b3681a5fecd16",
+        "id": "078b-3681-a5fe-cd16",
         "internal": true,
         "source": "textures/logo.png"
     },    
     {
         "alias": "igor_shader_material_orientation_plane",
-        "id": "0x0ceb229ceabbc35e",
+        "id": "0ceb-229c-eabb-c35e",
         "internal": true,
         "source": "shaders/orientation_plane.shader"
     },
     {
         "alias": "igor_icon_delete",
-        "id": "0x0eaae08bd8de91a9",
+        "id": "0eaa-e08b-d8de-91a9",
         "internal": true,
         "source": "icons/delete.png"
     },
     {
         "alias": "igor_icon_add_switch",
-        "id": "0x114fd47f0003a550",
+        "id": "114f-d47f-0003-a550",
         "internal": true,
         "source": "icons/addSwitch.png"
     },
     {
         "alias": "igor_icon_down",
-        "id": "0x12146693803c3561",
+        "id": "1214-6693-803c-3561",
         "internal": true,
         "source": "icons/down.png"
     },
     {
         "alias": "igor_icon_gears",
-        "id": "0x1365deaf06009dde",
+        "id": "1365-deaf-0600-9dde",
         "internal": true,
         "source": "icons/gears.png"
     },
     {
         "alias": "igor_icon_grid",
-        "id": "0x1c6fddafa600941e",
+        "id": "1c6f-ddaf-a600-941e",
         "internal": true,
         "source": "icons/grid.png"
     },
     {
         "alias": "igor_icon_xyz",
-        "id": "0x1c6dface360345ae",
+        "id": "1c6d-face-3603-45ae",
         "internal": true,
         "source": "icons/xyz.png"
     },    
     {
         "alias": "igor_icon_bounds",
-        "id": "0x5464d7d8aa0c9412",
+        "id": "5464-d7d8-aa0c-9412",
         "internal": true,
         "source": "icons/bounds.png"
     },
     {
         "alias": "igor_shader_material_emitter_overlay_volume",
-        "id": "0x154a6ddd0ad85d96",
+        "id": "154a-6ddd-0ad8-5d96",
         "internal": true,
         "source": "shaders/emitter_overlay_volume.shader"
     },
     {
         "alias": "igor_icon_file_dictionary",
-        "id": "0x157af69b990bdaaa",
+        "id": "157a-f69b-990b-daaa",
         "internal": true,
         "source": "icons/file_dictionary.png"
     },
     {
         "alias": "igor_icon_add_to_dictionary",
-        "id": "0x15daf69b990b1234",
+        "id": "15da-f69b-990b-1234",
         "internal": true,
         "source": "icons/add_to_dictionary.png"
     },
     {
         "alias": "igor_icon_add_emitter",
-        "id": "0x1982af32f4ea1ee3",
+        "id": "1982-af32-f4ea-1ee3",
         "internal": true,
         "source": "icons/addEmitter.png"
     },
     {
         "alias": "igor_icon_dock_top_half",
-        "id": "0x1a919694567889bc",
+        "id": "1a91-9694-5678-89bc",
         "internal": true,
         "source": "icons/dockTopHalf.png"
     },
     {
         "alias": "igor_icon_no_dictionary",
-        "id": "0x1d679aba99d78caf",
+        "id": "1d67-9aba-99d7-8caf",
         "internal": true,
         "source": "icons/no_dictionary.png"
     },
     {
         "alias": "igor_icon_dictionary",
-        "id": "0x1d679abc990789aa",
+        "id": "1d67-9abc-9907-89aa",
         "internal": true,
         "source": "icons/dictionary.png"
     },
     {
         "alias": "igor_texture_gradient_r",
-        "id": "0x1dcdfbf11d1e23cb",
+        "id": "1dcd-fbf1-1d1e-23cb",
         "internal": true,
         "source": "textures/gradientR.png"
     },
     {
         "alias": "igor_icon_right",
-        "id": "0x1e5d9b6af23ed94e",
+        "id": "1e5d-9b6a-f23e-d94e",
         "internal": true,
         "source": "icons/right.png"
     },
     {
         "alias": "igor_icon_play",
-        "id": "0x35adfe63223fe94f",
+        "id": "35ad-fe63-223f-e94f",
         "internal": true,
         "source": "icons/play.png"
     },
     {
         "alias": "igor_icon_play_pause",
-        "id": "0x3fe94f13af52f322",
+        "id": "3fe9-4f13-af52-f322",
         "internal": true,
         "source": "icons/play_pause.png"
     },
     {
         "alias": "igor_icon_stop",
-        "id": "0xa41fcd64ffe63223",
+        "id": "a41f-cd64-ffe6-3223",
         "internal": true,
         "source": "icons/stop.png"
     },    
     {
         "alias": "igor_icon_pause",
-        "id": "0x3223fe94f123f316",
+        "id": "3223-fe94-f123-f316",
         "internal": true,
         "source": "icons/pause.png"
     },
     {
         "alias": "igor_icon_reset",
-        "id": "0x35adfe24adf14561",
+        "id": "35ad-fe24-adf1-4561",
         "internal": true,
         "source": "icons/reset.png"
     },
     {
         "alias": "igor_icon_right_small",
-        "id": "0xae5b9bdaf5671333",
+        "id": "ae5b-9bda-f567-1333",
         "internal": true,
         "source": "icons/right_small.png"
     },
@@ -187,535 +187,535 @@
     },
     {
         "alias": "igor_voxel_terrain_directional_light",
-        "id": "0x1fcd4acfd132de45",
+        "id": "1fcd-4acf-d132-de45",
         "internal": true,
         "source": "shaders/voxel_terrain_directional_light.shader"
     },
     {
         "alias": "igor_icon_folder",
-        "id": "0x20f10d914829fab8",
+        "id": "20f1-0d91-4829-fab8",
         "internal": true,
         "source": "icons/folder.png"
     },
     {
         "alias": "igor_material_default",
-        "id": "0x21a33adac7bb0d6a",
+        "id": "21a3-3ada-c7bb-0d6a",
         "internal": true,
         "source": "materials/default.mat"
     },
     {
         "alias": "igor_icon_add_particle_system",
-        "id": "0x21fdc2f537366b84",
+        "id": "21fd-c2f5-3736-6b84",
         "internal": true,
         "source": "icons/addParticleSystem.png"
     },
     {
         "alias": "igor_icon_add",
-        "id": "0x22c969d4614ee3dd",
+        "id": "22c9-69d4-614e-e3dd",
         "internal": true,
         "source": "icons/add.png"
     },
     {
         "alias": "igor_shader_material_default",
-        "id": "0x26a31adfc7eb0e6d",
+        "id": "26a3-1adf-c7eb-0e6d",
         "internal": true,
         "source": "shaders/default.shader"
     },
     {
         "alias": "igor_shader_material_instancing_textured",
-        "id": "0x297dd0e1b6a2ec99",
+        "id": "297d-d0e1-b6a2-ec99",
         "internal": true,
         "source": "shaders/instancing_textured.shader"
     },
     {
         "alias": "igor_icon_dock_bottom_half",
-        "id": "0x2a030048fa3174a5",
+        "id": "2a03-0048-fa31-74a5",
         "internal": true,
         "source": "icons/dockBottomHalf.png"
     },
     {
         "alias": "igor_shader_material_bounding_box",
-        "id": "0x2b48d6e3bf47df31",
+        "id": "2b48-d6e3-bf47-df31",
         "internal": true,
         "source": "shaders/bounding_box.shader"
     },
     {
         "alias": "igor_shader_material_particles_ortho",
-        "id": "0x2bb102ca8b49bcd9",
+        "id": "2bb1-02ca-8b49-bcd9",
         "internal": true,
         "source": "shaders/particles_ortho_projection.shader"
     },
     {
         "alias": "igor_icon_left",
-        "id": "0x2cf4fc2aa53775cc",
+        "id": "2cf4-fc2a-a537-75cc",
         "internal": true,
         "source": "icons/left.png"
     },
     {
         "alias": "igor_texture_gradient_a",
-        "id": "0x2e27bc73032ee353",
+        "id": "2e27-bc73-032e-e353",
         "internal": true,
         "source": "textures/gradientA.png"
     },
     {
         "alias": "igor_icon_add_skybox",
-        "id": "0x3365de4f0a00ad80",
+        "id": "3365-de4f-0a00-ad80",
         "internal": true,
         "source": "icons/addSkyBox.png"
     },
     {
         "alias": "igor_texture_gradient_g",
-        "id": "0x33c66740ae7c126f",
+        "id": "33c6-6740-ae7c-126f",
         "internal": true,
         "source": "textures/gradientG.png"
     },
     {
         "alias": "igor_icon_add_camera",
-        "id": "0x397b7f175266f459",
+        "id": "397b-7f17-5266-f459",
         "internal": true,
         "source": "icons/addCamera.png"
     },
     {
         "alias": "igor_icon_scene",
-        "id": "0x3ae6375a323cf49e",
+        "id": "3ae6-375a-323c-f49e",
         "internal": true,
         "source": "icons/scene.png"
     },
     {
         "alias": "igor_icon_viewport",
-        "id": "0x1f2c475d62a8fe98",
+        "id": "1f2c-475d-62a8-fe98",
         "internal": true,
         "source": "icons/scene.png"
     },    
     {
         "alias": "igor_shader_material_flat_shaded_blend",
-        "id": "0x5326ec8d85279259",
+        "id": "5326-ec8d-8527-9259",
         "internal": true,
         "source": "shaders/flat_shaded_blend.shader"
     },
     {
         "alias": "igor_icon_file_model",
-        "id": "0x53d0bf6fe993d2ee",
+        "id": "53d0-bf6f-e993-d2ee",
         "internal": true,
         "source": "icons/file_model.png"
     },
     {
         "alias": "igor_icon_prefab",
-        "id": "0x7f3e0df6f4683d23",
+        "id": "7f3e-0df6-f468-3d23",
         "internal": true,
         "source": "icons/prefab.png"
     },
     {
         "alias": "igor_icon_material",
-        "id": "0x56906a2739e6122b",
+        "id": "5690-6a27-39e6-122b",
         "internal": true,
         "source": "icons/material.png"
     },
     {
         "alias": "igor_icon_shader",
-        "id": "0x66906a4733e61a2b",
+        "id": "6690-6a47-33e6-1a2b",
         "internal": true,
         "source": "icons/shader.png"
     },
     {
         "alias": "igor_icon_sprite",
-        "id": "0x9e0fdac3dfa6a41b",
+        "id": "9e0f-dac3-dfa6-a41b",
         "internal": true,
         "source": "icons/sprite.png"
     },
     {
         "alias": "igor_icon_script",
-        "id": "0x1dcfd2c3b8a9a410",
+        "id": "1dcf-d2c3-b8a9-a410",
         "internal": true,
         "source": "icons/lua.png"
     },    
     {
         "alias": "igor_icon_project",
-        "id": "0x1890ca4fd3a6142b",
+        "id": "1890-ca4f-d3a6-142b",
         "internal": true,
         "source": "icons/project.png"
     },
     {
         "alias": "igor_widget_theme_pattern",
-        "id": "0x57339e8d03b3da6e",
+        "id": "5733-9e8d-03b3-da6e",
         "internal": true,
         "source": "textures/WidgetThemePattern.png"
     },
     {
         "alias": "igor_texture_gradient_b",
-        "id": "0x58b1ae4bd5de93f8",
+        "id": "58b1-ae4b-d5de-93f8",
         "internal": true,
         "source": "textures/gradientB.png"
     },
     {
         "alias": "igor_icon_copy",
-        "id": "0x5b4270d24b67dcc5",
+        "id": "5b42-70d2-4b67-dcc5",
         "internal": true,
         "source": "icons/copy.png"
     },
     {
         "alias": "igor_icon_load",
-        "id": "0x5ba5b17839b27fb3",
+        "id": "5ba5-b178-39b2-7fb3",
         "internal": true,
         "source": "icons/load.png"
     },
     {
         "alias": "igor_texture_checker",
-        "id": "0x5d3eeb809ba62075",
+        "id": "5d3e-eb80-9ba6-2075",
         "internal": true,
         "source": "textures/checker.png"
     },
     {
         "alias": "igor_texture_white",
-        "id": "0x5d257080abbb2075",
+        "id": "5d25-7080-abbb-2075",
         "internal": true,
         "source": "textures/white.png"
     },
     {
         "alias": "igor_texture_black",
-        "id": "0x5d257080abbb2076",
+        "id": "5d25-7080-abbb-2076",
         "internal": true,
         "source": "textures/black.png"
     },
     {
         "alias": "igor_icon_group",
-        "id": "0x5dd98e8408918295",
+        "id": "5dd9-8e84-0891-8295",
         "internal": true,
         "source": "icons/group.png"
     },
     {
         "alias": "igor_icon_mesh",
-        "id": "0x604951bc70ebed4f",
+        "id": "6049-51bc-70eb-ed4f",
         "internal": true,
         "source": "icons/mesh.png"
     },
     {
         "alias": "igor_icon_cut",
-        "id": "0x623f0a3b251a55bb",
+        "id": "623f-0a3b-251a-55bb",
         "internal": true,
         "source": "icons/cut.png"
     },
     {
         "alias": "igor_shader_material_flat_shaded_no_depth_test",
-        "id": "0x640f1d123daf1786",
+        "id": "640f-1d12-3daf-1786",
         "internal": true,
         "source": "shaders/flat_shaded_no_depth_test.shader"
     },
     {
         "alias": "igor_shader_material_flat_shaded",
-        "id": "0x640f1dd866a227a2",
+        "id": "640f-1dd8-66a2-27a2",
         "internal": true,
         "source": "shaders/flat_shaded.shader"
     },    
     {
         "alias": "igor_icon_switch",
-        "id": "0x64706e44c242b191",
+        "id": "6470-6e44-c242-b191",
         "internal": true,
         "source": "icons/switch.png"
     },
     {
         "alias": "igor_icon_transformation",
-        "id": "0x6593382b21232b08",
+        "id": "6593-382b-2123-2b08",
         "internal": true,
         "source": "icons/transformation.png"
     },
     {
         "alias": "igor_icon_light",
-        "id": "0x6cf7bed3ab3e5d40",
+        "id": "6cf7-bed3-ab3e-5d40",
         "internal": true,
         "source": "icons/light.png"
     },
     {
         "alias": "igor_icon_exit",
-        "id": "0x6fe1dfbeeef66555",
+        "id": "6fe1-dfbe-eef6-6555",
         "internal": true,
         "source": "icons/exit.png"
     },
     {
         "alias": "igor_icon_emitter",
-        "id": "0x76e8ff2bd790b946",
+        "id": "76e8-ff2b-d790-b946",
         "internal": true,
         "source": "icons/emitter.png"
     },
     {
         "alias": "igor_icon_file_texture",
-        "id": "0x77d44d1b4788b8f9",
+        "id": "77d4-4d1b-4788-b8f9",
         "internal": true,
         "source": "icons/file_texture.png"
     },
     {
         "alias": "igor_shader_material_texture_shaded",
-        "id": "0x81a9bf88dbd3427a",
+        "id": "81a9-bf88-dbd3-427a",
         "internal": true,
         "source": "shaders/texture_shaded.shader"
     },
     {
         "alias": "igor_icon_dock_right_edge",
-        "id": "0x83294a75b97eb172",
+        "id": "8329-4a75-b97e-b172",
         "internal": true,
         "source": "icons/dockRightQuarter.png"
     },
     {
         "alias": "igor_shader_material_particles",
-        "id": "0x84950fb86bb8cd63",
+        "id": "8495-0fb8-6bb8-cd63",
         "internal": true,
         "source": "shaders/particles.shader"
     },
     {
         "alias": "igor_icon_particle_system",
-        "id": "0x87d1694ec56b6bdc",
+        "id": "87d1-694e-c56b-6bdc",
         "internal": true,
         "source": "icons/particleSystem.png"
     },
     {
         "alias": "igor_font_default_outline",
-        "id": "0x8b4357bb05a22be1",
+        "id": "8b43-57bb-05a2-2be1",
         "internal": true,
         "source": "textures/StandardFontOutlined.png"
     },
     {
         "alias": "igor_icon_camera",
-        "id": "0x90e38d14cf57e4f3",
+        "id": "90e3-8d14-cf57-e4f3",
         "internal": true,
         "source": "icons/camera.png"
     },
     {
         "alias": "igor_icon_minus",
-        "id": "0x966efbd2c040fb48",
+        "id": "966e-fbd2-c040-fb48",
         "internal": true,
         "source": "icons/minus.png"
     },
     {
         "alias": "igor_icon_dock_left_half",
-        "id": "0x9b6c77bf20a38fed",
+        "id": "9b6c-77bf-20a3-8fed",
         "internal": true,
         "source": "icons/dockLeftHalf.png"
     },
     {
         "alias": "igor_icon_file_sprite",
-        "id": "0xa1264689bdefad9d",
+        "id": "a126-4689-bdef-ad9d",
         "internal": true,
         "source": "icons/file_sprite.png"
     },
     {
         "alias": "igor_icon_file_script",
-        "id": "0x8146a6b92a4efaf9",
+        "id": "8146-a6b9-2a4e-faf9",
         "internal": true,
         "source": "icons/file_script.png"
     },    
     {
         "alias": "igor_icon_add_material",
-        "id": "0xa7721cdcbc394f26",
+        "id": "a772-1cdc-bc39-4f26",
         "internal": true,
         "source": "icons/addMaterial.png"
     },
     {
         "alias": "igor_shader_material_default_textured",
-        "id": "0xa90e770c3809190b",
+        "id": "a90e-770c-3809-190b",
         "internal": true,
         "source": "shaders/textured.shader"
     },
     {
         "alias": "igor_icon_model",
-        "id": "0xae4911c55bcae0fb",
+        "id": "ae49-11c5-5bca-e0fb",
         "internal": true,
         "source": "icons/model.png"
     },
     {
         "alias": "igor_shader_material_skybox",
-        "id": "0xaf247acfda3bdefd",
+        "id": "af24-7acf-da3b-defd",
         "internal": true,
         "source": "shaders/skybox.shader"
     },
     {
         "alias": "igor_icon_add_light",
-        "id": "0xaf9365f759d0c4c6",
+        "id": "af93-65f7-59d0-c4c6",
         "internal": true,
         "source": "icons/addLight.png"
     },
     {
         "alias": "igor_icon_dock_right_half",
-        "id": "0xb4909694a32289bc",
+        "id": "b490-9694-a322-89bc",
         "internal": true,
         "source": "icons/dockRightHalf.png"
     },
     {
         "alias": "igor_icon_skybox",
-        "id": "0xb6c20df4f9ef2753",
+        "id": "b6c2-0df4-f9ef-2753",
         "internal": true,
         "source": "icons/skybox.png"
     },
     {
         "alias": "igor_shader_material_transform_overlay_base",
-        "id": "0xb753a8b15f43db94",
+        "id": "b753-a8b1-5f43-db94",
         "internal": true,
         "source": "shaders/transform_overlay_base.shader"
     },
     {
         "alias": "igor_shader_instancing_flat_shaded",
-        "id": "0xb7a3d5aeb42ae650",
+        "id": "b7a3-d5ae-b42a-e650",
         "internal": true,
         "source": "shaders/instancing_flat_shaded.shader"
     },
     {
         "alias": "igor_shader_material_emitter_overlay_flat",
-        "id": "0xb8877fc807623372",
+        "id": "b887-7fc8-0762-3372",
         "internal": true,
         "source": "shaders/emitter_overlay_flat.shader"
     },
     {
         "alias": "igor_icon_root",
-        "id": "0xc0412d93f192a93b",
+        "id": "c041-2d93-f192-a93b",
         "internal": true,
         "source": "icons/root.png"
     },
     {
         "alias": "igor_icon_file",
-        "id": "0xc6cd609bc6548319",
+        "id": "c6cd-609b-c654-8319",
         "internal": true,
         "source": "icons/file.png"
     },
     {
         "alias": "igor_icon_paste",
-        "id": "0xc8ee789748c5cb98",
+        "id": "c8ee-7897-48c5-cb98",
         "internal": true,
         "source": "icons/paste.png"
     },
     {
         "alias": "igor_font_default",
-        "id": "0xc98d3c11833c572a",
+        "id": "c98d-3c11-833c-572a",
         "internal": true,
         "source": "textures/StandardFont.png"
     },
     {
         "alias": "igor_icon_up",
-        "id": "0xca8f7c8247e3c138",
+        "id": "ca8f-7c82-47e3-c138",
         "internal": true,
         "source": "icons/up.png"
     },
     {
         "alias": "igor_icon_add_model",
-        "id": "0xcda7207dce54f1f0",
+        "id": "cda7-207d-ce54-f1f0",
         "internal": true,
         "source": "icons/addModel.png"
     },
     {
         "alias": "igor_shader_material_cellshading_yellow",
-        "id": "0xcfadb42357736bf6",
+        "id": "cfad-b423-5773-6bf6",
         "internal": true,
         "source": "shaders/cellshading_yellow.shader"
     },
     {
         "alias": "igor_shader_material_texture_shaded_blend",
-        "id": "0xd1a8f279d7780a78",
+        "id": "d1a8-f279-d778-0a78",
         "internal": true,
         "source": "shaders/texture_shaded_blend.shader"
     },
     {
         "alias": "igor_skybox_debug",
-        "id": "0xd9414e77657b07c8",
+        "id": "d941-4e77-657b-07c8",
         "internal": true,
         "source": "textures/skyboxes/debug.png"
     },
     {
         "alias": "igor_icon_dock_bottom_edge",
-        "id": "0xda848a98d88e825a",
+        "id": "da84-8a98-d88e-825a",
         "internal": true,
         "source": "icons/dockBottomQuarter.png"
     },
     {
         "alias": "igor_icon_save",
-        "id": "0xdb238b2c86d060bb",
+        "id": "db23-8b2c-86d0-60bb",
         "internal": true,
         "source": "icons/save.png"
     },
     {
         "alias": "igor_texture_gradient_v",
-        "id": "0xdb707ec7940c2e7e",
+        "id": "db70-7ec7-940c-2e7e",
         "internal": true,
         "source": "textures/gradientV.png"
     },
     {
         "alias": "igor_icon_dock_top_edge",
-        "id": "0xddbaf9ef4f80676a",
+        "id": "ddba-f9ef-4f80-676a",
         "internal": true,
         "source": "icons/dockTopQuarter.png"
     },
     {
         "alias": "igor_icon_file_sound",
-        "id": "0xdf2146ab990badbc",
+        "id": "df21-46ab-990b-adbc",
         "internal": true,
         "source": "icons/file_sound.png"
     },
     {
         "alias": "igor_icon_remove_from_dictionary",
-        "id": "0xe5d1234af90dca31",
+        "id": "e5d1-234a-f90d-ca31",
         "internal": true,
         "source": "icons/remove_from_dictionary.png"
     },
     {
         "alias": "igor_icon_files",
-        "id": "0xeecd609bc6adc47f",
+        "id": "eecd-609b-c6ad-c47f",
         "internal": true,
         "source": "icons/files.png"
     },
     {
         "alias": "igor_icon_file_animation",
-        "id": "0xf12646ab992b9d9f",
+        "id": "f126-46ab-992b-9d9f",
         "internal": true,
         "source": "icons/file_animation.png"
     },
     {
         "alias": "igor_icon_dock_left_edge",
-        "id": "0xf23301c59d099ee5",
+        "id": "f233-01c5-9d09-9ee5",
         "internal": true,
         "source": "icons/dockLeftQuarter.png"
     },
     {
         "alias": "igor_skybox_clearsky",
-        "id": "0xf313aed6651c0acd",
+        "id": "f313-aed6-651c-0acd",
         "internal": true,
         "source": "textures/skyboxes/clearsky.png"
     },
     {
         "alias": "igor_texture_gradient_h",
-        "id": "0xf463b25de7aa9d8b",
+        "id": "f463-b25d-e7aa-9d8b",
         "internal": true,
         "source": "textures/gradientH.png"
     },
     {
         "alias": "igor_icon_add_mesh",
-        "id": "0xf7e8befbb6fd6403",
+        "id": "f7e8-befb-b6fd-6403",
         "internal": true,
         "source": "icons/addMesh.png"
     },
     {
         "alias": "igor_icon_file_material",
-        "id": "0xfb28e609992b9186",
+        "id": "fb28-e609-992b-9186",
         "internal": true,
         "source": "icons/file_material.png"
     },
     {
         "alias": "igor_icon_file_shader",
-        "id": "0xf82a760d9f259116",
+        "id": "f82a-760d-9f25-9116",
         "internal": true,
         "source": "icons/file_shader.png"
     },
     {
         "alias": "igor_icon_plus",
-        "id": "0xfe39aed63ae85ba6",
+        "id": "fe39-aed6-3ae8-5ba6",
         "internal": true,
         "source": "icons/plus.png"
     },
     {
         "alias": "igor_icon_add_transformation",
-        "id": "0xff8f44440bb7b46e",
+        "id": "ff8f-4444-0bb7-b46e",
         "internal": true,
         "source": "icons/addTransformation.png"
     },
     {
         "alias": "igor_script_hello_world",
-        "id": "0xf134a69cd157b46a",
+        "id": "f134-a69c-d157-b46a",
         "internal": true,
         "source": "scripts/hello_world.lua"
     }

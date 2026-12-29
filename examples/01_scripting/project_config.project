@@ -1,7 +1,7 @@
 {
     "projectName": "Project Template",
     "projectScene": {
-        "id": "0x52509428050d9a5d",
+        "id": "5250-9428-050d-9a5d",
         "systems": [
             "igor_animation_system",
             "igor_velocity_system",
@@ -16,7 +16,7 @@
     "scenes": [
         {
             "active": true,
-            "id": "0x9b3ac741530cb581",
+            "id": "9b3a-c741-530c-b581",
             "name": "main scene"
         }
     ]

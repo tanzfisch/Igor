@@ -1,47 +1,47 @@
 [
     {
         "alias": "example_texture_particleKreuzHerzPikKaro",
-        "id": "0x0fe6fb4d56b9ff6d",
+        "id": "0fe6-fb4d-56b9-ff6d",
         "source": "textures/particleKreuzHerzPikKaro.png"
     },
     {
         "alias": "example_texture_particle_dot",
-        "id": "0x2544d6491ebcda4c",
+        "id": "2544-d649-1ebc-da4c",
         "source": "textures/particleDot.png"
     },
     {
         "alias": "example_texture_particleFlame",
-        "id": "0x5c3f82b6e43b7455",
+        "id": "5c3f-82b6-e43b-7455",
         "source": "textures/particleFlame.png"
     },
     {
         "alias": "example_texture_particleTrail",
-        "id": "0x956317a042e23fbf",
+        "id": "9563-17a0-42e2-3fbf",
         "source": "textures/particleTrail.png"
     },
     {
         "alias": "example_texture_skybox",
-        "id": "0x9a9c80439e25a7d2",
+        "id": "9a9c-8043-9e25-a7d2",
         "source": "textures/skyboxes/debug.png"
     },
     {
         "alias": "example_texture_particleGem",
-        "id": "0xbf6b73cf73d17688",
+        "id": "bf6b-73cf-73d1-7688",
         "source": "textures/particleGem.png"
     },
     {
         "alias": "example_texture_particleFire",
-        "id": "0xcbac88b533ec667f",
+        "id": "cbac-88b5-33ec-667f",
         "source": "textures/particleFire.png"
     },
     {
         "alias": "example_texture_octave_1",
-        "id": "0xd85b2bf347827797",
+        "id": "d85b-2bf3-4782-7797",
         "source": "textures/octave1.png"
     },
     {
         "alias": "example_texture_octave_2",
-        "id": "0xee59b6f07b0c89a7",
+        "id": "ee59-b6f0-7b0c-89a7",
         "source": "textures/octave2.png"
     }
 ]

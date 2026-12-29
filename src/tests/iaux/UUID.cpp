@@ -62,24 +62,36 @@ IAUX_TEST(UUIDTests, CopyAssignmentAndComparison)
 
 IAUX_TEST(UUIDTests, StringAndIsUUID)
 {
-    IAUX_EXPECT_TRUE(iaUUID::isUUID(L"0x0000000000000001"));
-    IAUX_EXPECT_TRUE(iaUUID::isUUID(L"0XDEADBEEFCAFEBABE"));
-    IAUX_EXPECT_TRUE(iaUUID::isUUID(L"deadbeef"));
+    IAUX_EXPECT_TRUE(iaUUID::isUUID(L"0000-0000-0000-0001"));
+    IAUX_EXPECT_TRUE(iaUUID::isUUID(L"DEAD-BEEF-CAFE-BABE"));
+    IAUX_EXPECT_TRUE(iaUUID::isUUID(L"dead-beef-cafe-babe"));
     IAUX_EXPECT_FALSE(iaUUID::isUUID(L""));
     IAUX_EXPECT_FALSE(iaUUID::isUUID(L"not_a_uuid"));
-    IAUX_EXPECT_FALSE(iaUUID::isUUID(L"0x12345678901234567")); // 17 hex digits
+    IAUX_EXPECT_FALSE(iaUUID::isUUID(L"deadbeef"));
+    IAUX_EXPECT_FALSE(iaUUID::isUUID(L"a"));
+    IAUX_EXPECT_FALSE(iaUUID::isUUID(L"0x0123456789abcdef")); // old format is no longer supported
+    IAUX_EXPECT_FALSE(iaUUID::isUUID(L"0123456789abcdef"));
+    IAUX_EXPECT_FALSE(iaUUID::isUUID(L"0123-4567-89ab-cdef0"));
+    IAUX_EXPECT_FALSE(iaUUID::isUUID(L"0123-4567-89ab-cde"));
+    IAUX_EXPECT_FALSE(iaUUID::isUUID(L"0123-4567-89ab-cdeg"));
+    IAUX_EXPECT_FALSE(iaUUID::isUUID(L"01234-567-89ab-cdef"));
 
-    // Full 18-char 0x-prefixed hex round-trip
+    // round-trip
     iaUUID orig(0x0123456789abcdefULL);
     iaString str = orig.toString();
-    IAUX_EXPECT_EQUAL(str, L"0x0123456789abcdef");
+    IAUX_EXPECT_EQUAL(str, L"0123-4567-89ab-cdef");
 
     iaUUID parsed(str);
     IAUX_EXPECT_EQUAL(parsed, orig);
 
-    // Raw hex without 0x prefix
-    iaUUID rawHex(iaString(L"ff"));
-    IAUX_EXPECT_EQUAL(static_cast<uint64>(rawHex), 255ULL);
+    // upper case input is accepted
+    IAUX_EXPECT_EQUAL(static_cast<uint64>(iaUUID(iaString(L"DEAD-BEEF-CAFE-BABE"))), 0xDEADBEEFCAFEBABEULL);
+    IAUX_EXPECT_EQUAL(static_cast<uint64>(iaUUID(iaString(L"ffff-ffff-ffff-ffff"))), 0xFFFFFFFFFFFFFFFFULL);
+    IAUX_EXPECT_EQUAL(static_cast<uint64>(iaUUID(iaString(L"0000-0000-0000-0000"))), 0ULL);
+
+    // leading zeros are written out
+    IAUX_EXPECT_EQUAL(iaUUID(0x1ULL).toString(), L"0000-0000-0000-0001");
+    IAUX_EXPECT_EQUAL(iaUUID(0xFFFFFFFFFFFFFFFFULL).toString(), L"ffff-ffff-ffff-ffff");
 
     // Non-UUID string hashes deterministically
     iaUUID hashed1(iaString(L"my_asset_name"));
@@ -88,6 +100,9 @@ IAUX_TEST(UUIDTests, StringAndIsUUID)
     IAUX_EXPECT_TRUE(hashed1.isValid());
     IAUX_EXPECT_EQUAL(hashed1, hashed2);
     IAUX_EXPECT_TRUE(hashed1 != hashed3);
+
+    // short hex like strings are names, not ids
+    IAUX_EXPECT_EQUAL(static_cast<uint64>(iaUUID(iaString(L"a"))), static_cast<uint64>(iaString(L"a").getHashValue()));
 }
 
 IAUX_TEST(UUIDTests, StreamAndUnorderedMap)
@@ -97,34 +112,18 @@ IAUX_TEST(UUIDTests, StreamAndUnorderedMap)
 
     std::wstringstream ss;
     ss << id1;
-    IAUX_EXPECT_EQUAL(ss.str(), std::wstring(L"0x000000000000000a"));
+    IAUX_EXPECT_EQUAL(ss.str(), std::wstring(L"0000-0000-0000-000a"));
 
     std::wstringstream ssVec;
     std::vector<iaUUID> vec = {id1, id2};
     ssVec << vec;
-    IAUX_EXPECT_EQUAL(ssVec.str(), std::wstring(L"0x000000000000000a,0x000000000000000b"));
+    IAUX_EXPECT_EQUAL(ssVec.str(), std::wstring(L"0000-0000-0000-000a,0000-0000-0000-000b"));
 
     std::unordered_map<iaUUID, int> map;
     map[id1] = 10;
     map[id2] = 20;
     IAUX_EXPECT_EQUAL(map[id1], 10);
     IAUX_EXPECT_EQUAL(map[id2], 20);
-}
-
-IAUX_TEST(UUIDTests, ShortPrefixedHexStrings)
-{
-    IAUX_EXPECT_TRUE(iaUUID::isUUID(L"0x1"));
-    IAUX_EXPECT_TRUE(iaUUID::isUUID(L"0Xff"));
-    IAUX_EXPECT_FALSE(iaUUID::isUUID(L"0x"));
-
-    IAUX_EXPECT_EQUAL(static_cast<uint64>(iaUUID(iaString(L"0x1"))), 1ULL);
-    IAUX_EXPECT_EQUAL(static_cast<uint64>(iaUUID(iaString(L"0Xff"))), 255ULL);
-    IAUX_EXPECT_EQUAL(static_cast<uint64>(iaUUID(iaString(L"0xdeadbeef"))), 0xdeadbeefULL);
-    IAUX_EXPECT_EQUAL(static_cast<uint64>(iaUUID(iaString(L"0x123456789ABCDEF"))), 0x123456789ABCDEFULL);
-    IAUX_EXPECT_EQUAL(static_cast<uint64>(iaUUID(iaString(L"0xFFFFFFFFFFFFFFFF"))), 0xFFFFFFFFFFFFFFFFULL);
-    IAUX_EXPECT_EQUAL(static_cast<uint64>(iaUUID(iaString(L"0XDEADBEEFCAFEBABE"))), 0xDEADBEEFCAFEBABEULL);
-    IAUX_EXPECT_EQUAL(static_cast<uint64>(iaUUID(iaString(L"0123456789ABCDEF"))), 0x0123456789ABCDEFULL);
-    IAUX_EXPECT_EQUAL(static_cast<uint64>(iaUUID(iaString(L"0"))), 0ULL);
 }
 
 IAUX_TEST(UUIDTests, ConstInequality)

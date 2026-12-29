@@ -135,3 +135,48 @@ IGOR_INLINE float64 iPerlinNoise::grad(int64 hash, float64 x, float64 y, float64
         }
     }
 }
+
+IGOR_INLINE float64 iPerlinNoise::grad(int64 hash, float64 x, float64 y)
+{
+    switch (hash & 0x7)
+    {
+    case 0x0:
+        return x + y;
+    case 0x1:
+        return -x + y;
+    case 0x2:
+        return x - y;
+    case 0x3:
+        return -x - y;
+    case 0x4:
+        return x;
+    case 0x5:
+        return -x;
+    case 0x6:
+        return y;
+    default:
+        return -y;
+    }
+}
+
+IGOR_INLINE float64 iPerlinNoise::grad(int64 hash, float64 x, float64 y, float64 z, float64 w)
+{
+    const int64 hashValue = hash & 0x1F;
+
+    // the upper two bits select the component that is zero, the lower three bits the signs of the others
+    const float64 s0 = (hashValue & 0x1) ? -1.0 : 1.0;
+    const float64 s1 = (hashValue & 0x2) ? -1.0 : 1.0;
+    const float64 s2 = (hashValue & 0x4) ? -1.0 : 1.0;
+
+    switch (hashValue >> 3)
+    {
+    case 0:
+        return s0 * y + s1 * z + s2 * w;
+    case 1:
+        return s0 * x + s1 * z + s2 * w;
+    case 2:
+        return s0 * x + s1 * y + s2 * w;
+    default:
+        return s0 * x + s1 * y + s2 * z;
+    }
+}

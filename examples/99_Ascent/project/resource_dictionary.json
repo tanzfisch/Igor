@@ -1,12 +1,12 @@
 [
     {
         "alias": "example_texture_skybox_stars",
-        "id": "0x9a9c80439e25a7d2",
+        "id": "9a9c-8043-9e25-a7d2",
         "source": "textures/skyboxes/stars.png"
     },
     {
         "alias": "example_texture_crates_2",
-        "id": "0xcfed88658c77cddf",
+        "id": "cfed-8865-8c77-cddf",
         "source": "textures/crates2.png"
     }
 ]

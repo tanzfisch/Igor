@@ -7,6 +7,7 @@
 #include <iaux/math/iaRandom.h>
 
 #include <sstream>
+#include <iomanip>
 #include <regex>
 
 namespace iaux
@@ -34,15 +35,15 @@ namespace iaux
     {
         if (isUUID(text))
         {
-            if (text.getLength() >= 2 && text[0] == L'0' && (text[1] == L'x' || text[1] == L'X'))
+            iaString number;
+            for (int64 i = 0; i < text.getLength(); ++i)
             {
-                iaString number = text.getSubString(2, text.getLength() - 2);
-                _value = iaString::toUInt(number, 16);
+                if (text[i] != L'-')
+                {
+                    number += text[i];
+                }
             }
-            else
-            {
-                _value = iaString::toUInt(text, 16);
-            }
+            _value = iaString::toUInt(number, 16);
         }
         else
         {
@@ -52,13 +53,14 @@ namespace iaux
 
     bool iaUUID::isUUID(const iaString &text)
     {
-        if(text.isEmpty())
+        if (text.isEmpty())
         {
             return false;
         }
 
-        std::wregex hexPattern(L"(0[xX][0-9a-fA-F]{1,16})|([0-9a-fA-F]{1,16})");        
-        return std::regex_match(text.getData(), hexPattern);
+        // function local static to avoid static initialization order issues
+        static const std::wregex pattern(L"[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}");
+        return std::regex_match(text.getData(), pattern);
     }
 
     iaUUID iaUUID::getInvalid()
@@ -102,7 +104,11 @@ namespace iaux
     const iaString iaUUID::toString() const
     {
         std::wstringstream stream;
-        stream << "0x" << std::setfill(L'0') << std::setw(16) << std::hex << _value << std::dec;
+        stream << std::hex << std::setfill(L'0')
+               << std::setw(4) << ((_value >> 48) & 0xffff) << L'-'
+               << std::setw(4) << ((_value >> 32) & 0xffff) << L'-'
+               << std::setw(4) << ((_value >> 16) & 0xffff) << L'-'
+               << std::setw(4) << (_value & 0xffff);
         return iaString(stream.str().c_str());
     }
 

@@ -67,14 +67,16 @@ namespace iaux
 
         /*! import from string
 
-        expected format "0xffffffffffffffff" to read it as is
-        every other type of string will be turned in the a hash value
+        expected format "0123-4567-89ab-cdef" to read it as is
+        every other type of string will be turned in to a hash value
 
         \param uuid the id in string form
         */
         iaUUID(const iaString &text);
 
         /*! \returns true if given text is a uuid
+
+        expected format "0123-4567-89ab-cdef"
 
         \param text the given text
         */
@@ -114,7 +116,7 @@ namespace iaux
          */
         bool isValid() const;
 
-        /*! \returns id as string
+        /*! \returns id as string in the format "0123-4567-89ab-cdef"
          */
         const iaString toString() const;
 

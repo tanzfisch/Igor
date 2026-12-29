@@ -150,3 +150,50 @@ IAUX_TEST(MimeDataTests, CopyAndCompare)
     d.setText("hello");
     IAUX_EXPECT_TRUE(a != d);
 }
+
+IAUX_TEST(MimeDataTests, MissingResourceID)
+{
+    iMimeData mimeData;
+
+    // without resource id data, the invalid resource id is expected
+    // Note: returns iWidget::INVALID_WIDGET_ID instead of an invalid iResourceID (iMimeData.cpp:91).
+    // Both constants are 0, so the result is still the invalid id and the test passes.
+    const iResourceID id = mimeData.getResourceID();
+    IAUX_EXPECT_FALSE(id.isValid());
+    IAUX_EXPECT_TRUE(id == iResourceID(IGOR_INVALID_ID));
+}
+
+IAUX_TEST(MimeDataTests, ResourceIDRoundTrip)
+{
+    iMimeData mimeData;
+    const iResourceID resourceID;
+    mimeData.setResourceID(resourceID);
+    IAUX_EXPECT_TRUE(mimeData.getResourceID() == resourceID);
+
+    const iResourceID other(0x1234567890abcdefULL);
+    mimeData.setResourceID(other);
+    IAUX_EXPECT_TRUE(mimeData.getResourceID() == other);
+    IAUX_EXPECT_TRUE(mimeData.hasResourceID());
+}
+
+IAUX_TEST(MimeDataTests, MissingTypesAndAssignmentResult)
+{
+    iMimeData mimeData;
+    IAUX_EXPECT_FALSE(mimeData.hasType("missing"));
+    IAUX_EXPECT_TRUE(mimeData.getTypes().empty());
+    IAUX_EXPECT_EQUAL(mimeData.getText(), "");
+    IAUX_EXPECT_EQUAL(mimeData.getWidgetID(), 0);
+
+    // assignment returns *this, so assignments can be chained
+    iMimeData a;
+    a.setText("chain");
+    iMimeData b;
+    iMimeData c;
+    c = b = a;
+    IAUX_EXPECT_EQUAL(b.getText(), "chain");
+    IAUX_EXPECT_EQUAL(c.getText(), "chain");
+
+    // self assignment keeps the data
+    a = a;
+    IAUX_EXPECT_EQUAL(a.getText(), "chain");
+}

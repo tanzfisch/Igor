@@ -49,7 +49,7 @@
                         }
                     }
                 ],
-                "id": "0xce15ebf856e4b05e",
+                "id": "ce15-ebf8-56e4-b05e",
                 "name": "camera"
             },
             {
@@ -69,7 +69,7 @@
                             "x": 0.800000011920929,
                             "y": 0.800000011920929
                         },
-                        "sprite": "0x7ab21bce99b17988",
+                        "sprite": "7ab2-1bce-99b1-7988",
                         "zIndex": -1
                     },
                     {
@@ -91,9 +91,9 @@
                         }
                     }
                 ],
-                "id": "0x2d0649c8d1000171",
+                "id": "2d06-49c8-d100-0171",
                 "name": "shadow",
-                "parent": "0xc95a1e208a6bc9b8"
+                "parent": "c95a-1e20-8a6b-c9b8"
             },
             {
                 "active": true,
@@ -112,7 +112,7 @@
                             "x": 1.0,
                             "y": 1.0
                         },
-                        "sprite": "0x601d73088954f7d5",
+                        "sprite": "601d-7308-8954-f7d5",
                         "zIndex": 0
                     },
                     {
@@ -134,11 +134,11 @@
                         }
                     }
                 ],
-                "id": "0xc95a1e208a6bc9b8",
+                "id": "c95a-1e20-8a6b-c9b8",
                 "name": "shop"
             }
         ],
-        "id": "0xab4790ba8fa5f29d",
+        "id": "ab47-90ba-8fa5-f29d",
         "name": ""
     }
 }
