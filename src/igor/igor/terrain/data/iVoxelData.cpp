@@ -78,7 +78,7 @@ namespace igor
 
     void iVoxelData::clear()
     {
-        initData(_width, _depth, _height);
+        initData(_width, _height, _depth);
     }
 
     void iVoxelData::setClearValue(uint8 clearValue)
@@ -98,7 +98,7 @@ namespace igor
         con_assert(pos._x >= 0 && pos._x < _width, "out of range");
         con_assert(pos._y >= 0 && pos._y < _height, "out of range");
         con_assert(pos._z >= 0 && pos._z < _depth, "out of range");
-        _data[pos._z * _depth + pos._x]._density.setValue(static_cast<uint8>(pos._y), static_cast<uint8>(height), density);
+        _data[pos._z * _width + pos._x]._density.setValue(static_cast<uint8>(pos._y), static_cast<uint8>(height), density);
     }
 
     void iVoxelData::setVoxelLine(iaVector3I pos1, iaVector3I pos2, uint8 density)
@@ -307,7 +307,7 @@ namespace igor
         con_assert(xDir >= 0 && xDir < _width, "out of range");
         con_assert(zDir >= 0 && zDir < _depth, "out of range");
         con_assert(_data != nullptr, "zero pointer");
-        return _data[zDir * _depth + xDir]._density;
+        return _data[zDir * _width + xDir]._density;
     }
 
     iaRLE<uint8, uint8> &iVoxelData::getMaterialPole(int64 xDir, int64 zDir)
@@ -315,7 +315,7 @@ namespace igor
         con_assert(xDir >= 0 && xDir < _width, "out of range");
         con_assert(zDir >= 0 && zDir < _depth, "out of range");
         con_assert(_data != nullptr, "zero pointer");
-        return _data[zDir * _depth + xDir]._material;
+        return _data[zDir * _width + xDir]._material;
     }
 
     void iVoxelData::setVoxelDensity(iaVector3I pos, uint8 density)
@@ -324,7 +324,7 @@ namespace igor
         con_assert(pos._y >= 0 && pos._y < _height, "out of range");
         con_assert(pos._z >= 0 && pos._z < _depth, "out of range");
         con_assert(_data != nullptr, "zero pointer");
-        _data[pos._z * _depth + pos._x]._density.setValue(static_cast<uint8>(pos._y), density);
+        _data[pos._z * _width + pos._x]._density.setValue(static_cast<uint8>(pos._y), density);
     }
 
     uint8 iVoxelData::getVoxelDensity(iaVector3I pos)
@@ -333,7 +333,7 @@ namespace igor
         con_assert(pos._y >= 0 && pos._y < _height, "out of range");
         con_assert(pos._z >= 0 && pos._z < _depth, "out of range");
         con_assert(_data != nullptr, "zero pointer");
-        return _data[pos._z * _depth + pos._x]._density.getValue(static_cast<uint8>(pos._y));
+        return _data[pos._z * _width + pos._x]._density.getValue(static_cast<uint8>(pos._y));
     }
 
     void iVoxelData::setVoxelMaterial(iaVector3I pos, uint8 material)
@@ -342,7 +342,7 @@ namespace igor
         con_assert(pos._y >= 0 && pos._y < _height, "out of range");
         con_assert(pos._z >= 0 && pos._z < _depth, "out of range");
         con_assert(_data != nullptr, "zero pointer");
-        _data[pos._z * _depth + pos._x]._material.setValue(static_cast<uint8>(pos._y), material);
+        _data[pos._z * _width + pos._x]._material.setValue(static_cast<uint8>(pos._y), material);
     }
 
     uint8 iVoxelData::getVoxelMaterial(iaVector3I pos)
@@ -351,7 +351,7 @@ namespace igor
         con_assert(pos._y >= 0 && pos._y < _height, "out of range");
         con_assert(pos._z >= 0 && pos._z < _depth, "out of range");
         con_assert(_data != nullptr, "zero pointer");
-        return _data[pos._z * _depth + pos._x]._material.getValue(static_cast<uint8>(pos._y));
+        return _data[pos._z * _width + pos._x]._material.getValue(static_cast<uint8>(pos._y));
     }
 
     bool iVoxelData::hasData() const

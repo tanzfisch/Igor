@@ -160,7 +160,7 @@ IGOR_INLINE void iaMatrix<T>::grammSchmidt(iaVector3<T> &depth)
     }
 
     _right.normalize();
-    _top = _right % _depth;
+    _top = _depth % _right;
 
     _w0 = 0.0f;
     _w1 = 0.0f;
@@ -619,9 +619,9 @@ IGOR_INLINE void iaMatrix<T>::shear(T xy, T xz, T yz)
 {
     iaMatrix<T> matrix;
 
-    matrix._right._y = yz;
+    matrix._right._y = xy;
     matrix._right._z = xz;
-    matrix._top._z = xy;
+    matrix._top._z = yz;
 
     (*this) *= matrix;
 }
@@ -721,4 +721,76 @@ iaMatrix<T2> iaMatrix<T>::convert()
     }
 
     return result;
+}
+
+template <class T>
+IGOR_INLINE void iaMatrix<T>::compose(const iaVector3<T> &position, const iaQuaternion<T> &orientation, const iaVector3<T> &scale)
+{
+    const iaMatrix<T> rot = orientation.toMatrix();
+
+    _right = rot._right * scale._x;
+    _w0 = static_cast<T>(0);
+
+    _top = rot._top * scale._y;
+    _w1 = static_cast<T>(0);
+
+    _depth = rot._depth * scale._z;
+    _w2 = static_cast<T>(0);
+
+    _pos = position;
+    _w3 = static_cast<T>(1);
+}
+
+template <class T>
+IGOR_INLINE bool iaMatrix<T>::decompose(iaVector3<T> &position, iaQuaternion<T> &orientation, iaVector3<T> &scale) const
+{
+    constexpr T eps = static_cast<T>(1e-6);
+
+    if (std::abs(_w3) < eps)
+    {
+        return false;
+    }
+
+    position = _pos;
+
+    T sx = _right.length();
+    T sy = _top.length();
+    T sz = _depth.length();
+
+    if (sx < eps || sy < eps || sz < eps)
+    {
+        return false;
+    }
+
+    iaMatrix<T> rotMat;
+    rotMat._right = _right / sx;
+    rotMat._top = _top / sy;
+    rotMat._depth = _depth / sz;
+
+    const T det = rotMat.determinant3x3();
+    if (std::abs(det) < eps)
+    {
+        return false;
+    }
+
+    if (det < static_cast<T>(0))
+    {
+        sx = -sx;
+        rotMat._right.negate();
+    }
+
+    // Re-orthogonalize to handle slight numerical drift or shear
+    rotMat._right.normalize();
+    rotMat._top -= rotMat._right * rotMat._right.dot(rotMat._top);
+    if (rotMat._top.length2() < eps * eps)
+    {
+        return false;
+    }
+    rotMat._top.normalize();
+    rotMat._depth = rotMat._right % rotMat._top;
+
+    orientation = iaQuaternion<T>::fromMatrix(rotMat);
+    scale.set(sx, sy, sz);
+
+    return true;
 }

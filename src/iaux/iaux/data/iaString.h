@@ -56,7 +56,7 @@ namespace iaux
     public:
         /*! this defines a position that is out of range
          */
-        static const int64 INVALID_POSITION = -1;
+        static constexpr int64 INVALID_POSITION = -1;
 
         /*! default ctor does nothing
          */

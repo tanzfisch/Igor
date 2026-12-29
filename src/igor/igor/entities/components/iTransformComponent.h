@@ -52,6 +52,14 @@ namespace igor
          */
         iTransformComponent(const iaVector3d &translate, const iaQuaterniond &rotate = iaQuaterniond(), const iaVector3d &scale = iaVector3d(1.0, 1.0, 1.0));
 
+        /*! ctor with orientation given as euler angles
+
+        \param translate the position
+        \param orientation the orientation as euler angles in radians
+        \param scale the scale
+        */
+        iTransformComponent(const iaVector3d &translate, const iaVector3d &orientation, const iaVector3d &scale = iaVector3d(1.0, 1.0, 1.0));
+
         /*! creates instance of this component type
          */
         static iEntityComponentPtr createInstance();
@@ -95,6 +103,18 @@ namespace igor
         \param rotate the amount to rotate
         */
         void rotate(const iaQuaterniond &rotate);
+
+        /*! sets orientation on transform using euler angles
+
+        \param orientation the orientation as euler angles in radians
+        */
+        void setOrientation(const iaVector3d &orientation);
+
+        /*! rotate by given euler angles
+
+        \param rotate the amount to rotate as euler angles in radians
+        */
+        void rotate(const iaVector3d &rotate);
 
         /*! \returns rotate on transform
          */

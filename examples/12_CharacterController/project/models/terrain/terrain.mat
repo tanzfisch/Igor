@@ -1,5 +1,5 @@
 {	"material": {
-		"shader_material": "0x1fcd4acfd132de45",
+		"shader_material": "1fcd-4acf-d132-de45",
 		"diffuse": { "r": 0.669232, "g": 0.669232, "b": 0.669232},
 		"ambient": { "r": 0.846307, "g": 0.846307, "b": 0.846307},
 		"specular": { "r": 0.15, "g": 0.15, "b": 0.15},
@@ -8,9 +8,9 @@
 		"alpha": 1.0,
 		"tiling": { "x": 1.0, "y": 1.0 },
 		"textures": [
-			{"unit": 0, "uuid": "0x63f7cc219c448314"},
-			{"unit": 1, "uuid": "0x85ee14b9a35173e4"},
-			{"unit": 2, "uuid": "0x00dc02cffd0d52ba"}
+			{"unit": 0, "uuid": "63f7-cc21-9c44-8314"},
+			{"unit": 1, "uuid": "85ee-14b9-a351-73e4"},
+			{"unit": 2, "uuid": "00dc-02cf-fd0d-52ba"}
 		]
 	}
 }

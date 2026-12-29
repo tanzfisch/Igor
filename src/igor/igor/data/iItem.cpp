@@ -39,6 +39,7 @@ namespace igor
         if (iter == _items.end())
         {
             con_err("item not found");
+            return;
         }
 
         _items.erase(iter);

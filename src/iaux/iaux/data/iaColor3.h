@@ -110,7 +110,7 @@ namespace iaux
 
         \param factor the factor to scale with
         */
-        void operator*(float32 factor);       
+        iaColor3<T> operator*(float32 factor) const;
 
         /*! comparison of two colors
 

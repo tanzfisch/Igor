@@ -37,7 +37,7 @@ namespace iaux
     /*! sphere
      */
     template <class T>
-    class IGOR_API_EXPORT_ONLY iaSphere
+    class IAUX_API_EXPORT_ONLY iaSphere
     {
     
     public:

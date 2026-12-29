@@ -49,7 +49,7 @@
                         }
                     }
                 ],
-                "id": "0x8b956c90a04e9aa6",
+                "id": "8b95-6c90-a04e-9aa6",
                 "name": "cam"
             },
             {
@@ -58,7 +58,7 @@
                     {
                         "componentType": "script",
                         "scripts": [
-                            "0x818b1b47f9ca029a"
+                            "818b-1b47-f9ca-029a"
                         ]
                     },
                     {
@@ -75,7 +75,7 @@
                             "x": 4.0,
                             "y": 4.0
                         },
-                        "sprite": "0xb0197f005dd6c07f",
+                        "sprite": "b019-7f00-5dd6-c07f",
                         "zIndex": 0
                     },
                     {
@@ -110,11 +110,11 @@
                         }
                     }
                 ],
-                "id": "0xd7bb365bae3c20d3",
+                "id": "d7bb-365b-ae3c-20d3",
                 "name": "player"
             }
         ],
-        "id": "0x24ab59d14743ed82",
+        "id": "24ab-59d1-4743-ed82",
         "name": ""
     }
 }

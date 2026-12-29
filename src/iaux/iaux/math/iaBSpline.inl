@@ -111,7 +111,7 @@ T iaBSpline<T>::calc(int32 k, T t, int32 i)
 template <class T>
 iaVector3<T> iaBSpline<T>::getPointOnSpline(T t)
 {
-	iaVector3f result;
+	iaVector3<T> result;
 
 	if (t < (T)0.0 ||
 		t > (T)1.0 ||

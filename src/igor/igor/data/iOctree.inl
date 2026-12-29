@@ -11,57 +11,136 @@ iOctree<F>::iOctree(const iAACube<F> &cube, const uint32 splitThreshold, const u
 }
 
 template <typename F>
-void iOctree<F>::query(const iaSphere<F> &sphere, std::vector<std::shared_ptr<iOctreeObject>> &objects)
+iAACube<F> iOctree<F>::getLooseCube(const std::shared_ptr<iOctreeNode> &node) const
 {
-    if (!iIntersection::intersects(_root->_cube, sphere))
+    return iAACube<F>(node->_cube._center, node->_cube._halfEdgeLength * LOOSENESS);
+}
+
+template <typename F>
+bool iOctree<F>::fitsInNode(const std::shared_ptr<iOctreeNode> &node, F radius) const
+{
+    return radius <= node->_cube._halfEdgeLength * (LOOSENESS - static_cast<F>(1));
+}
+
+template <typename F>
+bool iOctree<F>::fitsInChild(const std::shared_ptr<iOctreeNode> &node, F radius) const
+{
+    return radius <= node->_cube._halfEdgeLength * static_cast<F>(0.5) * (LOOSENESS - static_cast<F>(1));
+}
+
+template <typename F>
+uint32 iOctree<F>::getChildIndex(const std::shared_ptr<iOctreeNode> &node, const iaVector3<F> &position) const
+{
+    const iaVector3<F> &center = node->_cube._center;
+    uint32 childIndex = 0;
+
+    if (position._x > center._x)
     {
-        return;
+        childIndex |= 1;
     }
 
-    queryInternal(_root, sphere, objects);
+    if (position._y > center._y)
+    {
+        childIndex |= 2;
+    }
+
+    if (position._z > center._z)
+    {
+        childIndex |= 4;
+    }
+
+    return childIndex;
+}
+
+template <typename F>
+void iOctree<F>::query(const iaSphere<F> &sphere, std::vector<std::shared_ptr<iOctreeObject>> &objects)
+{
+    for (const auto &ud : _root->_objects)
+    {
+        if (iIntersection::intersects(ud->_sphere, sphere))
+        {
+            objects.push_back(ud);
+        }
+    }
+
+    if (!isLeaf(_root) && iIntersection::intersects(getLooseCube(_root), sphere))
+    {
+        for (int i = 0; i < 8; ++i)
+        {
+            const std::shared_ptr<iOctreeNode> &child = _root->_children[i];
+            if (iIntersection::intersects(getLooseCube(child), sphere))
+            {
+                queryInternal(child, sphere, objects);
+            }
+        }
+    }
 }
 
 template <typename F>
 void iOctree<F>::query(const iAACube<F> &cube, std::vector<std::shared_ptr<iOctreeObject>> &objects)
 {
-    if (!iIntersection::intersects(cube, _root->_cube))
+    for (const auto &ud : _root->_objects)
     {
-        return;
+        if (iIntersection::intersects(cube, ud->_sphere))
+        {
+            objects.push_back(ud);
+        }
     }
 
-    queryInternal(_root, cube, objects);
+    if (!isLeaf(_root) && iIntersection::intersects(cube, getLooseCube(_root)))
+    {
+        for (int i = 0; i < 8; ++i)
+        {
+            const std::shared_ptr<iOctreeNode> &child = _root->_children[i];
+            if (iIntersection::intersects(cube, getLooseCube(child)))
+            {
+                queryInternal(child, cube, objects);
+            }
+        }
+    }
 }
 
 template <typename F>
-void iOctree<F>::query(const iFrustumd &frustum, std::vector<std::shared_ptr<iOctreeObject>> &objects)
+void iOctree<F>::query(const iFrustum<F> &frustum, std::vector<std::shared_ptr<iOctreeObject>> &objects)
 {
-    if (!iIntersection::intersects(_root->_cube, frustum))
+    for (const auto &ud : _root->_objects)
     {
-        return;
+        if (iIntersection::intersects(ud->_sphere, frustum))
+        {
+            objects.push_back(ud);
+        }
     }
 
-    queryInternal(_root, frustum, objects);
+    if (!isLeaf(_root) && iIntersection::intersects(getLooseCube(_root), frustum))
+    {
+        for (int i = 0; i < 8; ++i)
+        {
+            const std::shared_ptr<iOctreeNode> &child = _root->_children[i];
+            if (iIntersection::intersects(getLooseCube(child), frustum))
+            {
+                queryInternal(child, frustum, objects);
+            }
+        }
+    }
 }
 
 template <typename F>
 void iOctree<F>::queryInternal(const std::shared_ptr<iOctreeNode> &node, const iAACube<F> &cube, std::vector<std::shared_ptr<iOctreeObject>> &objects)
 {
-    if (isLeaf(node))
+    for (const auto &ud : node->_objects)
     {
-        for (auto ud : node->_objects)
+        if (iIntersection::intersects(cube, ud->_sphere))
         {
-            if (iIntersection::intersects(cube, ud->_sphere))
-            {
-                objects.push_back(ud);
-            }
+            objects.push_back(ud);
         }
     }
-    else
+
+    if (!isLeaf(node))
     {
         for (int i = 0; i < 8; ++i)
         {
             const std::shared_ptr<iOctreeNode> &child = node->_children[i];
-            if (iIntersection::intersects(cube, child->_cube))
+            if (iIntersection::intersects(cube, getLooseCube(child)))
             {
                 queryInternal(child, cube, objects);
             }
@@ -72,22 +151,20 @@ void iOctree<F>::queryInternal(const std::shared_ptr<iOctreeNode> &node, const i
 template <typename F>
 void iOctree<F>::queryInternal(const std::shared_ptr<iOctreeNode> &node, const iaSphere<F> &sphere, std::vector<std::shared_ptr<iOctreeObject>> &objects)
 {
-    if (isLeaf(node))
+    for (const auto &ud : node->_objects)
     {
-        for (auto ud : node->_objects)
+        if (iIntersection::intersects(ud->_sphere, sphere))
         {
-            if (iIntersection::intersects(ud->_sphere, sphere))
-            {
-                objects.push_back(ud);
-            }
+            objects.push_back(ud);
         }
     }
-    else
+
+    if (!isLeaf(node))
     {
         for (int i = 0; i < 8; ++i)
         {
             const std::shared_ptr<iOctreeNode> &child = node->_children[i];
-            if (iIntersection::intersects(child->_cube, sphere))
+            if (iIntersection::intersects(getLooseCube(child), sphere))
             {
                 queryInternal(child, sphere, objects);
             }
@@ -96,24 +173,22 @@ void iOctree<F>::queryInternal(const std::shared_ptr<iOctreeNode> &node, const i
 }
 
 template <typename F>
-void iOctree<F>::queryInternal(const std::shared_ptr<iOctreeNode> &node, const iFrustumd &frustum, std::vector<std::shared_ptr<iOctreeObject>> &objects)
+void iOctree<F>::queryInternal(const std::shared_ptr<iOctreeNode> &node, const iFrustum<F> &frustum, std::vector<std::shared_ptr<iOctreeObject>> &objects)
 {
-    if (isLeaf(node))
+    for (const auto &ud : node->_objects)
     {
-        for (auto ud : node->_objects)
+        if (iIntersection::intersects(ud->_sphere, frustum))
         {
-            if (iIntersection::intersects(ud->_sphere, frustum))
-            {
-                objects.push_back(ud);
-            }
+            objects.push_back(ud);
         }
     }
-    else
+
+    if (!isLeaf(node))
     {
         for (int i = 0; i < 8; ++i)
         {
             const std::shared_ptr<iOctreeNode> &child = node->_children[i];
-            if (iIntersection::intersects(child->_cube, frustum))
+            if (iIntersection::intersects(getLooseCube(child), frustum))
             {
                 queryInternal(child, frustum, objects);
             }
@@ -124,48 +199,52 @@ void iOctree<F>::queryInternal(const std::shared_ptr<iOctreeNode> &node, const i
 template <typename F>
 void iOctree<F>::update(const std::shared_ptr<iOctreeObject> object, const iaVector3<F> &position)
 {
-    if(object->_sphere._center == position)
+    con_assert(object != nullptr, "zero pointer");
+
+    if (object->_sphere._center == position)
     {
         return;
     }
 
-    if (iIntersection::intersects(position, object->_parent.lock()->_cube))
-    {
-        object->_sphere._center = position;
-    }
-    else
-    {
-        remove(object);
-        object->_sphere._center = position;
-        uint32 depth = 0;
-        insertInternal(_root, object, depth);
-    }
+    update(object, iaSphere<F>(position, object->_sphere._radius));
 }
 
 template <typename F>
 void iOctree<F>::update(const std::shared_ptr<iOctreeObject> object, const iaSphere<F> &sphere)
 {
-    if(object->_sphere == sphere)
+    con_assert(object != nullptr, "zero pointer");
+
+    if (object->_sphere == sphere)
     {
         return;
     }
 
-    if (iIntersection::intersects(sphere._center, object->_parent.lock()->_cube))
+    std::shared_ptr<iOctreeNode> node = object->_parent.lock();
+    if (!node)
+    {
+        return;
+    }
+
+    const bool stillInNodeBounds = iIntersection::intersects(sphere._center, node->_cube);
+    const bool stillFitsNode = (node == _root) || fitsInNode(node, sphere._radius);
+    const bool wouldDescend = !isLeaf(node) && fitsInChild(node, sphere._radius);
+
+    if (stillInNodeBounds && stillFitsNode && !wouldDescend)
     {
         object->_sphere = sphere;
+        return;
     }
-    else
-    {
-        remove(object);
-        object->_sphere = sphere;
-        uint32 depth = 0;
-        insertInternal(_root, object, depth);
-    }
+
+    remove(object);
+    object->_sphere = sphere;
+    insert(object);
 }
 
 template <typename F>
 void iOctree<F>::insert(const std::shared_ptr<iOctreeObject> object)
 {
+    con_assert(object != nullptr, "zero pointer");
+
     if (object->_parent.lock() != nullptr)
     {
         return;
@@ -177,8 +256,7 @@ void iOctree<F>::insert(const std::shared_ptr<iOctreeObject> object)
         return;
     }
 
-    uint32 depth = 0;
-    insertInternal(_root, object, depth);
+    insertInternal(_root, object, 0);
 }
 
 template <typename F>
@@ -203,7 +281,7 @@ void iOctree<F>::split(const std::shared_ptr<iOctreeNode> &node)
     */
 
     const iAACube<F> &nodeCube = node->_cube;
-    const F halfHalfLenght = nodeCube._halfEdgeLength * static_cast<F>(0.5);
+    const F halfHalfLength = nodeCube._halfEdgeLength * static_cast<F>(0.5);
     const iaVector3<F> center = nodeCube.getCenter();
 
     for (int i = 0; i < 8; ++i)
@@ -212,83 +290,73 @@ void iOctree<F>::split(const std::shared_ptr<iOctreeNode> &node)
         node->_children[i]->_parent = node;
     }
 
-    node->_children[0]->_cube = iAACube<F>(iaVector3<F>(center._x - halfHalfLenght, center._y - halfHalfLenght, center._z - halfHalfLenght), halfHalfLenght);
-    node->_children[1]->_cube = iAACube<F>(iaVector3<F>(center._x + halfHalfLenght, center._y - halfHalfLenght, center._z - halfHalfLenght), halfHalfLenght);
-    node->_children[2]->_cube = iAACube<F>(iaVector3<F>(center._x - halfHalfLenght, center._y + halfHalfLenght, center._z - halfHalfLenght), halfHalfLenght);
-    node->_children[3]->_cube = iAACube<F>(iaVector3<F>(center._x + halfHalfLenght, center._y + halfHalfLenght, center._z - halfHalfLenght), halfHalfLenght);
-    node->_children[4]->_cube = iAACube<F>(iaVector3<F>(center._x - halfHalfLenght, center._y - halfHalfLenght, center._z + halfHalfLenght), halfHalfLenght);
-    node->_children[5]->_cube = iAACube<F>(iaVector3<F>(center._x + halfHalfLenght, center._y - halfHalfLenght, center._z + halfHalfLenght), halfHalfLenght);
-    node->_children[6]->_cube = iAACube<F>(iaVector3<F>(center._x - halfHalfLenght, center._y + halfHalfLenght, center._z + halfHalfLenght), halfHalfLenght);
-    node->_children[7]->_cube = iAACube<F>(iaVector3<F>(center._x + halfHalfLenght, center._y + halfHalfLenght, center._z + halfHalfLenght), halfHalfLenght);
+    node->_children[0]->_cube = iAACube<F>(iaVector3<F>(center._x - halfHalfLength, center._y - halfHalfLength, center._z - halfHalfLength), halfHalfLength);
+    node->_children[1]->_cube = iAACube<F>(iaVector3<F>(center._x + halfHalfLength, center._y - halfHalfLength, center._z - halfHalfLength), halfHalfLength);
+    node->_children[2]->_cube = iAACube<F>(iaVector3<F>(center._x - halfHalfLength, center._y + halfHalfLength, center._z - halfHalfLength), halfHalfLength);
+    node->_children[3]->_cube = iAACube<F>(iaVector3<F>(center._x + halfHalfLength, center._y + halfHalfLength, center._z - halfHalfLength), halfHalfLength);
+    node->_children[4]->_cube = iAACube<F>(iaVector3<F>(center._x - halfHalfLength, center._y - halfHalfLength, center._z + halfHalfLength), halfHalfLength);
+    node->_children[5]->_cube = iAACube<F>(iaVector3<F>(center._x + halfHalfLength, center._y - halfHalfLength, center._z + halfHalfLength), halfHalfLength);
+    node->_children[6]->_cube = iAACube<F>(iaVector3<F>(center._x - halfHalfLength, center._y + halfHalfLength, center._z + halfHalfLength), halfHalfLength);
+    node->_children[7]->_cube = iAACube<F>(iaVector3<F>(center._x + halfHalfLength, center._y + halfHalfLength, center._z + halfHalfLength), halfHalfLength);
 
-    for (const std::shared_ptr<iOctreeObject> object : node->_objects)
+    std::vector<std::shared_ptr<iOctreeObject>> remaining;
+    for (const std::shared_ptr<iOctreeObject> &object : node->_objects)
     {
-        uint32 childIndex = 0;
-
-        if (object->_sphere._center._x > center._x)
+        if (fitsInChild(node, object->_sphere._radius))
         {
-            childIndex |= 1;
+            const uint32 childIndex = getChildIndex(node, object->_sphere._center);
+            node->_children[childIndex]->_objects.push_back(object);
+            object->_parent = node->_children[childIndex];
         }
-
-        if (object->_sphere._center._y > center._y)
+        else
         {
-            childIndex |= 2;
+            remaining.push_back(object);
         }
-
-        if (object->_sphere._center._z > center._z)
-        {
-            childIndex |= 4;
-        }
-
-        node->_children[childIndex]->_objects.push_back(object);
-        object->_parent = node->_children[childIndex];
     }
 
-    node->_objects.clear();
+    node->_objects = std::move(remaining);
 }
 
 template <typename F>
-void iOctree<F>::insertInternal(const std::shared_ptr<iOctreeNode> &node, const std::shared_ptr<iOctreeObject> object, uint32 &depth)
+void iOctree<F>::insertInternal(const std::shared_ptr<iOctreeNode> &node, const std::shared_ptr<iOctreeObject> object, uint32 depth)
 {
-    // check if node has children and follow that branch
+    // check if node has children and follow that branch when the object fits
     if (!isLeaf(node))
     {
-        const iAACube<F> &nodeCube = node->_cube;
-        const iaVector3<F> center = nodeCube.getCenter();
-        uint32 childIndex = 0;
-
-        const iaVector3<F> &pos = object->_sphere._center;
-
-        if (pos._x > center._x)
+        if (fitsInChild(node, object->_sphere._radius))
         {
-            childIndex |= 1;
+            const uint32 childIndex = getChildIndex(node, object->_sphere._center);
+            insertInternal(node->_children[childIndex], object, depth + 1);
+            return;
         }
 
-        if (pos._y > center._y)
-        {
-            childIndex |= 2;
-        }
-
-        if (pos._y > center._y)
-        {
-            childIndex |= 4;
-        }
-
-        insertInternal(node->_children[childIndex], object, ++depth);
-        return;
-    }
-
-    // we reached a leaf node. insert data if not full yet
-    if (depth >= _maxDepth || node->_objects.size() < _splitThreshold)
-    {
         node->_objects.push_back(object);
         object->_parent = node;
         return;
     }
 
-    // leaf node was too full. Split node and try again
-    split(node);
-    insertInternal(node, object, ++depth);
+    // we reached a leaf node; only split if enough objects can actually descend into children
+    if (depth < _maxDepth)
+    {
+        uint32 descendableCount = fitsInChild(node, object->_sphere._radius) ? 1 : 0;
+        for (const auto &existing : node->_objects)
+        {
+            if (fitsInChild(node, existing->_sphere._radius))
+            {
+                ++descendableCount;
+            }
+        }
+
+        if (descendableCount > _splitThreshold)
+        {
+            split(node);
+            insertInternal(node, object, depth);
+            return;
+        }
+    }
+
+    node->_objects.push_back(object);
+    object->_parent = node;
 }
 
 template <typename F>
@@ -300,12 +368,18 @@ const std::shared_ptr<typename iOctree<F>::iOctreeNode> &iOctree<F>::getRoot() c
 template <typename F>
 void iOctree<F>::remove(const std::shared_ptr<iOctreeObject> object)
 {
+    con_assert(object != nullptr, "zero pointer");
+
     std::shared_ptr<iOctreeNode> parent = object->_parent.lock();
+    if (!parent)
+    {
+        return;
+    }
 
     auto iter = std::find(parent->_objects.begin(), parent->_objects.end(), object);
     if (iter != parent->_objects.end())
     {
-        (*iter)->_parent.lock() = nullptr;
+        (*iter)->_parent.reset();
         parent->_objects.erase(iter);
     }
 

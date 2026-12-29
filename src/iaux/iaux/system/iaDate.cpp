@@ -21,11 +21,10 @@ namespace iaux
         iaDate result;
 
         time_t t = time(nullptr);
-        gmtime(&t);
         struct tm *now = localtime(&t);
         result._day = now->tm_mday;
-        result._month = now->tm_mon;
-        result._year = now->tm_year;
+        result._month = now->tm_mon + 1;
+        result._year = now->tm_year + 1900;
 
         return result;
     }

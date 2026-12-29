@@ -16,7 +16,7 @@
             "g": 0.0,
             "r": 0.0
         },
-        "shader_material": "0x297dd0e1b6a2ec99",
+        "shader_material": "297d-d0e1-b6a2-ec99",
         "shininess": 0.0,
         "specular": {
             "b": 0.3346160054206848,
@@ -26,15 +26,15 @@
         "textures": [
             {
                 "unit": 0,
-                "uuid": "0xa7058a1207339228"
+                "uuid": "a705-8a12-0733-9228"
             },
             {
                 "unit": 1,
-                "uuid": "0x3ad626e030f78ab0"
+                "uuid": "3ad6-26e0-30f7-8ab0"
             },
             {
                 "unit": 2,
-                "uuid": "0xdd343293b9579e59"
+                "uuid": "dd34-3293-b957-9e59"
             }
         ],
         "tiling": {

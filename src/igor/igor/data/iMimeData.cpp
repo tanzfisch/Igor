@@ -88,7 +88,7 @@ namespace igor
 
         if (data == nullptr)
         {
-            return iWidget::INVALID_WIDGET_ID;
+            return iResourceID::getInvalid();
         }
 
         return iResourceID(*reinterpret_cast<uint64 *>(data));

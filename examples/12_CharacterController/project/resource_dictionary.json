@@ -1,37 +1,37 @@
 [
     {
-        "id": "0x00dc02cffd0d52ba",
+        "id": "00dc-02cf-fd0d-52ba",
         "source": "textures/rock.png"
     },
     {
         "alias": "model_terrain",
-        "id": "0x1d014c80beafdd3e",
+        "id": "1d01-4c80-beaf-dd3e",
         "source": "models/terrain/terrain.ompf"
     },
     {
-        "id": "0x1eedfb556dbcba36",
+        "id": "1eed-fb55-6dbc-ba36",
         "source": "models/cube/cube.mat"
     },
     {
-        "id": "0x63f7cc219c448314",
+        "id": "63f7-cc21-9c44-8314",
         "source": "textures/grass.png"
     },
     {
-        "id": "0x7e0dbb756db1ae36",
+        "id": "7e0d-bb75-6db1-ae36",
         "source": "models/terrain/terrain.mat"
     },
     {
-        "id": "0x85ee14b9a35173e4",
+        "id": "85ee-14b9-a351-73e4",
         "source": "textures/dirt.png"
     },
     {
         "alias": "example_model_cube",
-        "id": "0x8e5a567717014f84",
+        "id": "8e5a-5677-1701-4f84",
         "source": "models/cube/cube.ompf"
     },
     {
         "alias": "example_texture_skybox_stars",
-        "id": "0x9a9c80439e25a7d2",
+        "id": "9a9c-8043-9e25-a7d2",
         "source": "textures/skyboxes/stars.png"
     }
 ]

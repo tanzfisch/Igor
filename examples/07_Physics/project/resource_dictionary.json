@@ -1,24 +1,24 @@
 [
     {
         "alias": "example_model_crate",
-        "id": "0x98861236315ccdf1",
+        "id": "9886-1236-315c-cdf1",
         "source": "models/crate/crate.ompf"
     },
     {
-        "id": "0xd8bb96f7d28a4995",
+        "id": "d8bb-96f7-d28a-4995",
         "source": "models/crate/crate_norm.png"
     },
     {
-        "id": "0xdc953ee65e2cf235",
+        "id": "dc95-3ee6-5e2c-f235",
         "source": "models/crate/crate.mat"
     },
     {
-        "id": "0xe878f89df812dc45",
+        "id": "e878-f89d-f812-dc45",
         "source": "shaders/textured.shader"
     },
     {
         "alias": "example_texture_crate_diff",
-        "id": "0xfb8ec7e44efcccc9",
+        "id": "fb8e-c7e4-4efc-ccc9",
         "source": "models/crate/crate_diff.png"
     }
 ]

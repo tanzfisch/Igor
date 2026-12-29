@@ -321,7 +321,7 @@ namespace igor
             return std::any_cast<iaUUID>(a) == std::any_cast<iaUUID>(b);
         }
 
-        return false;
+        return !a.has_value() && !b.has_value();
     }
 
     std::wostream &operator<<(std::wostream &stream, const iAny &any)

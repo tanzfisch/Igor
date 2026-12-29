@@ -34,6 +34,8 @@
 #include <iaux/math/iaVector3.h>
 using namespace iaux;
 
+#include <iaux/system/iaConsole.h>
+
 namespace igor
 {
 

@@ -427,6 +427,12 @@ namespace igor
             XWarpPointer(_display, None, _xWindow, 0, 0, 0, 0, static_cast<int>(x), static_cast<int>(y));
             XSync(_display, false);
 
+            // discard motion events queued before the warp and the warp event itself
+            XEvent event;
+            while (XCheckTypedWindowEvent(_display, _xWindow, MotionNotify, &event))
+            {
+            }
+
             _lastMousePos = _pos;
             _pos.set(x, y);
         }

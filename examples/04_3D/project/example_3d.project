@@ -1,7 +1,7 @@
 {
     "projectName": "Example 3D",
     "projectScene": {
-        "id": "0x493a655576540a39",
+        "id": "493a-6555-7654-0a39",
         "octree": {
             "maxDepth": 16,
             "splitThreshold": 8,
@@ -28,12 +28,12 @@
     "scenes": [
         {
             "active": true,
-            "id": "0x25a68c9b0130d191",
+            "id": "25a6-8c9b-0130-d191",
             "name": "main"
         },
         {
             "active": true,
-            "id": "0xf5a28394053adbda",
+            "id": "f5a2-8394-053a-dbda",
             "name": "side"
         }
     ]

@@ -1,6 +1,6 @@
 <?xml version="1.0"?>
 <Igor>
-	<ShaderMaterial uuid="0x432855e2f70bcd70" order="200" visibility="Public">
+	<ShaderMaterial uuid="4328-55e2-f70b-cd70" order="200" visibility="Public">
 		<States>
 			<DepthTest>On</DepthTest>
 			<DepthMask>On</DepthMask>

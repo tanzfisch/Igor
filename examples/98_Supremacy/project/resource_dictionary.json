@@ -1,335 +1,335 @@
 [
     {
         "alias": "texture_supremacy_leek",
-        "id": "0x0154aaf0cfcda350",
+        "id": "0154-aaf0-cfcd-a350",
         "source": "textures/leek.png"
     },
     {
         "alias": "texture_supremacy_zucchini",
-        "id": "0x047a5a8eefed887e",
+        "id": "047a-5a8e-efed-887e",
         "source": "textures/zucchini.png"
     },
     {
         "alias": "texture_supremacy_fist",
-        "id": "0x08082c0db20ff90f",
+        "id": "0808-2c0d-b20f-f90f",
         "source": "textures/fist.png"
     },
     {
         "alias": "texture_supremacy_shop_item_rocketlauncher",
-        "id": "0x09d99e0b1e334108",
+        "id": "09d9-9e0b-1e33-4108",
         "source": "textures/shop_item_rocketlauncher.png"
     },
     {
         "alias": "sprite_coin",
-        "id": "0x16628b3ddd4b4e40",
+        "id": "1662-8b3d-dd4b-4e40",
         "source": "sprites/coin.sprite"
     },
     {
         "alias": "texture_supremacy_shop_item_laser_rifle",
-        "id": "0x170b39d6a5a2a519",
+        "id": "170b-39d6-a5a2-a519",
         "source": "textures/shop_item_laser_rifle.png"
     },
     {
         "alias": "texture_supremacy_run",
-        "id": "0x171d7d8179a59652",
+        "id": "171d-7d81-79a5-9652",
         "source": "textures/run.png"
     },
     {
         "alias": "texture_supremacy_carrot",
-        "id": "0x200bd329a0bbe442",
+        "id": "200b-d329-a0bb-e442",
         "source": "textures/carrot.png"
     },
     {
         "alias": "texture_supremacy_bullets_3",
-        "id": "0x2df1156870f403e1",
+        "id": "2df1-1568-70f4-03e1",
         "source": "textures/bullets_3.png"
     },
     {
         "alias": "texture_supremacy_capsicum",
-        "id": "0x2e6c049b977b9326",
+        "id": "2e6c-049b-977b-9326",
         "source": "textures/capsicum.png"
     },
     {
         "alias": "texture_supremacy_projectile_ninja_star",
-        "id": "0x2fb4d1c29c954e5c",
+        "id": "2fb4-d1c2-9c95-4e5c",
         "source": "textures/projectile_ninja_star.png"
     },
     {
         "alias": "texture_supremacy_shop_item_pistol",
-        "id": "0x30084427aecffa43",
+        "id": "3008-4427-aecf-fa43",
         "source": "textures/shop_item_pistol.png"
     },
     {
         "alias": "texture_supremacy_shop_item_shotgun",
-        "id": "0x31686c90882cb5e2",
+        "id": "3168-6c90-882c-b5e2",
         "source": "textures/shop_item_shotgun.png"
     },
     {
         "alias": "texture_supremacy_shop_item_AR15",
-        "id": "0x32742456ed26db52",
+        "id": "3274-2456-ed26-db52",
         "source": "textures/shop_item_AR15.png"
     },
     {
         "alias": "texture_supremacy_shadow",
-        "id": "0x350a5f6bc954b8a1",
+        "id": "350a-5f6b-c954-b8a1",
         "source": "textures/shadow.png"
     },
     {
         "alias": "texture_supremacy_pepper",
-        "id": "0x35926d45460a8a43",
+        "id": "3592-6d45-460a-8a43",
         "source": "textures/pepper.png"
     },
     {
         "alias": "texture_supremacy_broccoli",
-        "id": "0x37863a3de2c50482",        
+        "id": "3786-3a3d-e2c5-0482",        
         "source": "textures/broccoli.png"
     },
     {
         "alias": "script_player_movement",
-        "id": "0x37e0bf39543e5caa",
+        "id": "37e0-bf39-543e-5caa",
         "source": "scripts/playerMovement.lua"
     },
     {
         "alias": "texture_supremacy_shop_item_uzi",
-        "id": "0x3a4ba08e0c0bfb71",
+        "id": "3a4b-a08e-0c0b-fb71",
         "source": "textures/shop_item_uzi.png"
     },
     {
         "alias": "texture_supremacy_projectile_bullet",
-        "id": "0x3b5b29f766501590",
+        "id": "3b5b-29f7-6650-1590",
         "source": "textures/projectile_bullet.png"
     },
     {
         "alias": "texture_supremacy_damage_3",
-        "id": "0x3dd317f0c4ad00a7",
+        "id": "3dd3-17f0-c4ad-00a7",
         "source": "textures/damage_3.png"
     },
     {
         "alias": "texture_supremacy_projectile_speed_2",
-        "id": "0x3fb930f473b5dd96",
+        "id": "3fb9-30f4-73b5-dd96",
         "source": "textures/projectile_speed_2.png"
     },
     {
         "alias": "animation_shop_idle",
-        "id": "0x40be4b66aaea7d9c",
+        "id": "40be-4b66-aaea-7d9c",
         "source": "animations/shopIdle.anim"
     },
     {
         "alias": "texture_supremacy_shop_item_sniper",
-        "id": "0x44c6a8a0ee06609f",
+        "id": "44c6-a8a0-ee06-609f",
         "source": "textures/shop_item_sniper.png"
     },
     {
-        "id": "0x5068d3c988afbf8a",
+        "id": "5068-d3c9-88af-bf8a",
         "source": "scenes/main_scene.scene"
     },
     {
         "alias": "texture_supremacy_projectile_speed_1",
-        "id": "0x5d7585c9679b5aea",
+        "id": "5d75-85c9-679b-5aea",
         "source": "textures/projectile_speed_1.png"
     },
     {
         "alias": "texture_supremacy_eggplant",
-        "id": "0x600abd8d04b20760",
+        "id": "600a-bd8d-04b2-0760",
         "source": "textures/eggplant.png"
     },
     {
         "alias": "sprite_shop",
-        "id": "0x601d73088954f7d5",
+        "id": "601d-7308-8954-f7d5",
         "source": "sprites/shop.sprite"
     },
     {
         "alias": "texture_supremacy_projectile_speed_3",
-        "id": "0x61b006e4011b7277",
+        "id": "61b0-06e4-011b-7277",
         "source": "textures/projectile_speed_3.png"
     },
     {
         "alias": "texture_supremacy_projectile_boomerang",
-        "id": "0x684e531dae036647",
+        "id": "684e-531d-ae03-6647",
         "source": "textures/projectile_boomerang.png"
     },
     {
         "alias": "texture_supremacy_shop_item_laser_pistol",
-        "id": "0x6a35f62940be98a1",
+        "id": "6a35-f629-40be-98a1",
         "source": "textures/shop_item_laser_pistol.png"
     },
     {
         "alias": "texture_supremacy_projectile_rocket",
-        "id": "0x6b31b9635934bd51",
+        "id": "6b31-b963-5934-bd51",
         "source": "textures/projectile_rocket.png"
     },
     {
         "alias": "texture_supremacy_bullets_2",
-        "id": "0x6ba42395865dbad1",
+        "id": "6ba4-2395-865d-bad1",
         "source": "textures/bullets_2.png"
     },
     {
         "alias": "texture_supremacy_bullets",
-        "id": "0x6d6a287c10eba23c",
+        "id": "6d6a-287c-10eb-a23c",
         "source": "textures/bullets.png"
     },
     {
         "alias": "texture_supremacy_run_faster_2",
-        "id": "0x6e041c0c532a893e",
+        "id": "6e04-1c0c-532a-893e",
         "source": "textures/run_faster_2.png"
     },
     {
         "alias": "texture_supremacy_damage_2",
-        "id": "0x6ef62fb670062b97",
+        "id": "6ef6-2fb6-7006-2b97",
         "source": "textures/damage_2.png"
     },
     {
         "alias": "sprite_shadow",
-        "id": "0x7ab21bce99b17988",
+        "id": "7ab2-1bce-99b1-7988",
         "source": "sprites/shadow.sprite"
     },
     {
         "alias": "texture_supremacy_shield",
-        "id": "0x845c542765540814",
+        "id": "845c-5427-6554-0814",
         "source": "textures/shield.png"
     },
     {
         "alias": "texture_supremacy_projectile_lazer",
-        "id": "0x87d13d1fc36a870e",
+        "id": "87d1-3d1f-c36a-870e",
         "source": "textures/projectile_lazer.png"
     },
     {
-        "id": "0x8852426092669544",
+        "id": "8852-4260-9266-9544",
         "source": "/home/martin/dev/Igor/examples/98_Supremacy/project/scripts/script.lua"
     },
     {
         "alias": "texture_supremacy_drone",
-        "id": "0x9341c70e9151e410",
+        "id": "9341-c70e-9151-e410",
         "source": "textures/drone.png"
     },
     {
         "alias": "texture_supremacy_bullets_1",
-        "id": "0x9497eccb689c0287",
+        "id": "9497-eccb-689c-0287",
         "source": "textures/bullets_1.png"
     },
     {
         "alias": "texture_supremacy_wagiu_a5",
-        "id": "0x9ebab7b0c80e0ab3",
+        "id": "9eba-b7b0-c80e-0ab3",
         "source": "textures/wagiuA5.png"
     },
     {
         "alias": "texture_supremacy_background",
-        "id": "0xac1b06adb9023af7",
+        "id": "ac1b-06ad-b902-3af7",
         "source": "textures/background.png"
     },
     {
         "alias": "texture_supremacy_cucumber",
-        "id": "0xacf8766ef8a203e8",
+        "id": "acf8-766e-f8a2-03e8",
         "source": "textures/cucumber.png"
     },
     {
         "alias": "texture_supremacy_shop_item_AK47",
-        "id": "0xadb0c4ca57efc4a5",
+        "id": "adb0-c4ca-57ef-c4a5",
         "source": "textures/shop_item_AK47.png"
     },
     {
         "alias": "texture_supremacy_shop_item_knifes",
-        "id": "0xaea8b77e4f625164",
+        "id": "aea8-b77e-4f62-5164",
         "source": "textures/shop_item_knifes.png"
     },
     {
         "alias": "texture_supremacy_rage",
-        "id": "0xaed7a4d521b54f52",
+        "id": "aed7-a4d5-21b5-4f52",
         "source": "textures/rage.png"
     },
     {
         "alias": "texture_supremacy_shop_item_ninja_star",
-        "id": "0xb5c2a5515927c56a",
+        "id": "b5c2-a551-5927-c56a",
         "source": "textures/shop_item_ninja_star.png"
     },
     {
         "alias": "texture_supremacy_run_faster_3",
-        "id": "0xb5e812c5e1aec7d8",
+        "id": "b5e8-12c5-e1ae-c7d8",
         "source": "textures/run_faster_3.png"
     },
     {
         "alias": "texture_supremacy_coin",
-        "id": "0xb64b42c1bbafa7c3",
+        "id": "b64b-42c1-bbaf-a7c3",
         "source": "textures/coin.png"
     },
     {
         "alias": "texture_supremacy_beet",
-        "id": "0xb7711697ee99e42b",
+        "id": "b771-1697-ee99-e42b",
         "source": "textures/beet.png"
     },
     {
         "alias": "texture_supremacy_projectile_pellets",
-        "id": "0xc0d61db1887ecb85",
+        "id": "c0d6-1db1-887e-cb85",
         "source": "textures/projectile_pellets.png"
     },
     {
         "alias": "texture_supremacy_tomato",
-        "id": "0xce7ffe3445e5e215",
+        "id": "ce7f-fe34-45e5-e215",
         "source": "textures/tomato.png"
     },
     {
         "alias": "texture_supremacy_shop_item_deagle",
-        "id": "0xd5bba458ee220d10",
+        "id": "d5bb-a458-ee22-0d10",
         "source": "textures/shop_item_deagle.png"
     },
     {
         "alias": "texture_supremacy_garlic",
-        "id": "0xdd0309c53a094917",
+        "id": "dd03-09c5-3a09-4917",
         "source": "textures/garlic.png"
     },
     {
         "alias": "texture_supremacy_shop_item_smg",
-        "id": "0xdebb25698014297f",
+        "id": "debb-2569-8014-297f",
         "source": "textures/shop_item_smg.png"
     },
     {
         "alias": "texture_supremacy_radish",
-        "id": "0xe0b73f65523e19c5",
+        "id": "e0b7-3f65-523e-19c5",
         "source": "textures/radish.png"
     },
     {
         "alias": "texture_supremacy_damage_1",
-        "id": "0xe47f111c69cdd46f",
+        "id": "e47f-111c-69cd-d46f",
         "source": "textures/damage_1.png"
     },
     {
         "alias": "animation_bounce",
-        "id": "0xe75297ed09818a4c",
+        "id": "e752-97ed-0981-8a4c",
         "source": "animations/bounce.anim"
     },
     {
         "alias": "texture_supremacy_shop_item_boomerang",
-        "id": "0xebb974de109d4016",
+        "id": "ebb9-74de-109d-4016",
         "source": "textures/shop_item_boomerang.png"
     },
     {
         "alias": "texture_supremacy_onion",
-        "id": "0xec6fab7c1c73707b",
+        "id": "ec6f-ab7c-1c73-707b",
         "source": "textures/onion.png"
     },
     {
         "alias": "animation_coin",
-        "id": "0xece194db6cdc2e33",
+        "id": "ece1-94db-6cdc-2e33",
         "source": "animations/coin.anim"
     },
     {
         "alias": "texture_supremacy_run_faster_1",
-        "id": "0xed306aa76f15e895",
+        "id": "ed30-6aa7-6f15-e895",
         "source": "textures/run_faster_1.png"
     },
     {
         "alias": "texture_supremacy_shop",
-        "id": "0xf1fb3b465d836780",
+        "id": "f1fb-3b46-5d83-6780",
         "source": "textures/shop.png"
     },
     {
         "alias": "texture_supremacy_shop_item_minigun",
-        "id": "0xfad5a38d167e2078",
+        "id": "fad5-a38d-167e-2078",
         "source": "textures/shop_item_minigun.png"
     },
     {
         "alias": "texture_supremacy_projectile_through_knife",
-        "id": "0xffc6932c21547bc2",
+        "id": "ffc6-932c-2154-7bc2",
         "source": "textures/projectile_through_knife.png"
     }
 ]

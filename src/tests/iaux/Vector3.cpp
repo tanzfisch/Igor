@@ -126,3 +126,70 @@ IAUX_TEST(Vector3Tests, Product)
 	a *= iaVector3d(10, 2, 4);
 	IAUX_EXPECT_EQUAL(a, iaVector3d(5, 0, 1));
 }
+IAUX_TEST(Vector3Tests, ArithmeticCrossAndCompoundOperators)
+{
+    iaVector3d a(1.0, 2.0, 3.0);
+    iaVector3d b(4.0, -5.0, 6.0);
+
+    IAUX_EXPECT_EQUAL(a + b, iaVector3d(5.0, -3.0, 9.0));
+    IAUX_EXPECT_EQUAL(a - b, iaVector3d(-3.0, 7.0, -3.0));
+    IAUX_EXPECT_EQUAL(a * 2.0, iaVector3d(2.0, 4.0, 6.0));
+    IAUX_EXPECT_EQUAL(iaVector3d(2.0, 4.0, 6.0) / 2.0, a);
+
+    iaVector3d acc = a;
+    acc += b;
+    IAUX_EXPECT_EQUAL(acc, a + b);
+    acc -= b;
+    IAUX_EXPECT_EQUAL(acc, a);
+    acc *= 3.0;
+    IAUX_EXPECT_EQUAL(acc, iaVector3d(3.0, 6.0, 9.0));
+    acc /= 3.0;
+    IAUX_EXPECT_EQUAL(acc, a);
+    acc *= b;
+    IAUX_EXPECT_EQUAL(acc, iaVector3d(4.0, -10.0, 18.0));
+
+    // Cross product
+    iaVector3d x(1.0, 0.0, 0.0);
+    iaVector3d y(0.0, 1.0, 0.0);
+    iaVector3d z = x % y;
+    IAUX_EXPECT_EQUAL(z, iaVector3d(0.0, 0.0, 1.0));
+    // Anticommutativity
+    IAUX_EXPECT_EQUAL(y % x, iaVector3d(0.0, 0.0, -1.0));
+    // Parallel vectors cross to zero
+    IAUX_EXPECT_TRUE((x % (x * 5.0)).zero());
+}
+
+IAUX_TEST(Vector3Tests, ProjectRejectAngleXZNegateZeroLerp)
+{
+    iaVector3d zero;
+    IAUX_EXPECT_TRUE(zero.zero());
+    zero.normalize();
+    IAUX_EXPECT_TRUE(zero.zero());
+
+    iaVector3d v(3.0, 4.0, 0.0);
+    iaVector3d axis(1.0, 0.0, 0.0);
+    iaVector3d proj = v.project(axis);
+    iaVector3d rej = v.reject(axis);
+    IAUX_EXPECT_NEAR(proj._x, 3.0, 1e-9);
+    IAUX_EXPECT_NEAR(proj._y, 0.0, 1e-9);
+    IAUX_EXPECT_NEAR(rej._x, 0.0, 1e-9);
+    IAUX_EXPECT_NEAR(rej._y, 4.0, 1e-9);
+    // proj + rej == v
+    IAUX_EXPECT_NEAR((proj + rej).distance(v), 0.0, 1e-9);
+
+    IAUX_EXPECT_NEAR(iaVector3d(1.0, 0.0, 0.0).angleXZ(), 0.0, 1e-6);
+
+    iaVector3d u(1.0, -2.0, 3.0);
+    const iaVector3d &cu = u;
+    IAUX_EXPECT_EQUAL(cu[0], 1.0);
+    IAUX_EXPECT_EQUAL(cu[1], -2.0);
+    IAUX_EXPECT_EQUAL(cu[2], 3.0);
+    u[2] = 9.0;
+    IAUX_EXPECT_EQUAL(u._z, 9.0);
+    u.negate();
+    IAUX_EXPECT_EQUAL(u, iaVector3d(-1.0, 2.0, -9.0));
+    IAUX_EXPECT_TRUE(u != iaVector3d(1.0, 2.0, -9.0));
+
+    iaVector3d l = lerp(iaVector3d(0.0, 0.0, 0.0), iaVector3d(4.0, 8.0, 12.0), 0.5);
+    IAUX_EXPECT_EQUAL(l, iaVector3d(2.0, 4.0, 6.0));
+}

@@ -1,7 +1,7 @@
 {
     "projectName": "Supremacy",
     "projectScene": {
-        "id": "0x493163547664aa39",
+        "id": "4931-6354-7664-aa39",
         "quadtree": {
             "area": {
                 "height": 1200.0,
@@ -26,7 +26,7 @@
     "scenes": [
         {
             "active": true,
-            "id": "0x5068d3c988afbf8a",
+            "id": "5068-d3c9-88af-bf8a",
             "name": "main_scene"
         }
     ]

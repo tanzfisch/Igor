@@ -13,6 +13,7 @@
 using namespace iaux;
 
 #include <cstring>
+#include <cmath>
 
 namespace igor
 {
@@ -97,11 +98,28 @@ namespace igor
         return _colorFormat;
     }
 
+    /*! rounds a pixel coordinate to the nearest pixel and wraps it into [0, size)
+
+    \param coordinate the coordinate to convert
+    \param size the width or height of the pixmap
+    \returns pixel index within bounds
+    */
+    static uint64 wrapPixelCoordinate(float64 coordinate, uint32 size)
+    {
+        const int64 rounded = static_cast<int64>(std::floor(coordinate + 0.5));
+        int64 wrapped = rounded % static_cast<int64>(size);
+        if (wrapped < 0)
+        {
+            wrapped += static_cast<int64>(size);
+        }
+        return static_cast<uint64>(wrapped);
+    }
+
     const iaColor4c iPixmap::getPixelRGBA(float64 x, float64 y) const
     {
         con_assert(_data != nullptr && _bytesPerPixel == 4, "invalid data");
 
-        uint64 pos = (static_cast<uint64>(fmod(y, _height) + 0.5) * _width + static_cast<uint64>(fmod(x, _width) + 0.5)) * _bytesPerPixel;
+        uint64 pos = (wrapPixelCoordinate(y, _height) * _width + wrapPixelCoordinate(x, _width)) * _bytesPerPixel;
 
         iaColor4c color;
         color._r = _data[pos++];
@@ -116,7 +134,7 @@ namespace igor
     {
         con_assert(_data != nullptr && _bytesPerPixel == 4, "invalid data");
 
-        uint64 pos = (static_cast<uint64>(fmod(y, _height) + 0.5) * _width + static_cast<uint64>(fmod(x, _width) + 0.5)) * _bytesPerPixel;
+        uint64 pos = (wrapPixelCoordinate(y, _height) * _width + wrapPixelCoordinate(x, _width)) * _bytesPerPixel;
 
         _data[pos++] = color._r;
         _data[pos++] = color._g;
@@ -128,7 +146,7 @@ namespace igor
     {
         con_assert(_data != nullptr && _bytesPerPixel == 3, "invalid data");        
 
-        uint64 pos = (static_cast<uint64>(fmod(y, _height) + 0.5) * _width + static_cast<uint64>(fmod(x, _width) + 0.5)) * _bytesPerPixel;
+        uint64 pos = (wrapPixelCoordinate(y, _height) * _width + wrapPixelCoordinate(x, _width)) * _bytesPerPixel;
 
         iaColor3c color;
         color._r = _data[pos++];
@@ -142,7 +160,7 @@ namespace igor
     {
         con_assert(_data != nullptr && _bytesPerPixel == 3, "invalid data");
 
-        uint64 pos = (static_cast<uint64>(fmod(y, _height) + 0.5) * _width + static_cast<uint64>(fmod(x, _width) + 0.5)) * _bytesPerPixel;
+        uint64 pos = (wrapPixelCoordinate(y, _height) * _width + wrapPixelCoordinate(x, _width)) * _bytesPerPixel;
 
         _data[pos++] = color._r;
         _data[pos++] = color._g;

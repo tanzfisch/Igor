@@ -6,7 +6,7 @@
                 "components": [
                     {
                         "componentType": "meshReference",
-                        "model": "0x98861236315ccdf1"
+                        "model": "9886-1236-315c-cdf1"
                     },
                     {
                         "componentType": "meshRender"
@@ -42,7 +42,7 @@
                         }
                     }
                 ],
-                "id": "0x05d66bc172d8139a",
+                "id": "05d6-6bc1-72d8-139a",
                 "name": "crate_left"
             },
             {
@@ -50,7 +50,7 @@
                 "components": [
                     {
                         "componentType": "meshReference",
-                        "model": "0x0d930cfa6f049a1c"
+                        "model": "0d93-0cfa-6f04-9a1c"
                     },
                     {
                         "componentType": "meshRender"
@@ -86,11 +86,11 @@
                         }
                     }
                 ],
-                "id": "0x65d167c87238139a",
+                "id": "65d1-67c8-7238-139a",
                 "name": "teapot_right"
             }
         ],
-        "id": "0xe41417fa7d3c0e1a",
+        "id": "e414-17fa-7d3c-0e1a",
         "name": "side scene"
     }
 }

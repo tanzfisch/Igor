@@ -78,6 +78,15 @@ namespace iaux
             return false;
         }
 
+        if (bytes > 0 && bytes < 8)
+        {
+            const uint64 signBit = uint64(1) << (bytes * 8 - 1);
+            if (static_cast<uint64>(value) & signBit)
+            {
+                value = static_cast<int64>(static_cast<uint64>(value) | (~uint64(0) << (bytes * 8)));
+            }
+        }
+
         return true;
     }
 
@@ -733,6 +742,7 @@ namespace iaux
             return result;
         }
 
+        value.clear();
         return true;
     }
 

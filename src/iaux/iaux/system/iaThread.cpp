@@ -12,6 +12,7 @@ namespace iaux
     iaMutex iaThread::_mutex;    
 
     iaIDGenerator32 iaThread::_idGenerator;
+    const iaID32 iaThread::_mainThreadID = iaThread::_idGenerator.getNextID();
 
     iaThread::iaThread(const iaString &type)
     {
@@ -54,20 +55,27 @@ namespace iaux
 
     iaID32 iaThread::getThisThreadID()
     {
+        if (isMainThread())
+        {
+            return _mainThreadID;
+        }
+
         std::hash<std::thread::id> hashFunc;
         size_t hashValue = hashFunc(std::this_thread::get_id());
 
         iaThread::_mutex.lock();
         auto iter = _threadIDs.find(hashValue);
-        iaThread::_mutex.unlock();
-
         if (iter != _threadIDs.end())
         {
-            return iter->second;
+            const iaID32 id = iter->second;
+            iaThread::_mutex.unlock();
+            return id;
         }
 
-        // this must be the main thread
-        return 1;
+        const iaID32 newID = _idGenerator.getNextID();
+        _threadIDs[hashValue] = newID;
+        iaThread::_mutex.unlock();
+        return newID;
     }
 
     bool iaThread::isMainThread()

@@ -165,17 +165,16 @@ void iaQuaternion<T>::toAxisAngle(iaVector3<T> &axis, T &angle) const
 {
     T scale = sqrt(_x * _x + _y * _y + _z * _z);
 
-    if (abs(scale) < 0.000001 ||
-        _w > 1.0 ||
-        _w < -1.0)
+    if (std::abs(scale) < static_cast<T>(0.000001))
     {
-        angle = 0.0;
-        axis.set(0.0, 1.0, 0.0);
+        angle = static_cast<T>(0.0);
+        axis.set(static_cast<T>(0.0), static_cast<T>(1.0), static_cast<T>(0.0));
     }
     else
     {
-        T inv = 1.0 / scale;
-        angle = 2.0f * acosf(_w);
+        T inv = static_cast<T>(1.0) / scale;
+        T clampedW = std::clamp(_w, static_cast<T>(-1.0), static_cast<T>(1.0));
+        angle = static_cast<T>(2.0) * std::acos(clampedW);
         axis.set(_x * inv, _y * inv, _z * inv);
     }
 }
@@ -183,6 +182,7 @@ void iaQuaternion<T>::toAxisAngle(iaVector3<T> &axis, T &angle) const
 template <class T>
 void iaQuaternion<T>::negate()
 {
+    _w *= -1;
     _x *= -1;
     _y *= -1;
     _z *= -1;
@@ -326,23 +326,24 @@ const iaVector3<T> iaQuaternion<T>::toEuler() const
 {
     iaVector3<T> result;
 
-    T sr = (_w * _x + _y * _z) * 2.0;
-    T cr = 1.0 - ((_x * _x + _y * _y) * 2.0);
-    result[0] = atan2(sr, cr);
-
-    T sp = (_w * _y - _z * _x) * 2.0;
-    if (fabs(sp) >= 1)
+    const T sp = (_w * _y - _z * _x) * static_cast<T>(2.0);
+    if (std::abs(sp) >= static_cast<T>(1.0) - static_cast<T>(1e-6))
     {
-        result[1] = copysign(M_PI * 0.5, sp);
-    }
-    else
-    {
-        result[1] = asin(sp);
+        result[0] = static_cast<T>(2.0) * std::atan2(_x, _w);
+        result[1] = std::copysign(static_cast<T>(M_PI * 0.5), sp);
+        result[2] = static_cast<T>(0.0);
+        return result;
     }
 
-    T sy = (_w * _z + _x * _y) * 2.0;
-    T cy = 1.0 - ((_y * _y + _z * _z) * 2.0);
-    result[2] = atan2(sy, cy);
+    const T sr = (_w * _x + _y * _z) * static_cast<T>(2.0);
+    const T cr = static_cast<T>(1.0) - ((_x * _x + _y * _y) * static_cast<T>(2.0));
+    result[0] = std::atan2(sr, cr);
+
+    result[1] = std::asin(sp);
+
+    const T sy = (_w * _z + _x * _y) * static_cast<T>(2.0);
+    const T cy = static_cast<T>(1.0) - ((_y * _y + _z * _z) * static_cast<T>(2.0));
+    result[2] = std::atan2(sy, cy);
 
     return result;
 }
@@ -356,13 +357,13 @@ const iaQuaternion<T> iaQuaternion<T>::fromEuler(const iaVector3<T> &vec)
 template <class T>
 IGOR_INLINE const T *iaQuaternion<T>::getData() const
 {
-    return (T *)&_x;
+    return &_w;
 }
 
 template <class T>
 IGOR_INLINE T *iaQuaternion<T>::getData()
 {
-    return (T *)&_x;
+    return &_w;
 }
 
 template <class T>
@@ -383,8 +384,8 @@ iaQuaternion<T> slerp(iaQuaternion<T> a, iaQuaternion<T> b, T t)
 {
     // Only unit quaternions are valid rotations.
     // Normalize to avoid undefined script.
-    a.normalize();
-    b.normalize();
+    a = a.normalize();
+    b = b.normalize();
 
     // Compute the cosine of the angle between the two vectors.
     T dot = dotProduct(a, b);
@@ -406,8 +407,7 @@ iaQuaternion<T> slerp(iaQuaternion<T> a, iaQuaternion<T> b, T t)
         // and normalize the result.
 
         iaQuaternion<T> result = a + (b - a) * t;
-        result.normalize();
-        return result;
+        return result.normalize();
     }
 
     // Since dot is in range [0, DOT_THRESHOLD], acos is safe
@@ -515,4 +515,56 @@ const iaMatrix<T> iaQuaternion<T>::toMatrix() const
     result[10] = 1.0 - 2.0 * (xx + yy);
 
     return result;
+}
+
+template <class T>
+const iaQuaternion<T> iaQuaternion<T>::fromMatrix(const iaMatrix<T> &matrix)
+{
+    const T m00 = matrix[0];
+    const T m10 = matrix[1];
+    const T m20 = matrix[2];
+    const T m01 = matrix[4];
+    const T m11 = matrix[5];
+    const T m21 = matrix[6];
+    const T m02 = matrix[8];
+    const T m12 = matrix[9];
+    const T m22 = matrix[10];
+
+    const T trace = m00 + m11 + m22;
+    T w, x, y, z;
+
+    if (trace > static_cast<T>(0.0))
+    {
+        const T s = std::sqrt(trace + static_cast<T>(1.0)) * static_cast<T>(2.0);
+        w = static_cast<T>(0.25) * s;
+        x = (m21 - m12) / s;
+        y = (m02 - m20) / s;
+        z = (m10 - m01) / s;
+    }
+    else if (m00 > m11 && m00 > m22)
+    {
+        const T s = std::sqrt(static_cast<T>(1.0) + m00 - m11 - m22) * static_cast<T>(2.0);
+        w = (m21 - m12) / s;
+        x = static_cast<T>(0.25) * s;
+        y = (m01 + m10) / s;
+        z = (m02 + m20) / s;
+    }
+    else if (m11 > m22)
+    {
+        const T s = std::sqrt(static_cast<T>(1.0) + m11 - m00 - m22) * static_cast<T>(2.0);
+        w = (m02 - m20) / s;
+        x = (m01 + m10) / s;
+        y = static_cast<T>(0.25) * s;
+        z = (m12 + m21) / s;
+    }
+    else
+    {
+        const T s = std::sqrt(static_cast<T>(1.0) + m22 - m00 - m11) * static_cast<T>(2.0);
+        w = (m10 - m01) / s;
+        x = (m02 + m20) / s;
+        y = (m12 + m21) / s;
+        z = static_cast<T>(0.25) * s;
+    }
+
+    return iaQuaternion<T>(w, x, y, z).normalize();
 }

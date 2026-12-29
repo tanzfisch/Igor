@@ -182,3 +182,19 @@ IAUX_TEST(MathTests, LerpVector4d)
 	IAUX_EXPECT_NEAR(result._z, 0.5, 0.0001);
 	IAUX_EXPECT_EQUAL(result._w, 1.0);
 }
+IAUX_TEST(MathTests, LerpBoundaryAndExtrapolation)
+{
+    IAUX_EXPECT_NEAR(iaMath::lerp(10.0, 20.0, 0.0), 10.0, 1e-9);
+    IAUX_EXPECT_NEAR(iaMath::lerp(10.0, 20.0, 1.0), 20.0, 1e-9);
+    IAUX_EXPECT_NEAR(iaMath::lerp(10.0, 10.0, 0.37), 10.0, 1e-9);
+    IAUX_EXPECT_NEAR(iaMath::lerp(10.0, 20.0, -0.5), 5.0, 1e-9);
+    IAUX_EXPECT_NEAR(iaMath::lerp(10.0, 20.0, 1.5), 25.0, 1e-9);
+
+    const iaVector4d v1(1.0, 2.0, 3.0, 1.0);
+    const iaVector4d v2(5.0, 6.0, 7.0, 1.0);
+    const iaVector4d vMid = iaMath::lerp(v1, v2, 0.5);
+    IAUX_EXPECT_NEAR(vMid._x, 3.0, 1e-9);
+    IAUX_EXPECT_NEAR(vMid._y, 4.0, 1e-9);
+    IAUX_EXPECT_NEAR(vMid._z, 5.0, 1e-9);
+    IAUX_EXPECT_NEAR(vMid._w, 1.0, 1e-9);
+}

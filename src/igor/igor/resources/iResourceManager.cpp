@@ -746,6 +746,7 @@ namespace igor
     std::wostream &operator<<(std::wostream &stream, iResourceCacheMode cacheMode)
     {
         const static std::wstring text[] = {
+            L"DontCache",
             L"Free",
             L"Cache",
             L"Keep"};

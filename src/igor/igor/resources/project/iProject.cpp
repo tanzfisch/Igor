@@ -367,7 +367,7 @@ namespace igor
 
         if (_activeScene->hasQuadtree())
         {
-            auto quadtree = _activeScene->getQuadtree();
+            const auto &quadtree = _activeScene->getQuadtree();
             projectSceneJson["quadtree"] = {
                 {"area", quadtree.getArea()},
                 {"splitThreshold", quadtree.getSplitThreshold()},
@@ -376,7 +376,7 @@ namespace igor
 
         if (_activeScene->hasOctree())
         {
-            auto octree = _activeScene->getOctree();
+            const auto &octree = _activeScene->getOctree();
             projectSceneJson["octree"] = {
                 {"volume", octree.getVolume()},
                 {"splitThreshold", octree.getSplitThreshold()},

@@ -94,6 +94,12 @@ namespace iaux
 		*/
         T &operator[](const int i);
 
+        /*! matrix component by index
+
+		\param i only indexes from 0 to 8 are allowed
+		*/
+        T operator[](const int i) const;
+
         /*! initializes matrix with id matrix
 		*/
         void identity();

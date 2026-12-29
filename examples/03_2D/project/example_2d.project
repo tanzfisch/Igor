@@ -1,7 +1,7 @@
 {
     "projectName": "Example 2D",
     "projectScene": {
-        "id": "0xf06985b672f9521d",
+        "id": "f069-85b6-72f9-521d",
         "systems": [
             "igor_animation_system",
             "igor_velocity_system",

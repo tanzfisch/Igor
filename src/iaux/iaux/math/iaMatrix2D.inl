@@ -6,13 +6,19 @@ template <class T>
 IGOR_INLINE std::wostream &operator<<(std::wostream &ostr, const iaMatrix2D<T> &m)
 {
 	ostr << "|" << std::fixed << std::right << std::setprecision(2) << std::setw(8) << m._m[0] << " " << std::right << std::setprecision(2) << std::setw(8) << m._m[3] << " " << std::right << std::setprecision(2) << std::setw(8) << m._m[6] << "|" << std::endl;
-	ostr << "|" << std::fixed << std::right << std::setprecision(2) << std::setw(8) << m._m[1] << " " << std::right << std::setprecision(2) << std::setw(8) << m._m[4] << " " << std::right << std::setprecision(2) << std::setw(8) << m._m[6] << "|" << std::endl;
+	ostr << "|" << std::fixed << std::right << std::setprecision(2) << std::setw(8) << m._m[1] << " " << std::right << std::setprecision(2) << std::setw(8) << m._m[4] << " " << std::right << std::setprecision(2) << std::setw(8) << m._m[7] << "|" << std::endl;
 	ostr << "|" << std::fixed << std::right << std::setprecision(2) << std::setw(8) << m._m[2] << " " << std::right << std::setprecision(2) << std::setw(8) << m._m[5] << " " << std::right << std::setprecision(2) << std::setw(8) << m._m[8] << "|" << std::endl;
 	return ostr;
 }
 
 template <class T>
 IGOR_INLINE T &iaMatrix2D<T>::operator[](const int i)
+{
+	return _m[i];
+}
+
+template <class T>
+IGOR_INLINE T iaMatrix2D<T>::operator[](const int i) const
 {
 	return _m[i];
 }

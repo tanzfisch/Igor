@@ -183,6 +183,8 @@ namespace igor
                 _dataSize = other._dataSize;
                 _data = new uint8[_dataSize];
                 std::memcpy(_data, other._data, _dataSize);
+
+                return *this;
             }
 
             bool operator==(const iMimeDataBuffer &other) const

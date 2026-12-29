@@ -8,9 +8,9 @@
 		"alpha": 1.0,
 		"tiling": { "x": 1.0, "y": 1.0 },
 		"textures": [
-			{"unit": 0, "uuid": "0xa7058a1207339228"},
-			{"unit": 1, "uuid": "0x3ad626e030f78ab0"},
-			{"unit": 2, "uuid": "0xdd343293b9579e59"}
+			{"unit": 0, "uuid": "a705-8a12-0733-9228"},
+			{"unit": 1, "uuid": "3ad6-26e0-30f7-8ab0"},
+			{"unit": 2, "uuid": "dd34-3293-b957-9e59"}
 		]
 	}
 }
