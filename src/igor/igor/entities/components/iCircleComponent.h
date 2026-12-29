@@ -83,7 +83,7 @@ namespace igor
     private:
         /*! the circles radius
          */
-        float64 _radius;
+        float64 _radius = 0.0;
 
         /*! the offset position
          */

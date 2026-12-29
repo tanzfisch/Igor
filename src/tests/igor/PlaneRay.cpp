@@ -48,7 +48,8 @@ IAUX_TEST(PlaneTests, Normalize)
     IAUX_EXPECT_NEAR(plane4._normal._y, -1.0, 1e-12);
     IAUX_EXPECT_NEAR(plane4._distance, 2.0, 1e-12);
 
-    // Note: normalize() with a zero normal divides by zero (iPlane.inl:14-19). Not tested.
+    // Note: normalize() with a zero normal is a degenerate plane and triggers con_assert
+    // (iPlane.inl). Not tested.
 }
 
 IAUX_TEST(RayTests, Constructors)

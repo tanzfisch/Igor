@@ -134,8 +134,25 @@ IAUX_TEST(ItemTests, Children)
     root.clear();
     IAUX_EXPECT_TRUE(root.getItems().empty());
 
-    // Note: removeItem() of an item that is not a child logs an error and then calls
-    // erase(end) (iItem.cpp), which is undefined behaviour. Not tested.
+    // removing an item that is not a child logs an error and leaves the children unchanged
+    iItemPtr c = root.addItem("c");
+    iItemPtr d = root.addItem("d");
+    iItemPtr grandchild = c->addItem("grandchild");
+    root.removeItem(grandchild);
+    IAUX_EXPECT_EQUAL(root.getItems().size(), 2);
+    IAUX_EXPECT_TRUE(root.getItems()[0] == c);
+    IAUX_EXPECT_TRUE(root.getItems()[1] == d);
+    IAUX_EXPECT_EQUAL(c->getItems().size(), 1);
+    IAUX_EXPECT_TRUE(c->getItems()[0] == grandchild);
+
+    // removing nullptr logs an error and leaves the children unchanged
+    root.removeItem(nullptr);
+    IAUX_EXPECT_EQUAL(root.getItems().size(), 2);
+
+    // removing from an item without children
+    d->removeItem(c);
+    IAUX_EXPECT_TRUE(d->getItems().empty());
+    IAUX_EXPECT_EQUAL(root.getItems().size(), 2);
 }
 
 IAUX_TEST(ItemTests, Compare)

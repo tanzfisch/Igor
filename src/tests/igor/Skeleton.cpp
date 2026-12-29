@@ -88,8 +88,7 @@ IAUX_TEST(SkeletonTests, PushPopBranch)
 
     skeleton.clear();
 
-    // Note: pop() on an empty stack calls _boneStack.back() (iSkeleton.cpp), which is
-    // undefined behaviour. Not tested.
+    // Note: pop() on an empty stack triggers con_assert (iSkeleton.cpp). Not tested.
     // Note: push() before any bone was added triggers con_assert. Not tested.
 }
 

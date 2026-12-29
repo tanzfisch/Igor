@@ -89,7 +89,11 @@ namespace igor
          */
         iAny(const iAny &value);
 
-        template <class T>
+        /*! constructs an any from a value
+
+        iAny itself is excluded, so that copying from a non-const iAny uses the copy constructor
+        */
+        template <class T, typename = std::enable_if_t<!std::is_same_v<std::decay_t<T>, iAny>>>
         iAny(T &&value);
 
         /*! \returns value for given type

@@ -48,8 +48,10 @@ IAUX_TEST(KeyboardTests, KeyNames)
     stream << iKeyCode::Return;
     IAUX_EXPECT_EQUAL(streamToString(stream), "Return");
 
-    // Note: getKeyCode() of an unknown name loops 128 times over s_keyNames, which only has
-    // 125 entries (iKeyboard.cpp:951-953), so it reads past the end of the array. Not tested.
+    // unknown names give Undefined
+    IAUX_EXPECT_TRUE(iKeyboard::getKeyCode("NotAKey") == iKeyCode::Undefined);
+    IAUX_EXPECT_TRUE(iKeyboard::getKeyCode("") == iKeyCode::Undefined);
+    IAUX_EXPECT_TRUE(iKeyboard::getKeyCode("space") == iKeyCode::Undefined);
 }
 
 IAUX_TEST(EnumStreamTests, RendererEnums)
@@ -131,8 +133,6 @@ IAUX_TEST(EnumStreamTests, OtherEnums)
     {
         std::wstringstream s;
         s << iResourceCacheMode::Cache;
-        // bug: the text table in iResourceManager.cpp:748 misses "DontCache", so every
-        // cache mode is printed shifted by one (Cache prints "Keep")
         IAUX_EXPECT_EQUAL(streamToString(s), "Cache");
     }
 }

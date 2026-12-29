@@ -18,14 +18,29 @@ IAUX_TEST(AnyTests, DefaultAndHasValue)
     iAny value(int32(5));
     IAUX_EXPECT_TRUE(value.hasValue());
 
-    // Note: copying from a non-const iAny picks the templated constructor iAny(T &&) with
-    // T = iAny&, which stores the iAny inside itself and recurses until the stack overflows
-    // (iAny.inl:5-16). Copying from a const iAny uses the copy constructor, so do that here.
-    const iAny &constValue = value;
-    iAny copy(constValue);
+    // copy from a non-const iAny
+    iAny copy(value);
     IAUX_EXPECT_TRUE(copy.hasValue());
     IAUX_EXPECT_EQUAL(copy.getValue<int32>(), 5);
     IAUX_EXPECT_TRUE(copy.getType() == iAnyType::int32);
+
+    // copy from a const iAny
+    const iAny &constValue = value;
+    iAny constCopy(constValue);
+    IAUX_EXPECT_EQUAL(constCopy.getValue<int32>(), 5);
+    IAUX_EXPECT_TRUE(constCopy.getType() == iAnyType::int32);
+
+    // copies are independent of the original
+    iAny other(iaString("text"));
+    iAny otherCopy(other);
+    IAUX_EXPECT_EQUAL(otherCopy.getValue<iaString>(), "text");
+    IAUX_EXPECT_TRUE(otherCopy.getType() == iAnyType::iaString);
+
+    // copy assignment from a non-const iAny
+    iAny assigned;
+    assigned = value;
+    IAUX_EXPECT_EQUAL(assigned.getValue<int32>(), 5);
+    IAUX_EXPECT_TRUE(assigned.getType() == iAnyType::int32);
 }
 
 IAUX_TEST(AnyTests, Types)
@@ -228,7 +243,7 @@ IAUX_TEST(AnyTests, Compare)
     IAUX_EXPECT_TRUE(iAny::compare(iAny(uuid), iAny(uuid)));
     IAUX_EXPECT_TRUE(iAny::compare(iAny(iResourceID(uuid)), iAny(iResourceID(uuid))));
 
-    // two empty values are equal (bug: compare() returns false for two empty iAny)
+    // two empty values are equal
     IAUX_EXPECT_TRUE(iAny::compare(iAny(), iAny()));
     IAUX_EXPECT_FALSE(iAny::compare(iAny(), iAny(int32(0))));
 }

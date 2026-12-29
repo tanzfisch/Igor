@@ -13,6 +13,11 @@ namespace igor
         _transform._scale = scale;
     }
 
+    iTransformComponent::iTransformComponent(const iaVector3d &position, const iaVector3d &orientation, const iaVector3d &scale)
+        : iTransformComponent(position, iaQuaterniond::fromEuler(orientation), scale)
+    {
+    }
+
     iEntityComponentPtr iTransformComponent::createInstance()
     {
         return new iTransformComponent();
@@ -42,7 +47,10 @@ namespace igor
         {
             _transform._position = position;
             increaseVersion();
-            _entity->setDirtyHierarchy();
+            if (_entity != nullptr)
+            {
+                _entity->setDirtyHierarchy();
+            }
         }
     }
 
@@ -67,7 +75,10 @@ namespace igor
         {
             _transform._orientation = orientation;
             increaseVersion();
-            _entity->setDirtyHierarchy();
+            if (_entity != nullptr)
+            {
+                _entity->setDirtyHierarchy();
+            }
         }
     }
 
@@ -75,7 +86,20 @@ namespace igor
     {
         _transform._orientation *= rotate;
         increaseVersion();
-        _entity->setDirtyHierarchy();
+        if (_entity != nullptr)
+        {
+            _entity->setDirtyHierarchy();
+        }
+    }
+
+    void iTransformComponent::setOrientation(const iaVector3d &orientation)
+    {
+        setOrientation(iaQuaterniond::fromEuler(orientation));
+    }
+
+    void iTransformComponent::rotate(const iaVector3d &rotate)
+    {
+        iTransformComponent::rotate(iaQuaterniond::fromEuler(rotate));
     }
 
     const iaQuaterniond iTransformComponent::getOrientation() const
@@ -94,7 +118,10 @@ namespace igor
         {
             _transform._scale = scale;
             increaseVersion();
-            _entity->setDirtyHierarchy();
+            if (_entity != nullptr)
+            {
+                _entity->setDirtyHierarchy();
+            }
         }
     }
 

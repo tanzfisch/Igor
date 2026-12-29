@@ -112,6 +112,12 @@ namespace igor
 
     void iSkeleton::pop()
     {
+        con_assert(!_boneStack.empty(), "bone stack is empty");
+        if (_boneStack.empty())
+        {
+            return;
+        }
+
         _lastBone = _boneStack.back();
         _boneStack.pop_back();
         _currentJoint = _lastBone->getTopJoint();

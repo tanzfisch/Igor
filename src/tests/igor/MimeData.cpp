@@ -156,11 +156,9 @@ IAUX_TEST(MimeDataTests, MissingResourceID)
     iMimeData mimeData;
 
     // without resource id data, the invalid resource id is expected
-    // Note: returns iWidget::INVALID_WIDGET_ID instead of an invalid iResourceID (iMimeData.cpp:91).
-    // Both constants are 0, so the result is still the invalid id and the test passes.
     const iResourceID id = mimeData.getResourceID();
     IAUX_EXPECT_FALSE(id.isValid());
-    IAUX_EXPECT_TRUE(id == iResourceID(IGOR_INVALID_ID));
+    IAUX_EXPECT_TRUE(id == iResourceID::getInvalid());
 }
 
 IAUX_TEST(MimeDataTests, ResourceIDRoundTrip)

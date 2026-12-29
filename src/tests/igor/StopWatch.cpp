@@ -2,6 +2,7 @@
 
 #include <igor/system/iStopWatch.h>
 #include <igor/system/iTimerHandle.h>
+#include <igor/system/iTimer.h>
 
 #include <thread>
 using namespace igor;
@@ -56,10 +57,42 @@ IAUX_TEST(TimerHandleTests, IntervalAndTrigger)
     handle.triggerNow();
     IAUX_EXPECT_EQUAL(s_tickCount, 2);
 
-    // Note: the constructor iTimerHandle(delegate, interval, oneShot) calls setInterval(),
-    // which calls restart() and start(), and start() uses the iTimer module
-    // (iTimerHandle.cpp:18, 42). That module is not instantiated in igorTest, so the
-    // constructor aborts on the module's con_assert. Not tested.
-    // Note: setInterval(), start(), stop() and restart() need the iTimer module as well. Not tested.
     // Note: setInterval() with a value <= 0 logs an error and returns. Not tested.
+}
+
+IAUX_TEST(TimerHandleTests, StartStopAndInterval)
+{
+    // start(), stop() and setInterval() need the timer module
+    const bool createdTimer = !iTimer::isInstantiated();
+    if (createdTimer)
+    {
+        iTimer::createInstance();
+    }
+
+    // the constructor with a delegate sets the interval and starts the handle
+    iTimerHandle handle(iTimerTickDelegate(onTick), iaTime::fromMilliseconds(50.0));
+    IAUX_EXPECT_EQUAL(handle.getInterval().getMilliseconds(), 50.0);
+
+    handle.setInterval(iaTime::fromMilliseconds(100.0));
+    IAUX_EXPECT_EQUAL(handle.getInterval().getMilliseconds(), 100.0);
+
+    // start and stop can be called repeatedly
+    handle.stop();
+    handle.stop();
+    handle.start();
+    handle.start();
+    handle.restart();
+    IAUX_EXPECT_EQUAL(handle.getInterval().getMilliseconds(), 100.0);
+
+    // one shot handle
+    iTimerHandle oneShot(iTimerTickDelegate(onTick), iaTime::fromMilliseconds(10.0), true);
+    IAUX_EXPECT_EQUAL(oneShot.getInterval().getMilliseconds(), 10.0);
+    oneShot.stop();
+
+    handle.stop();
+
+    if (createdTimer)
+    {
+        iTimer::destroyInstance();
+    }
 }
