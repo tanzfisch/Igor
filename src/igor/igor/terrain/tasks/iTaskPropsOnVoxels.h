@@ -26,8 +26,8 @@
 //
 // contact: igorgameengine@protonmail.com
 
-#ifndef __IGOR_TASKPROPSONVOXELS__
-#define __IGOR_TASKPROPSONVOXELS__
+#ifndef IGOR_TASKPROPSONVOXELS_H
+#define IGOR_TASKPROPSONVOXELS_H
 
 #include <igor/entities/iEntity.h>
 #include <igor/entities/iEntityScene.h>
@@ -97,6 +97,7 @@ namespace igor
         */
         iVoxelBlockPropsInfo _voxelBlockPropsInfo;
     };
+    
 } // namespace igor
 
-#endif
+#endif // IGOR_TASKPROPSONVOXELS_H

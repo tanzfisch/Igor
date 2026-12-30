@@ -11,7 +11,12 @@
 #include <igor/entities/components/iUserDataComponent.h>
 #include <igor/entities/components/iVelocityComponent.h>
 #include <igor/entities/iEntitySystemModule.h>
+#include <igor/entities/traversal/iEntityTraverser.h>
 #include <igor/system/iTimer.h>
+
+#include <algorithm>
+#include <string>
+#include <vector>
 
 using namespace igor;
 
@@ -489,4 +494,439 @@ IAUX_TEST(ComponentMapTests, AddGetRemove)
     IAUX_EXPECT_TRUE(map.tryGet(b) == nullptr);
 
     // Note: get() of a missing entity triggers con_assert (iComponentMap.h). Not tested.
+}
+
+namespace
+{
+    // scene queues are flushed by the scene update, which only runs when application time advances
+    struct EntityTestFlushQueues
+    {
+        typedef void (iEntityScene::*type)();
+        friend type getEntityTestAccess(EntityTestFlushQueues);
+    };
+
+    template <typename Tag, typename Tag::type Member>
+    struct EntityTestAccess
+    {
+        friend typename Tag::type getEntityTestAccess(Tag)
+        {
+            return Member;
+        }
+    };
+
+    template struct EntityTestAccess<EntityTestFlushQueues, &iEntityScene::flushQueues>;
+
+    struct EntityActiveTestFixture
+    {
+        bool _createdTimer = false;
+        bool _createdModule = false;
+        iEntityScenePtr _scene = nullptr;
+
+        EntityActiveTestFixture()
+        {
+            _createdTimer = !iTimer::isInstantiated();
+            if (_createdTimer)
+            {
+                iTimer::createInstance();
+            }
+
+            _createdModule = !iEntitySystemModule::isInstantiated();
+            if (_createdModule)
+            {
+                iEntitySystemModule::createInstance();
+            }
+
+            _scene = iEntitySystemModule::getInstance().createScene("entity_active_test", iEntitySceneID::getInvalid(), false);
+        }
+
+        ~EntityActiveTestFixture()
+        {
+            iEntitySystemModule::getInstance().destroyScene(_scene->getID());
+
+            if (_createdModule)
+            {
+                iEntitySystemModule::destroyInstance();
+            }
+
+            if (_createdTimer)
+            {
+                iTimer::destroyInstance();
+            }
+        }
+
+        iEntityPtr create(const iaString &name, iEntityPtr parent = nullptr)
+        {
+            iEntityPtr entity = _scene->createEntity(name);
+            if (parent != nullptr)
+            {
+                entity->setParent(parent);
+            }
+            return entity;
+        }
+
+        void load()
+        {
+            (_scene->*getEntityTestAccess(EntityTestFlushQueues()))();
+        }
+    };
+
+    struct EntityTestEvents
+    {
+        std::vector<iEntityComponentState> _states;
+        std::string _events;
+    };
+
+    class EntityTestComponent : public iUserDataComponent
+    {
+    public:
+        EntityTestEvents *_log;
+
+        EntityTestComponent(EntityTestEvents *log)
+            : _log(log)
+        {
+        }
+
+        ~EntityTestComponent() override
+        {
+            record("destroy ");
+        }
+
+    protected:
+        void record(const char *event)
+        {
+            if (_log != nullptr)
+            {
+                _log->_events += event;
+                _log->_states.push_back(getState());
+            }
+        }
+
+        void onActivate(iEntityPtr entity) override
+        {
+            record("activate ");
+        }
+
+        void onDeactivate(iEntityPtr entity) override
+        {
+            record("deactivate ");
+        }
+
+        void onUnLoad(iEntityPtr entity) override
+        {
+            record("unload ");
+        }
+    };
+
+    class EntityTestTraverser : public iEntityTraverser
+    {
+    public:
+        std::vector<iEntityPtr> _visited;
+
+    protected:
+        void preTraverse() override
+        {
+            _visited.clear();
+        }
+
+        bool preOrderVisit(iEntityPtr entity) override
+        {
+            _visited.push_back(entity);
+            return true;
+        }
+
+        void postOrderVisit(iEntityPtr entity) override
+        {
+        }
+
+        void postTraverse() override
+        {
+        }
+    };
+
+    bool containsEntity(const std::vector<iEntityPtr> &entities, iEntityPtr entity)
+    {
+        return std::find(entities.begin(), entities.end(), entity) != entities.end();
+    }
+} // namespace
+
+IAUX_TEST(EntityActiveTests, ParentRestoresChildrenStates)
+{
+    EntityActiveTestFixture fixture;
+    iEntityPtr top = fixture.create("top");
+    iEntityPtr parent = fixture.create("parent", top);
+    iEntityPtr activeChild = fixture.create("active", parent);
+    iEntityPtr inactiveChild = fixture.create("inactive", parent);
+    inactiveChild->setActive(false);
+
+    parent->setActive(false);
+    IAUX_EXPECT_FALSE(parent->isLocallyActive());
+    IAUX_EXPECT_TRUE(activeChild->isLocallyActive());
+    IAUX_EXPECT_FALSE(inactiveChild->isLocallyActive());
+
+    parent->setActive(true);
+    IAUX_EXPECT_TRUE(parent->isLocallyActive());
+    IAUX_EXPECT_TRUE(activeChild->isLocallyActive());
+    IAUX_EXPECT_FALSE(inactiveChild->isLocallyActive());
+    IAUX_EXPECT_TRUE(containsEntity(parent->getChildren(), activeChild));
+    IAUX_EXPECT_TRUE(containsEntity(parent->getInactiveChildren(), inactiveChild));
+}
+
+IAUX_TEST(EntityActiveTests, ParentRestoresGrandchildrenStates)
+{
+    EntityActiveTestFixture fixture;
+    iEntityPtr top = fixture.create("top");
+    iEntityPtr parent = fixture.create("parent", top);
+    iEntityPtr child = fixture.create("child", parent);
+    iEntityPtr inactiveChild = fixture.create("inactiveChild", parent);
+    iEntityPtr activeGrandchild = fixture.create("activeGrandchild", child);
+    iEntityPtr inactiveGrandchild = fixture.create("inactiveGrandchild", child);
+    iEntityPtr grandchildOfInactive = fixture.create("grandchildOfInactive", inactiveChild);
+
+    auto active = activeGrandchild->addComponent(new iUserDataComponent());
+    auto inactive = inactiveGrandchild->addComponent(new iUserDataComponent());
+    auto nested = grandchildOfInactive->addComponent(new iUserDataComponent());
+    fixture.load();
+
+    inactiveGrandchild->setActive(false);
+    inactiveChild->setActive(false);
+
+    parent->setActive(false);
+    IAUX_EXPECT_TRUE(active->getState() == iEntityComponentState::Inactive);
+    IAUX_EXPECT_TRUE(inactive->getState() == iEntityComponentState::Inactive);
+    IAUX_EXPECT_TRUE(nested->getState() == iEntityComponentState::Inactive);
+
+    parent->setActive(true);
+    IAUX_EXPECT_TRUE(child->isLocallyActive());
+    IAUX_EXPECT_FALSE(inactiveChild->isLocallyActive());
+    IAUX_EXPECT_TRUE(activeGrandchild->isLocallyActive());
+    IAUX_EXPECT_FALSE(inactiveGrandchild->isLocallyActive());
+    IAUX_EXPECT_TRUE(grandchildOfInactive->isLocallyActive());
+    IAUX_EXPECT_TRUE(active->getState() == iEntityComponentState::Active);
+    IAUX_EXPECT_TRUE(inactive->getState() == iEntityComponentState::Inactive);
+    IAUX_EXPECT_TRUE(nested->getState() == iEntityComponentState::Inactive);
+
+    inactiveChild->setActive(true);
+    IAUX_EXPECT_TRUE(nested->getState() == iEntityComponentState::Active);
+}
+
+IAUX_TEST(EntityActiveTests, ComponentsFollowParentActivation)
+{
+    EntityActiveTestFixture fixture;
+    iEntityPtr top = fixture.create("top");
+    iEntityPtr parent = fixture.create("parent", top);
+    iEntityPtr child = fixture.create("child", parent);
+
+    EntityTestEvents log;
+    auto component = new EntityTestComponent(&log);
+    child->addComponent(typeid(iUserDataComponent), component);
+    fixture.load();
+    IAUX_EXPECT_TRUE(component->getState() == iEntityComponentState::Active);
+
+    parent->setActive(false);
+    IAUX_EXPECT_TRUE(component->getState() == iEntityComponentState::Inactive);
+    IAUX_EXPECT_TRUE(log._events == "activate deactivate ");
+
+    parent->setActive(true);
+    IAUX_EXPECT_TRUE(component->getState() == iEntityComponentState::Active);
+    IAUX_EXPECT_TRUE(log._events == "activate deactivate activate ");
+
+    component->_log = nullptr;
+}
+
+IAUX_TEST(EntityActiveTests, ActivatingChildUnderInactiveParentWaitsForParent)
+{
+    EntityActiveTestFixture fixture;
+    iEntityPtr top = fixture.create("top");
+    iEntityPtr parent = fixture.create("parent", top);
+    iEntityPtr child = fixture.create("child", parent);
+
+    auto component = child->addComponent(new iUserDataComponent());
+    fixture.load();
+    child->setActive(false);
+    parent->setActive(false);
+
+    child->setActive(true);
+    IAUX_EXPECT_TRUE(child->isLocallyActive());
+    IAUX_EXPECT_TRUE(component->getState() == iEntityComponentState::Inactive);
+
+    parent->setActive(true);
+    IAUX_EXPECT_TRUE(child->isLocallyActive());
+    IAUX_EXPECT_TRUE(component->getState() == iEntityComponentState::Active);
+}
+
+IAUX_TEST(EntityActiveTests, LoadingComponentsRespectsHierarchy)
+{
+    EntityActiveTestFixture fixture;
+    iEntityPtr top = fixture.create("top");
+    iEntityPtr parent = fixture.create("parent", top);
+    iEntityPtr child = fixture.create("child", parent);
+    iEntityPtr inactiveChild = fixture.create("inactive", parent);
+    inactiveChild->setActive(false);
+
+    auto pending = child->addComponent(new iUserDataComponent());
+    parent->setActive(false);
+    IAUX_EXPECT_TRUE(pending->getState() == iEntityComponentState::UnloadedInactive);
+
+    auto added = child->addComponent(new iCircleComponent());
+    auto addedToInactive = inactiveChild->addComponent(new iUserDataComponent());
+    fixture.load();
+
+    IAUX_EXPECT_TRUE(pending->getState() == iEntityComponentState::Inactive);
+    IAUX_EXPECT_TRUE(added->getState() == iEntityComponentState::Inactive);
+    IAUX_EXPECT_TRUE(addedToInactive->getState() == iEntityComponentState::Inactive);
+
+    parent->setActive(true);
+    IAUX_EXPECT_TRUE(added->getState() == iEntityComponentState::Active);
+    IAUX_EXPECT_TRUE(pending->getState() == iEntityComponentState::Active);
+    IAUX_EXPECT_TRUE(addedToInactive->getState() == iEntityComponentState::Inactive);
+}
+
+IAUX_TEST(EntityActiveTests, ReparentingRespectsHierarchy)
+{
+    EntityActiveTestFixture fixture;
+    iEntityPtr top = fixture.create("top");
+    iEntityPtr activeParent = fixture.create("activeParent", top);
+    iEntityPtr inactiveParent = fixture.create("inactiveParent", top);
+    iEntityPtr child = fixture.create("child", activeParent);
+    iEntityPtr grandchild = fixture.create("grandchild", child);
+    iEntityPtr inactiveGrandchild = fixture.create("inactiveGrandchild", child);
+
+    auto a = child->addComponent(new iUserDataComponent());
+    auto b = grandchild->addComponent(new iUserDataComponent());
+    auto c = inactiveGrandchild->addComponent(new iUserDataComponent());
+    fixture.load();
+    inactiveGrandchild->setActive(false);
+    inactiveParent->setActive(false);
+
+    child->setParent(inactiveParent);
+    IAUX_EXPECT_TRUE(a->getState() == iEntityComponentState::Inactive);
+    IAUX_EXPECT_TRUE(b->getState() == iEntityComponentState::Inactive);
+    IAUX_EXPECT_TRUE(c->getState() == iEntityComponentState::Inactive);
+
+    child->setParent(activeParent);
+    IAUX_EXPECT_TRUE(a->getState() == iEntityComponentState::Active);
+    IAUX_EXPECT_TRUE(b->getState() == iEntityComponentState::Active);
+    IAUX_EXPECT_TRUE(c->getState() == iEntityComponentState::Inactive);
+    IAUX_EXPECT_FALSE(inactiveGrandchild->isLocallyActive());
+}
+
+IAUX_TEST(EntityActiveTests, ExclusiveActivationUnderInactiveParent)
+{
+    EntityActiveTestFixture fixture;
+    iEntityPtr top = fixture.create("top");
+    iEntityPtr parent = fixture.create("parent", top);
+    iEntityPtr first = fixture.create("first", parent);
+    iEntityPtr second = fixture.create("second", parent);
+    auto a = first->addComponent(new iUserDataComponent());
+    auto b = second->addComponent(new iUserDataComponent());
+    fixture.load();
+
+    first->setActiveExclusive(true);
+    IAUX_EXPECT_TRUE(first->isLocallyActive());
+    IAUX_EXPECT_FALSE(second->isLocallyActive());
+
+    parent->setActive(false);
+    second->setActiveExclusive(true);
+    IAUX_EXPECT_FALSE(first->isLocallyActive());
+    IAUX_EXPECT_TRUE(second->isLocallyActive());
+    IAUX_EXPECT_TRUE(a->getState() == iEntityComponentState::Inactive);
+    IAUX_EXPECT_TRUE(b->getState() == iEntityComponentState::Inactive);
+
+    parent->setActive(true);
+    IAUX_EXPECT_FALSE(first->isLocallyActive());
+    IAUX_EXPECT_TRUE(second->isLocallyActive());
+    IAUX_EXPECT_TRUE(a->getState() == iEntityComponentState::Inactive);
+    IAUX_EXPECT_TRUE(b->getState() == iEntityComponentState::Active);
+}
+
+IAUX_TEST(EntityActiveTests, TopLevelEntityCanBeDeactivatedAndReactivated)
+{
+    EntityActiveTestFixture fixture;
+    iEntityPtr top = fixture.create("top");
+    iEntityPtr other = fixture.create("other");
+    iEntityPtr child = fixture.create("child", top);
+    iEntityPtr inactiveChild = fixture.create("inactiveChild", top);
+    inactiveChild->setActive(false);
+
+    auto a = top->addComponent(new iUserDataComponent());
+    auto b = child->addComponent(new iUserDataComponent());
+    auto c = inactiveChild->addComponent(new iUserDataComponent());
+    fixture.load();
+
+    iEntityPtr root = fixture._scene->getRootEntity();
+
+    top->setActive(false);
+    IAUX_EXPECT_FALSE(top->isLocallyActive());
+    IAUX_EXPECT_TRUE(other->isLocallyActive());
+    IAUX_EXPECT_FALSE(containsEntity(root->getChildren(), top));
+    IAUX_EXPECT_TRUE(containsEntity(root->getInactiveChildren(), top));
+    IAUX_EXPECT_TRUE(a->getState() == iEntityComponentState::Inactive);
+    IAUX_EXPECT_TRUE(b->getState() == iEntityComponentState::Inactive);
+
+    EntityTestTraverser traverser;
+    traverser.traverse(fixture._scene);
+    IAUX_EXPECT_FALSE(containsEntity(traverser._visited, top));
+    IAUX_EXPECT_FALSE(containsEntity(traverser._visited, child));
+    IAUX_EXPECT_TRUE(containsEntity(traverser._visited, other));
+
+    traverser.setIgnoreInactive(false);
+    traverser.traverse(fixture._scene);
+    IAUX_EXPECT_TRUE(containsEntity(traverser._visited, top));
+    IAUX_EXPECT_TRUE(containsEntity(traverser._visited, child));
+
+    top->setActive(true);
+    IAUX_EXPECT_TRUE(top->isLocallyActive());
+    IAUX_EXPECT_TRUE(containsEntity(root->getChildren(), top));
+    IAUX_EXPECT_FALSE(containsEntity(root->getInactiveChildren(), top));
+    IAUX_EXPECT_TRUE(a->getState() == iEntityComponentState::Active);
+    IAUX_EXPECT_TRUE(b->getState() == iEntityComponentState::Active);
+    IAUX_EXPECT_FALSE(inactiveChild->isLocallyActive());
+    IAUX_EXPECT_TRUE(c->getState() == iEntityComponentState::Inactive);
+
+    // an inactive top-level entity can be destroyed or reparented
+    top->setActive(false);
+    fixture._scene->destroyEntity(top);
+    fixture.load();
+    IAUX_EXPECT_TRUE(root->getInactiveChildren().empty());
+
+    other->setActive(false);
+    iEntityPtr third = fixture.create("third");
+    other->setParent(third);
+    IAUX_EXPECT_TRUE(root->getInactiveChildren().empty());
+    IAUX_EXPECT_TRUE(containsEntity(third->getChildren(), other));
+}
+
+IAUX_TEST(EntityActiveTests, DestroyComponentUnloadsActiveAndInactiveComponents)
+{
+    EntityTestEvents activeLog;
+    EntityTestEvents inactiveLog;
+    EntityActiveTestFixture fixture;
+
+    iEntityPtr top = fixture.create("top");
+    iEntityPtr child = fixture.create("child", top);
+
+    top->addComponent(typeid(iUserDataComponent), new EntityTestComponent(&inactiveLog));
+    child->addComponent(typeid(iUserDataComponent), new EntityTestComponent(&activeLog));
+    fixture.load();
+
+    activeLog = EntityTestEvents();
+    child->destroyComponent<iUserDataComponent>();
+    IAUX_EXPECT_TRUE(child->getComponent<iUserDataComponent>() == nullptr);
+    IAUX_EXPECT_TRUE(activeLog._events == "deactivate unload destroy ");
+    if (activeLog._states.size() == 3)
+    {
+        IAUX_EXPECT_TRUE(activeLog._states[1] == iEntityComponentState::Inactive);
+        IAUX_EXPECT_TRUE(activeLog._states[2] == iEntityComponentState::Unloaded);
+    }
+
+    child->setActive(false);
+    child->addComponent(typeid(iUserDataComponent), new EntityTestComponent(&inactiveLog));
+    fixture.load();
+    inactiveLog = EntityTestEvents();
+    child->destroyComponent<iUserDataComponent>();
+    IAUX_EXPECT_TRUE(inactiveLog._events == "unload destroy ");
+    if (inactiveLog._states.size() == 2)
+    {
+        IAUX_EXPECT_TRUE(inactiveLog._states[1] == iEntityComponentState::Unloaded);
+    }
 }

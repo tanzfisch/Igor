@@ -583,7 +583,7 @@ namespace igor
     {
         entityJson["name"] = entity->getName();
         entityJson["id"] = entity->getID();
-        entityJson["active"] = entity->isActive();
+        entityJson["active"] = entity->isLocallyActive();
         if (entity->hasParent())
         {
             entityJson["parent"] = entity->getParent()->getID();

@@ -232,7 +232,7 @@ void VoxelExample::onPlaceProps(iVoxelBlockPropsInfo propsInfo)
             prop->addComponent(new iOctreeComponent());
             auto meshRender = prop->addComponent(new iMeshRenderComponent());
             meshRender->addMesh(_propMesh, _propMaterial);
-            prop->setActive(blockEntity->isActive());
+            prop->setActive(blockEntity->isLocallyActive());
         }
     }
 }

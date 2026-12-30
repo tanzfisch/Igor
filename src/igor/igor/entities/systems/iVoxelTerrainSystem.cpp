@@ -853,7 +853,7 @@ namespace igor
                     if (child->_entityID.isValid())
                     {
                         iEntityPtr childEntity = scene->getEntity(child->_entityID);
-                        if (childEntity != nullptr && childEntity->isActive())
+                        if (childEntity != nullptr && childEntity->isLocallyActive())
                         {
                             childEntity->setActive(false);
                         }
@@ -871,7 +871,7 @@ namespace igor
             iEntityPtr blockEntity = scene->getEntity(voxelBlock->_entityID);
             if (blockEntity != nullptr)
             {
-                if (blockEntity->isActive() != meshVisible)
+                if (blockEntity->isLocallyActive() != meshVisible)
                 {
                     blockEntity->setActive(meshVisible);
                 }

@@ -26,8 +26,8 @@
 //
 // contact: igorgameengine@protonmail.com
 
-#ifndef __IGOR_CONTOURINGCUBES__
-#define __IGOR_CONTOURINGCUBES__
+#ifndef IGOR_CONTOURINGCUBES_H
+#define IGOR_CONTOURINGCUBES_H
 
 #include <igor/terrain/data/iVoxelBlock.h>
 #include <igor/resources/mesh/iMeshBuilder.h>
@@ -217,4 +217,4 @@ namespace igor
 
 }; // namespace igor
 
-#endif
+#endif // IGOR_CONTOURINGCUBES_H

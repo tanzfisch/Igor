@@ -186,7 +186,7 @@ void Outliner::onContextMenuTreeView(const iWidgetPtr source)
     for (const auto &entityID : entities)
     {
         iEntityPtr entity = projectScene->getEntity(entityID);
-        if (entity->isActive())
+        if (entity->isLocallyActive())
         {
             active = false;
         }

@@ -131,7 +131,15 @@ namespace igor
         */
         void setActiveExclusive(bool active);
 
-        /*! \returns true if entity is active
+        /*! \returns true if entity itself is set active, regardless of its ancestors
+
+        An entity can be active locally while one of its ancestors is inactive.
+         */
+        bool isLocallyActive() const;
+
+        /*! \returns true if entity and all of its ancestors are active
+
+        Components of an entity are only active then.
          */
         bool isActive() const;
 
@@ -294,6 +302,13 @@ namespace igor
         \returns true if all was processed. false if this needs to be called again
          */
         bool processComponents();
+
+        /*! activates or deactivates the components of this entity and its locally active descendants
+
+        Does not change the local active state of this entity or its descendants.
+        \param active if true components will be active
+        */
+        void updateActiveComponents(bool active);
 
         /*! destroy component by type id
 

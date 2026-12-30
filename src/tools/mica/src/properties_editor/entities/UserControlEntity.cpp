@@ -187,7 +187,7 @@ void UserControlEntity::update()
 
     _textName->setText(entity->getName());
     _textID->setText(entity->getID().toString());
-    _checkBoxActive->setChecked(entity->isActive());
+    _checkBoxActive->setChecked(entity->isLocallyActive());
 
     auto transform = entity->getComponent<iTransformComponent>();
     if (transform != nullptr)

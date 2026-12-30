@@ -26,8 +26,8 @@
 //
 // contact: igorgameengine@protonmail.com
 
-#ifndef __IGOR_VOXELBLOCK__
-#define __IGOR_VOXELBLOCK__
+#ifndef IGOR_VOXELBLOCK_H
+#define IGOR_VOXELBLOCK_H
 
 #include <igor/entities/iEntity.h>
 #include <igor/terrain/data/iVoxelData.h>
@@ -179,4 +179,4 @@ namespace igor
 
 } // namespace igor
 
-#endif
+#endif // IGOR_VOXELBLOCK_H

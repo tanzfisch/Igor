@@ -26,8 +26,8 @@
 //
 // contact: igorgameengine@protonmail.com
 
-#ifndef __IGOR_VOXELDATACHUNK__
-#define __IGOR_VOXELDATACHUNK__
+#ifndef IGOR_VOXELDATA_H
+#define IGOR_VOXELDATA_H
 
 #include <igor/iDefines.h>
 
@@ -163,4 +163,4 @@ namespace igor
 
 } // namespace igor
 
-#endif // __IGOR_VOXELDATACHUNK__
+#endif // IGOR_VOXELDATA_H

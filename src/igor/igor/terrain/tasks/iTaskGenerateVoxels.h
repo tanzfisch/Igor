@@ -26,8 +26,8 @@
 //
 // contact: igorgameengine@protonmail.com
 
-#ifndef __IGOR_TASKGENERATEVOXELS__
-#define __IGOR_TASKGENERATEVOXELS__
+#ifndef IGOR_TASKGENERATEVOXELS_H
+#define IGOR_TASKGENERATEVOXELS_H
 
 #include <igor/threading/tasks/iTask.h>
 
@@ -122,4 +122,4 @@ namespace igor
     };
 } // namespace igor
 
-#endif
+#endif // IGOR_TASKGENERATEVOXELS_H
