@@ -4,6 +4,9 @@
 
 #include <igor/entities/components/iOctreeComponent.h>
 
+#include <igor/data/iIntersection.h>
+#include <igor/entities/components/iSphereComponent.h>
+#include <igor/entities/components/iTransformComponent.h>
 #include <igor/entities/iEntityScene.h>
 
 namespace igor
@@ -47,9 +50,29 @@ namespace igor
     void iOctreeComponent::onActivate(iEntityPtr entity)
     {
         auto &octree = entity->getScene()->getOctree();
-        const iaVector3d &center = octree.getVolume().getCenter();
+        iaSphered sphere(octree.getVolume().getCenter(), 0.0);
 
-        _object = std::make_shared<iOctreed::Object>(iaSphere(center, 0.0), entity->getID());
+        auto transform = entity->getComponent<iTransformComponent>();
+        if (transform != nullptr)
+        {
+            iaVector3d center = transform->getWorldPosition();
+            float64 radius = 0.0;
+
+            auto sphereComponent = entity->getComponent<iSphereComponent>();
+            if (sphereComponent != nullptr)
+            {
+                center += sphereComponent->getOffset();
+                radius = sphereComponent->getRadius();
+            }
+
+            if (iIntersection::intersects(center, octree.getVolume()))
+            {
+                sphere._center = center;
+                sphere._radius = radius;
+            }
+        }
+
+        _object = std::make_shared<iOctreed::Object>(sphere, entity->getID());
         octree.insert(_object);
     }
 
