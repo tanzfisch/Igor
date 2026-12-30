@@ -96,17 +96,6 @@ bool Example3D::onMouseKeyUpEvent(iEventMouseKeyUp &event)
 
 bool Example3D::onKeyDown(iEventKeyDown &event)
 {
-    switch (event.getKey())
-    {
-    case iKeyCode::Space:
-    {
-        iEntityPrintTraverser print;
-        print.traverse(iProject::getInstance().getRootScene());
-        con_endl("\n" << print.getOutput());
-    }
-        return true;
-    }
-
     return false;
 }
 
@@ -127,6 +116,7 @@ bool Example3D::onMouseMoveEvent(iEventMouseMove &event)
 
         iMouse::getInstance().setCenter();
     }
+
 
     return true;
 }

@@ -9,6 +9,7 @@ Changelog                           {#changelog}
 - replaced long time ago depricated texture2D in all shaders
 - #461 full support for user data component in Mica
 - #462 more unit tests
+- #463 fixed dirty hierarchy issue
 
 0.46.0
 ------

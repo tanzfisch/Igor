@@ -32,6 +32,7 @@
 #include <igor/entities/traversal/iEntityTraverser.h>
 
 #include <sstream>
+#include <vector>
 
 namespace igor
 {
@@ -55,9 +56,9 @@ namespace igor
         const iaString getOutput() const;
 
     private:      
-        /*! keeps track of indentation
+        /*! tree prefixes for the children of each visited entity
         */
-        uint32 _indentation = 0;
+        std::vector<iaString> _prefixStack;
 
         /*! if true output is less verbose
         */

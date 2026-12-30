@@ -148,7 +148,7 @@ namespace igor
 
     void iTransformComponent::onActivate(iEntityPtr entity)
     {
-        entity->setDirtyHierarchyDown();
+        entity->setDirtyHierarchy();
     }
 
     const iaTransformd &iTransformComponent::getTransform() const
