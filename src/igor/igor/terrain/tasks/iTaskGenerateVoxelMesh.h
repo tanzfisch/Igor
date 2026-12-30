@@ -32,6 +32,7 @@
 #include <igor/resources/mesh/iMesh.h>
 #include <igor/terrain/data/iVoxelData.h>
 #include <igor/threading/tasks/iTask.h>
+#include <igor/entities/components/iVoxelTerrainComponent.h>
 
 #include <iaux/math/iaVector3.h>
 using namespace iaux;
@@ -64,6 +65,10 @@ namespace igor
         /*! neighbour LOD transition bitmask
         */
         uint8 _neighboursLOD = 0;
+
+        /*! iso level for contouring cubes in rescaled density space (0.0-1.0)
+        */
+        float64 _isoLevel = 0.5;
 
         /*! generated mesh result (may be null if block produced no geometry)
         */
@@ -102,7 +107,7 @@ namespace igor
         virtual ~iTaskGenerateVoxelMesh() = default;
 
     protected:
-        /*! runs contouring cubes on worker thread
+        /*! runs the selected mesher on worker thread
         */
         void run() override;
 

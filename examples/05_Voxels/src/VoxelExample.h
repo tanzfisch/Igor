@@ -100,6 +100,8 @@ private:
      */
     iaTime _lastUpdateTime;
 
+    float64 _voxelSize;
+
     /*! movement keys held state
      */
     bool _moveForward = false;

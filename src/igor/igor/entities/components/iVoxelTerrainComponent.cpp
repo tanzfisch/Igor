@@ -12,6 +12,8 @@
 #include <igor/threading/iTaskManager.h>
 
 #include <iaux/system/iaConsole.h>
+
+#include <cmath>
 using namespace iaux;
 
 namespace igor
@@ -25,12 +27,12 @@ namespace igor
     iVoxelTerrainComponent::iVoxelTerrainComponent(iVoxelTerrainGenerateDelegate generateVoxelsDelegate,
                                                    iVoxelTerrainPlacePropsDelegate placePropsDelegate,
                                                    uint32 lodCount,
-                                                   uint32 voxelBlockSetupDistance,
+                                                   uint32 lodRingRadius,
                                                    const iaVector3I &maxDiscoveryBoundaries)
     {
         con_assert_sticky(lodCount >= 2, "lod count out of range");
         con_assert_sticky(lodCount <= 11, "lod count out of range");
-        con_assert_sticky(voxelBlockSetupDistance >= 2, "voxel block setup distance out of range");
+        con_assert_sticky(lodRingRadius >= 1, "lod ring radius out of range");
 
         con_assert_sticky(maxDiscoveryBoundaries._x > 0, "discovery boundaries out of range");
         con_assert_sticky(maxDiscoveryBoundaries._y > 0, "discovery boundaries out of range");
@@ -40,8 +42,9 @@ namespace igor
         _placePropsDelegate = placePropsDelegate;
         _generateVoxelsDelegate = generateVoxelsDelegate;
         _lowestLOD = lodCount - 1;
-        _voxelBlockSetupDistance = voxelBlockSetupDistance;
-        _voxelBlockDiscoveryDistance = _voxelBlockSetupDistance + 2;
+        _lodRingRadius = std::max<int64>(1, lodRingRadius);
+        // top-level blocks are discovered (and their top drawable children kept) well beyond the outermost ring
+        _voxelBlockDiscoveryDistance = _lodRingRadius + 5;
 
         initBlocks();
     }
@@ -116,6 +119,41 @@ namespace igor
         increaseVersion();
     }
 
+    void iVoxelTerrainComponent::setIsoLevel(float64 isoLevel)
+    {
+        _isoLevel = isoLevel;
+    }
+
+    float64 iVoxelTerrainComponent::getIsoLevel() const
+    {
+        return _isoLevel;
+    }
+
+    void iVoxelTerrainComponent::setVoxelSizeExponent(int32 exponent)
+    {
+        con_assert(exponent >= -30 && exponent <= 30, "voxel size exponent out of range");
+        if (exponent < -30 || exponent > 30 || exponent == _voxelSizeExponent)
+        {
+            return;
+        }
+
+        _voxelSizeExponent = exponent;
+
+        // existing block entities were placed and scaled with the previous voxel size
+        reset();
+    }
+
+    int32 iVoxelTerrainComponent::getVoxelSizeExponent() const
+    {
+        return _voxelSizeExponent;
+    }
+
+    float64 iVoxelTerrainComponent::getVoxelSize() const
+    {
+        // power of two, exactly representable
+        return std::ldexp(1.0, _voxelSizeExponent);
+    }
+
     iEntityComponentPtr iVoxelTerrainComponent::createInstance()
     {
         return new iVoxelTerrainComponent();
@@ -133,11 +171,13 @@ namespace igor
             _generateVoxelsDelegate,
             _placePropsDelegate,
             _lowestLOD + 1,
-            static_cast<uint32>(_voxelBlockSetupDistance),
+            static_cast<uint32>(_lodRingRadius),
             _maxDiscoveryBoundaries);
         component->_observer = _observer;
         component->_material = _material;
         component->_physicsMaterialID = _physicsMaterialID;
+        component->_isoLevel = _isoLevel;
+        component->_voxelSizeExponent = _voxelSizeExponent;
         return component;
     }
 
@@ -236,9 +276,17 @@ namespace igor
         return _lowestLOD + 1;
     }
 
-    uint32 iVoxelTerrainComponent::getVoxelBlockSetupDistance() const
+    void iVoxelTerrainComponent::setLODRingRadius(uint32 lodRingRadius)
     {
-        return static_cast<uint32>(_voxelBlockSetupDistance);
+        con_assert(lodRingRadius >= 1, "lod ring radius out of range");
+        _lodRingRadius = std::max<int64>(1, lodRingRadius);
+        _voxelBlockDiscoveryDistance = _lodRingRadius + 5;
+        _dirtyDiscovery = true;
+    }
+
+    uint32 iVoxelTerrainComponent::getLODRingRadius() const
+    {
+        return static_cast<uint32>(_lodRingRadius);
     }
 
     const iaVector3I &iVoxelTerrainComponent::getMaxDiscoveryBoundaries() const

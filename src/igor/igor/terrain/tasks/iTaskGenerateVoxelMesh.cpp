@@ -34,6 +34,7 @@ namespace igor
 
             iContouringCubes contouringCubes;
             contouringCubes.setVoxelData(_taskData->_voxelData);
+            contouringCubes.setIsoLevel(_taskData->_isoLevel);
             contouringCubes.setVoxelDataNextLOD(_taskData->_voxelDataNextLOD);
             contouringCubes.setNextLODVoxelOffset(_taskData->_voxelOffsetToNextLOD);
 

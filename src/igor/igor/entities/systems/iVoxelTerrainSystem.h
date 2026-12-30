@@ -95,13 +95,27 @@ namespace igor
         */
         void updateBlock(iEntityScenePtr scene, iEntityPtr terrainEntity, iVoxelTerrainComponentPtr terrain, iVoxelBlock *voxelBlock, const iaVector3I &observerPosition);
 
-        /*! recursively updates block entity active state for LOD visibility
+        /*! updates block entity active states for LOD visibility, coarse LODs first
         */
-        bool updateVisibility(iEntityScenePtr scene, iVoxelTerrainComponentPtr terrain, iVoxelBlock *voxelBlock);
+        void updateVisibility(iEntityScenePtr scene, iVoxelTerrainComponentPtr terrain);
+
+        /*! decides whether a block shows its children and activates or deactivates its entity accordingly
+
+        \param ancestorsShown true if all ancestors of the block show their children
+        */
+        void updateBlockVisibility(iEntityScenePtr scene, iVoxelTerrainComponentPtr terrain, iVoxelBlock *voxelBlock, bool ancestorsShown);
+
+        /*! \returns true if showing the children of this block cannot put them next to a visible leaf two LODs coarser
+        */
+        bool canShowChildren(iVoxelTerrainComponentPtr terrain, iVoxelBlock *voxelBlock);
+
+        /*! activates or deactivates the entity of a block if it differs from the requested state
+        */
+        void setBlockEntityActive(iEntityScenePtr scene, iVoxelBlock *voxelBlock, bool active);
 
         /*! starts or finalizes background mesh generation for a block
         */
-        void updateMesh(iEntityScenePtr scene, iEntityPtr terrainEntity, iVoxelTerrainComponentPtr terrain, iVoxelBlock *voxelBlock);
+        void updateMesh(iEntityScenePtr scene, iEntityPtr terrainEntity, iVoxelTerrainComponentPtr terrain, iVoxelBlock *voxelBlock, const iaVector3I &observerPosition);
 
         /*! applies completed background mesh generation on the main thread
         */

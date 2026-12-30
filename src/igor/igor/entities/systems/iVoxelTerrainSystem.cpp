@@ -142,6 +142,10 @@ namespace igor
                     }
                 }
 
+                // terrain-local world units to voxel coordinates
+                // exact for powers of two
+                localPos *= std::ldexp(1.0, -terrain->_voxelSizeExponent);
+
                 const iaVector3I observerPosition = localPos.convert<int64>();
 
                 discoverBlocks(terrain, observerPosition);
@@ -242,10 +246,7 @@ namespace igor
             updateBlock(scene, terrainEntity, terrain, pair.second, observerPosition);
         }
 
-        for (auto &pair : voxelBlocks)
-        {
-            updateVisibility(scene, terrain, pair.second);
-        }
+        updateVisibility(scene, terrain);
     }
 
     void iVoxelTerrainSystem::deleteBlocks(iEntityScenePtr scene, iVoxelTerrainComponentPtr terrain)
@@ -567,9 +568,29 @@ namespace igor
             }
         }
 
+        // clipmap ring rule: a block is refined (its children are shown instead of itself) if its Chebyshev
+        // distance to the observer's block at its own LOD is at most R. Top-level blocks are always refined,
+        // because they are never meshed, and LOD 0 blocks are never refined.
+        // Hysteresis: a refined block only becomes un-refined once the distance exceeds R + 1. The band is applied
+        // at every LOD alike, so the refined region at LOD k-1 still ends at least one block (of LOD k-1) inside the
+        // refined region at LOD k, and adjacent leaves never differ by more than one LOD.
+        const int64 chebyshev = std::max(distance._x, std::max(distance._y, distance._z));
+        bool refined = false;
+        if (voxelBlock->_lod == terrain->_lowestLOD)
+        {
+            refined = true;
+        }
+        else if (voxelBlock->_lod > 0 && voxelBlock->_inRange)
+        {
+            const int64 threshold = voxelBlock->_refined ? terrain->_lodRingRadius + 1 : terrain->_lodRingRadius;
+            refined = chebyshev <= threshold;
+        }
+        voxelBlock->_refined = refined;
+
         if (voxelBlock->_children[0] != iVoxelBlock::INVALID_VOXELBLOCKID)
         {
-            const bool childrenInRange = (distance._x <= 1 && distance._y <= 1 && distance._z <= 1);
+            // children are in range exactly if their parent is refined
+            const bool childrenInRange = refined;
 
             for (int i = 0; i < 8; ++i)
             {
@@ -589,9 +610,8 @@ namespace igor
         switch (voxelBlock->_state)
         {
         case iVoxelBlockState::Initial:
-            if (distance._x <= terrain->_voxelBlockSetupDistance &&
-                distance._y <= terrain->_voxelBlockSetupDistance &&
-                distance._z <= terrain->_voxelBlockSetupDistance)
+            // every in-range block gets generated (top-level blocks are always generated so they can create children)
+            if (voxelBlock->_inRange || voxelBlock->_lod == terrain->_lowestLOD)
             {
                 voxelBlock->_state = iVoxelBlockState::Setup;
             }
@@ -611,10 +631,11 @@ namespace igor
                 voxelBlock->_voxelBlockInfo->_lodOffset = iContouringCubes::calcLODOffset(voxelBlock->_lod);
                 voxelBlock->_voxelBlockInfo->_lod = voxelBlock->_lod;
 
-                // lower lods need higher priority to build
-                const uint32 priority = terrain->_lowestLOD - voxelBlock->_lod + 1;
+                // coarse LODs first, and within a LOD the blocks nearest to the observer first
+                const uint32 priority = (terrain->_lowestLOD - voxelBlock->_lod) * 100 + static_cast<uint32>(std::min<int64>(chebyshev, 99));
 
                 auto *task = new iTaskGenerateVoxels(voxelBlock->_voxelBlockInfo, voxelBlock->_voxelData, priority, terrain->_generateVoxelsDelegate);
+                task->setIsoLevel(terrain->_isoLevel);
                 voxelBlock->_voxelGenerationTaskID = iTaskManager::getInstance().addTask(task);
                 voxelBlock->_state = iVoxelBlockState::GeneratingVoxel;
             }
@@ -723,7 +744,7 @@ namespace igor
         break;
 
         case iVoxelBlockState::GeneratingMesh:
-            updateMesh(scene, terrainEntity, terrain, voxelBlock);
+            updateMesh(scene, terrainEntity, terrain, voxelBlock, observerPosition);
             break;
 
         case iVoxelBlockState::Ready:
@@ -815,78 +836,234 @@ namespace igor
         }
     }
 
-    bool iVoxelTerrainSystem::updateVisibility(iEntityScenePtr scene, iVoxelTerrainComponentPtr terrain, iVoxelBlock *voxelBlock)
+    void iVoxelTerrainSystem::setBlockEntityActive(iEntityScenePtr scene, iVoxelBlock *voxelBlock, bool active)
     {
-        if (voxelBlock->_state == iVoxelBlockState::Empty)
+        if (!voxelBlock->_entityID.isValid())
+        {
+            return;
+        }
+
+        iEntityPtr blockEntity = scene->getEntity(voxelBlock->_entityID);
+        if (blockEntity != nullptr && blockEntity->isLocallyActive() != active)
+        {
+            blockEntity->setActive(active);
+        }
+    }
+
+    bool iVoxelTerrainSystem::canShowChildren(iVoxelTerrainComponentPtr terrain, iVoxelBlock *voxelBlock)
+    {
+        // A block B at LOD k shows children of LOD k-1. Those children touch a leaf two LODs coarser (LOD k+1)
+        // exactly if some block N of LOD k that touches B (by face, edge or corner) is not represented at LOD k,
+        // i.e. N does not exist, is not in range, or its parent does not show its children (so an ancestor of N
+        // is the visible leaf). Therefore B may only show its children if every such N exists, is in range and
+        // its parent shows its children. Blocks outside the discovery boundaries have no terrain and are ignored.
+        // Because parents are decided before their children (coarse LODs first), and a parent only shows children
+        // if it is in range itself, this also holds while blocks are still loading: a child is only ever shown
+        // next to blocks that are represented at its own LOD or one level coarser.
+        if (voxelBlock->_lod >= terrain->_lowestLOD)
         {
             return true;
         }
 
-        bool childrenVisible = false;
-        const bool blockVisible = voxelBlock->_inRange;
-        bool meshVisible = blockVisible;
+        const int64 extentScale = static_cast<int64>(1LL << (terrain->_lowestLOD - voxelBlock->_lod));
+        const auto &blocks = terrain->_voxelBlocks[voxelBlock->_lod];
 
-        if (voxelBlock->_children[0] != iVoxelBlock::INVALID_VOXELBLOCKID)
+        for (int64 dx = -1; dx <= 1; ++dx)
         {
-            childrenVisible = true;
-            for (int i = 0; i < 8; ++i)
+            for (int64 dy = -1; dy <= 1; ++dy)
             {
-                auto childIter = terrain->_voxelBlocksMap.find(voxelBlock->_children[i]);
-                if (childIter == terrain->_voxelBlocksMap.end() ||
-                    !updateVisibility(scene, terrain, childIter->second.get()))
+                for (int64 dz = -1; dz <= 1; ++dz)
                 {
-                    childrenVisible = false;
-                }
-            }
-
-            if (!childrenVisible)
-            {
-                for (int i = 0; i < 8; ++i)
-                {
-                    auto childIter = terrain->_voxelBlocksMap.find(voxelBlock->_children[i]);
-                    if (childIter == terrain->_voxelBlocksMap.end())
+                    if (dx == 0 && dy == 0 && dz == 0)
                     {
                         continue;
                     }
 
-                    iVoxelBlock *child = childIter->second.get();
-                    if (child->_entityID.isValid())
+                    const iaVector3I position = voxelBlock->_positionInLOD + iaVector3I(dx, dy, dz);
+                    if (position._x < 0 || position._y < 0 || position._z < 0 ||
+                        position._x >= terrain->_maxDiscoveryBoundaries._x * extentScale ||
+                        position._y >= terrain->_maxDiscoveryBoundaries._y * extentScale ||
+                        position._z >= terrain->_maxDiscoveryBoundaries._z * extentScale)
                     {
-                        iEntityPtr childEntity = scene->getEntity(child->_entityID);
-                        if (childEntity != nullptr && childEntity->isLocallyActive())
+                        continue;
+                    }
+
+                    auto neighbourIter = blocks.find(position);
+                    if (neighbourIter == blocks.end())
+                    {
+                        // An Empty ancestor never creates children and draws no mesh, so it cannot form a seam.
+                        bool coveredByEmpty = false;
+                        for (uint32 ancLod = voxelBlock->_lod + 1; ancLod <= terrain->_lowestLOD; ++ancLod)
                         {
-                            childEntity->setActive(false);
+                            const uint32 shift = ancLod - voxelBlock->_lod;
+                            const iaVector3I ancPos(position._x >> shift, position._y >> shift, position._z >> shift);
+                            auto ancIter = terrain->_voxelBlocks[ancLod].find(ancPos);
+                            if (ancIter != terrain->_voxelBlocks[ancLod].end())
+                            {
+                                if (ancIter->second->_state == iVoxelBlockState::Empty)
+                                {
+                                    bool ancVisible = true;
+                                    uint64 pId = ancIter->second->_parent;
+                                    while (pId != iVoxelBlock::INVALID_VOXELBLOCKID)
+                                    {
+                                        auto pIter = terrain->_voxelBlocksMap.find(pId);
+                                        if (pIter == terrain->_voxelBlocksMap.end() || !pIter->second->_childrenShown)
+                                        {
+                                            ancVisible = false;
+                                            break;
+                                        }
+                                        pId = pIter->second->_parent;
+                                    }
+                                    if (ancVisible)
+                                    {
+                                        coveredByEmpty = true;
+                                    }
+                                }
+                                break;
+                            }
                         }
+                        if (coveredByEmpty)
+                        {
+                            continue;
+                        }
+                        return false;
+                    }
+
+                    const iVoxelBlock *neighbour = neighbourIter->second;
+                    if (!neighbour->_inRange)
+                    {
+                        return false;
+                    }
+
+                    auto parentIter = terrain->_voxelBlocksMap.find(neighbour->_parent);
+                    if (parentIter == terrain->_voxelBlocksMap.end() || !parentIter->second->_childrenShown)
+                    {
+                        return false;
                     }
                 }
             }
-            else
+        }
+
+        return true;
+    }
+
+    void iVoxelTerrainSystem::updateVisibility(iEntityScenePtr scene, iVoxelTerrainComponentPtr terrain)
+    {
+        // coarse LODs first so that parents have decided before their children and neighbours
+        for (int64 lod = static_cast<int64>(terrain->_lowestLOD); lod >= 0; --lod)
+        {
+            for (auto &pair : terrain->_voxelBlocks[lod])
             {
-                meshVisible = false;
+                updateBlockVisibility(scene, terrain, pair.second, true);
+            }
+        }
+    }
+
+    void iVoxelTerrainSystem::updateBlockVisibility(iEntityScenePtr scene, iVoxelTerrainComponentPtr terrain, iVoxelBlock *voxelBlock, bool ancestorsShown)
+    {
+        if (voxelBlock->_lod != terrain->_lowestLOD)
+        {
+            auto parentIter = terrain->_voxelBlocksMap.find(voxelBlock->_parent);
+            ancestorsShown = parentIter != terrain->_voxelBlocksMap.end() && parentIter->second->_childrenShown &&
+                             ancestorsShown;
+        }
+
+        voxelBlock->_childrenShown = false;
+
+        if (!ancestorsShown)
+        {
+            setBlockEntityActive(scene, voxelBlock, false);
+            return;
+        }
+
+        if (voxelBlock->_state == iVoxelBlockState::Empty)
+        {
+            // empty blocks have no children and no mesh, they cover their volume with nothing
+            setBlockEntityActive(scene, voxelBlock, false);
+            return;
+        }
+
+        const bool isTopLevel = voxelBlock->_lod == terrain->_lowestLOD;
+        const bool hasMesh = voxelBlock->_entityID.isValid() && scene->getEntity(voxelBlock->_entityID) != nullptr;
+        const bool isFinished = voxelBlock->_state == iVoxelBlockState::Ready || voxelBlock->_state == iVoxelBlockState::Empty;
+
+        bool allChildrenFinished = voxelBlock->_children[0] != iVoxelBlock::INVALID_VOXELBLOCKID;
+        bool anyChildDrawn = false;
+        for (int i = 0; i < 8 && allChildrenFinished; ++i)
+        {
+            auto childIter = terrain->_voxelBlocksMap.find(voxelBlock->_children[i]);
+            if (childIter == terrain->_voxelBlocksMap.end())
+            {
+                allChildrenFinished = false;
+                break;
+            }
+
+            const iVoxelBlock *child = childIter->second.get();
+            const bool childFinished =
+                child->_state == iVoxelBlockState::Ready ||
+                child->_state == iVoxelBlockState::Empty ||
+                (child->_state == iVoxelBlockState::GeneratingMesh && child->_entityID.isValid());
+            if (!childFinished)
+            {
+                allChildrenFinished = false;
+            }
+            if (child->_entityID.isValid())
+            {
+                iEntityPtr childEntity = scene->getEntity(child->_entityID);
+                if (childEntity != nullptr && childEntity->isLocallyActive())
+                {
+                    anyChildDrawn = true;
+                }
+            }
+        }
+        if (voxelBlock->_children[0] != iVoxelBlock::INVALID_VOXELBLOCKID)
+        {
+            for (int i = 0; i < 8; ++i)
+            {
+                auto childIter = terrain->_voxelBlocksMap.find(voxelBlock->_children[i]);
+                if (childIter != terrain->_voxelBlocksMap.end() && childIter->second->_childrenShown)
+                {
+                    anyChildDrawn = true;
+                }
             }
         }
 
-        if (voxelBlock->_entityID.isValid())
+        bool showChildren = false;
+        if (voxelBlock->_children[0] != iVoxelBlock::INVALID_VOXELBLOCKID)
         {
-            iEntityPtr blockEntity = scene->getEntity(voxelBlock->_entityID);
-            if (blockEntity != nullptr)
+            if (voxelBlock->_refined || isTopLevel)
             {
-                if (blockEntity->isLocallyActive() != meshVisible)
-                {
-                    blockEntity->setActive(meshVisible);
-                }
+                // refined: keep drawing this block until all children are finished, then switch to them
+                showChildren = allChildrenFinished;
             }
             else
             {
-                meshVisible = false;
+                // un-refined: keep drawing the children until this block is finished (ready or empty)
+                showChildren = !isFinished && (anyChildDrawn || allChildrenFinished);
             }
+
+            if (showChildren && !canShowChildren(terrain, voxelBlock))
+            {
+                showChildren = false;
+            }
+
+            // top-level blocks have no mesh, so they always pass visibility on to their children once possible
+            if (isTopLevel && !showChildren && allChildrenFinished && canShowChildren(terrain, voxelBlock))
+            {
+                showChildren = true;
+            }
+        }
+
+        voxelBlock->_childrenShown = showChildren;
+
+        if (showChildren || isTopLevel)
+        {
+            setBlockEntityActive(scene, voxelBlock, false);
         }
         else
         {
-            meshVisible = false;
+            setBlockEntityActive(scene, voxelBlock, hasMesh);
         }
-
-        return (meshVisible || childrenVisible);
     }
 
     uint8 iVoxelTerrainSystem::calcLODTransition(iVoxelTerrainComponentPtr terrain, iVoxelBlock *voxelBlock)
@@ -925,7 +1102,7 @@ namespace igor
         return result;
     }
 
-    void iVoxelTerrainSystem::updateMesh(iEntityScenePtr scene, iEntityPtr terrainEntity, iVoxelTerrainComponentPtr terrain, iVoxelBlock *voxelBlock)
+    void iVoxelTerrainSystem::updateMesh(iEntityScenePtr scene, iEntityPtr terrainEntity, iVoxelTerrainComponentPtr terrain, iVoxelBlock *voxelBlock, const iaVector3I &observerPosition)
     {
         if (voxelBlock->_meshGenerationTaskID == iTask::INVALID_TASK_ID)
         {
@@ -949,8 +1126,14 @@ namespace igor
                     taskData->_voxelOffsetToNextLOD = voxelOffsetToNextLOD;
                     taskData->_lod = voxelBlock->_lod;
                     taskData->_neighboursLOD = voxelBlock->_neighboursLOD;
+                    taskData->_isoLevel = terrain->_isoLevel;
 
-                    const uint32 priority = terrain->_lowestLOD - voxelBlock->_lod + 1;
+                    const iaVector3I observerBlock = observerPosition / static_cast<int64>(voxelBlock->_size);
+                    const int64 meshDistance = std::max(std::abs(observerBlock._x - voxelBlock->_positionInLOD._x),
+                                                        std::max(std::abs(observerBlock._y - voxelBlock->_positionInLOD._y),
+                                                                 std::abs(observerBlock._z - voxelBlock->_positionInLOD._z)));
+                    // coarse LODs first, and within a LOD the blocks nearest to the observer first
+                    const uint32 priority = (terrain->_lowestLOD - voxelBlock->_lod) * 100 + static_cast<uint32>(std::min<int64>(meshDistance, 99));
 
                     auto *task = new iTaskGenerateVoxelMesh(taskData, priority);
                     voxelBlock->_meshTaskData = taskData;
@@ -1004,13 +1187,17 @@ namespace igor
                 iEntityPtr blockEntity = scene->createEntity(blockName);
                 blockEntity->setParent(terrainEntity);
 
-                const float64 blockSize = static_cast<float64>(voxelBlock->_size);
+                // block meshes are in voxel units; the block entity scale applies the voxel size,
+                // so children of the block (e.g. props) are scaled with it
+                const float64 voxelSize = std::ldexp(1.0, terrain->_voxelSizeExponent);
+                const float64 blockSize = static_cast<float64>(voxelBlock->_size) * voxelSize;
                 const iaVector3d position(static_cast<float64>(voxelBlock->_positionInLOD._x) * blockSize,
                                           static_cast<float64>(voxelBlock->_positionInLOD._y) * blockSize,
                                           static_cast<float64>(voxelBlock->_positionInLOD._z) * blockSize);
 
-                blockEntity->addComponent(new iTransformComponent(position));
+                blockEntity->addComponent(new iTransformComponent(position, iaQuaterniond(), iaVector3d(voxelSize, voxelSize, voxelSize)));
 
+                // the octree uses the sphere offset and radius in world units, so scale them by the voxel size
                 const float64 halfSize = blockSize * 0.5;
                 // radius covers full cube half-diagonal (sqrt(3)/2 ~= 0.866) plus contouring overlap
                 blockEntity->addComponent(new iSphereComponent(blockSize * 0.9, iaVector3d(halfSize, halfSize, halfSize)));

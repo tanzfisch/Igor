@@ -100,11 +100,13 @@ void VoxelExample::initScene()
     auto terrainComp = terrain->addComponent(new iVoxelTerrainComponent(
         iVoxelTerrainGenerateDelegate(this, &VoxelExample::onGenerateVoxelData),
         iVoxelTerrainPlacePropsDelegate(this, &VoxelExample::onPlaceProps),
-        4,
-        2,
+        6,
+        1,
         iaVector3I(4, 2, 4)));
     terrainComp->setMaterial(_voxelMaterial);
     terrainComp->setObserver(_camera);
+    terrainComp->setVoxelSizeExponent(0);
+    _voxelSize = terrainComp->getVoxelSize();
 }
 
 void VoxelExample::onGenerateVoxelData(iVoxelBlockInfo *voxelBlockInfo)
@@ -126,26 +128,26 @@ void VoxelExample::onGenerateVoxelData(iVoxelBlockInfo *voxelBlockInfo)
     {
         for (int64 z = 0; z < voxelData->getDepth(); ++z)
         {
-            const float64 worldX = x * static_cast<float64>(lodFactor) + offset._x + lodOffset._x;
-            const float64 worldZ = z * static_cast<float64>(lodFactor) + offset._z + lodOffset._z;
+            const float64 worldX = _voxelSize * (x * static_cast<float64>(lodFactor) + offset._x + lodOffset._x);
+            const float64 worldZ = _voxelSize * (z * static_cast<float64>(lodFactor) + offset._z + lodOffset._z);
 
             // rolling terrain height from 2D Perlin noise
             const float64 hills = _perlinNoise.getValue(iaVector3d(worldX * 0.008, 0.0, worldZ * 0.008), 4, 0.5);
-            const float64 terrainHeight = 16.0 + hills * 48.0;
+            const float64 terrainHeight = 16.0 + hills * 70.0;
 
             for (int64 y = 0; y < voxelData->getHeight(); ++y)
             {
-                const float64 worldY = y * static_cast<float64>(lodFactor) + offset._y + lodOffset._y;
+                const float64 worldY = _voxelSize * (y * static_cast<float64>(lodFactor) + offset._y + lodOffset._y);
 
                 float64 density = 0.0;
                 const float64 diff = terrainHeight - worldY;
-                if (diff > 2.0)
+                if (diff > 2.0 * _voxelSize)
                 {
                     density = 1.0;
                 }
                 else if (diff > -2.0)
                 {
-                    density = (diff + 2.0) * 0.25;
+                    density = (diff + 2.0 * _voxelSize) / (4.0 * _voxelSize);
                 }
 
                 // carve caves with 3D Perlin noise
@@ -286,18 +288,35 @@ void VoxelExample::modifyTerrainInFrontOfCamera(bool sphere)
     const float64 maxDistance = 256.0;
     const float64 fallbackDistance = 32.0;
 
+    // castRay and modify work in terrain-local voxel coordinates: transform the camera ray into
+    // terrain-local space and divide by the voxel size
+    iaMatrixd worldToTerrain;
+    auto terrainTransform = terrain->getComponent<iTransformComponent>();
+    if (terrainTransform != nullptr)
+    {
+        worldToTerrain = terrainTransform->getWorldMatrix();
+        if (!worldToTerrain.invert())
+        {
+            worldToTerrain.identity();
+        }
+    }
+    const float64 voxelSize = terrainComp->getVoxelSize();
+    const iaVector3d from = (worldToTerrain * position) / voxelSize;
+    const iaVector3d to = (worldToTerrain * (position + direction * maxDistance)) / voxelSize;
+
     iaVector3I outside;
     iaVector3I inside;
     iaVector3I center;
-    if (terrainComp->castRay(position.convert<int64>(), (position + direction * maxDistance).convert<int64>(), outside, inside))
+    if (terrainComp->castRay(from.convert<int64>(), to.convert<int64>(), outside, inside))
     {
         center = sphere ? inside : outside;
     }
     else
     {
-        center = (position + direction * fallbackDistance).convert<int64>();
+        center = ((worldToTerrain * (position + direction * fallbackDistance)) / voxelSize).convert<int64>();
     }
 
+    // edit sizes are in voxels, so they scale with the voxel size in the world
     if (sphere)
     {
         terrainComp->modify(iaSphereI(center, 12), 0);
@@ -409,10 +428,10 @@ bool VoxelExample::setCameraKey(iKeyCode key, bool pressed)
     case iKeyCode::D:
         _moveRight = pressed;
         return true;
-    case iKeyCode::Q:
+    case iKeyCode::E:
         _moveDown = pressed;
         return true;
-    case iKeyCode::E:
+    case iKeyCode::Q:
         _moveUp = pressed;
         return true;
     case iKeyCode::LShift:

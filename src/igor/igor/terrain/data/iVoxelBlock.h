@@ -102,6 +102,16 @@ namespace igor
         */
         bool _dirtyNeighbours = true;
 
+        /*! if true the ring rule wants this block refined (its children shown instead of itself)
+
+        kept across updates so the refinement can use hysteresis
+        */
+        bool _refined = false;
+
+        /*! if true this block currently shows its children instead of itself
+        */
+        bool _childrenShown = false;
+
         /*! if true props placement has been triggered for this LOD 0 block
         */
         bool _propsPlaced = false;

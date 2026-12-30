@@ -97,13 +97,13 @@ namespace igor
         \param generateVoxelsDelegate callback to generate voxel data
         \param placePropsDelegate optional callback to place props on LOD 0 blocks
         \param lodCount count of level of detail, allowed range is 2-11
-        \param voxelBlockSetupDistance distance in blocks of the lowest LOD to be generated and visible when in range
+        \param lodRingRadius radius R of the clipmap rings in blocks of each LOD, minimum 1 (see setLODRingRadius)
         \param maxDiscoveryBoundaries optional boundaries to the discovery area in voxel block coordinates of the lowest LOD
         */
         iVoxelTerrainComponent(iVoxelTerrainGenerateDelegate generateVoxelsDelegate,
                                iVoxelTerrainPlacePropsDelegate placePropsDelegate = iVoxelTerrainPlacePropsDelegate(),
                                uint32 lodCount = 11,
-                               uint32 voxelBlockSetupDistance = 4,
+                               uint32 lodRingRadius = 1,
                                const iaVector3I &maxDiscoveryBoundaries = iaVector3I(100000, 100000, 100000));
 
         /*! dtor - aborts pending tasks and cleans up voxel blocks
@@ -172,9 +172,18 @@ namespace igor
         */
         uint32 getLODCount() const;
 
-        /*! \returns voxel block setup distance in lowest-LOD blocks
+        /*! sets the radius R of the clipmap rings
+
+        A block at LOD k is refined (its children are shown instead of itself) if its Chebyshev distance,
+        in blocks of LOD k, to the block containing the observer is at most R. Takes effect on the next update.
+
+        \param lodRingRadius ring radius, minimum 1
         */
-        uint32 getVoxelBlockSetupDistance() const;
+        void setLODRingRadius(uint32 lodRingRadius);
+
+        /*! \returns radius R of the clipmap rings in blocks of each LOD
+        */
+        uint32 getLODRingRadius() const;
 
         /*! \returns discovery boundaries in lowest-LOD block coordinates
         */
@@ -213,6 +222,43 @@ namespace igor
         */
         void reset();
 
+        /*! sets the iso level used by contouring cubes
+
+        takes effect for meshes generated afterwards, call reset() to regenerate the whole terrain
+
+        \param isoLevel iso level in rescaled density space (0.0-1.0), default is 0.5
+        */
+        void setIsoLevel(float64 isoLevel);
+
+        /*! \returns the iso level used by contouring cubes
+        */
+        float64 getIsoLevel() const;
+
+        /*! sets the world size of one voxel as a power of two
+
+        The voxel size is 2^exponent world units: 0 is one unit (the default), negative exponents give
+        finer voxels (e.g. -5 is 1/32, so one 32^3 block fits into one unit), positive exponents coarser ones.
+
+        The terrain is generated in voxel coordinates and scaled by the voxel size when placed in the world.
+        Block positions, block meshes (via the block entity scale), bounding spheres and the observer position
+        used for LOD selection are scaled accordingly. Voxel data access (modify, castRay, getVoxelDensity)
+        stays in terrain-local voxel coordinates, so convert world positions by transforming them into
+        terrain-local space and dividing by the voxel size.
+
+        Changing the exponent resets the terrain, so all blocks regenerate at the new size.
+
+        \param exponent power of two of the voxel size, allowed range is -30 to 30
+        */
+        void setVoxelSizeExponent(int32 exponent);
+
+        /*! \returns power of two of the voxel size
+        */
+        int32 getVoxelSizeExponent() const;
+
+        /*! \returns the world size of one voxel, 2^getVoxelSizeExponent()
+        */
+        float64 getVoxelSize() const;
+
         /*! \returns a set of info strings
         */
         std::vector<iaString> getInfo() const override;
@@ -230,9 +276,9 @@ namespace igor
         */
         int64 _voxelBlockDiscoveryDistance = 6;
 
-        /*! voxel block setup distance in blocks
+        /*! radius R of the clipmap rings in blocks of each LOD
         */
-        int64 _voxelBlockSetupDistance = 4;
+        int64 _lodRingRadius = 1;
 
         /*! physics material ID
         */
@@ -241,6 +287,16 @@ namespace igor
         /*! terrain material
         */
         iMaterialPtr _material;
+
+        /*! iso level used by contouring cubes in rescaled density space (0.0-1.0)
+        */
+        float64 _isoLevel = 0.5;
+
+        /*! world size of one voxel
+        */
+        /*! power of two of the world size of one voxel
+        */
+        int32 _voxelSizeExponent = 0;
 
         /*! observer entity id
         */

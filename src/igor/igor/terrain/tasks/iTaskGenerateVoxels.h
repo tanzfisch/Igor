@@ -102,6 +102,15 @@ namespace igor
         */
         virtual ~iTaskGenerateVoxels() = default;
 
+        /*! additionally detects transitions across an iso level after generation
+
+        generators usually report a transition only between density zero and density above zero.
+        With the halfway iso rule used by contouring cubes, a block without any zero density can still contain the iso surface
+
+        \param isoLevel iso level in rescaled density space (0.0-1.0)
+        */
+        void setIsoLevel(float64 isoLevel);
+
     protected:
         /*! runs the task
         */
@@ -115,6 +124,14 @@ namespace igor
         /*! the block info to work with
         */
         std::shared_ptr<iVoxelBlockInfo> _voxelBlockInfo;
+
+        /*! true if iso transitions are detected after generation
+        */
+        bool _checkIsoLevel = false;
+
+        /*! iso level for the transition detection
+        */
+        float64 _isoLevel = 0.5;
 
         /*! keeps voxel data alive while task runs
         */

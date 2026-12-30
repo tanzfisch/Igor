@@ -66,6 +66,25 @@ namespace igor
         */
         void setVoxelData(iVoxelData *voxelData);
 
+        /*! sets the iso level of the generated surface
+
+        \param isoLevel iso level in rescaled density space (0.0-1.0), default is 0.5.
+        A sample is inside when its rescaled density is greater than or equal to this value
+        */
+        void setIsoLevel(float64 isoLevel);
+
+        /*! \returns the iso level in rescaled density space (0.0-1.0)
+        */
+        float64 getIsoLevel() const;
+
+        /*! checks whether an encoded density is inside the surface
+
+        \param density encoded voxel density
+        \param isoLevel iso level in rescaled density space (0.0-1.0)
+        \returns true if the rescaled density is greater than or equal to the iso level
+        */
+        static bool isInside(uint8 density, float64 isoLevel);
+
         /*! sets voxel data of next LOD level (lower resolution)
 
         voxel data to next LOD is optional
@@ -108,6 +127,10 @@ namespace igor
         /*! pointer to voxel data
         */
         iVoxelData *_voxelData = nullptr;
+
+        /*! iso level in rescaled density space (0.0-1.0)
+        */
+        float64 _isoLevel = 0.5;
 
         /*! pointer to voxel data of next LOD with lesser resolution
         */
@@ -203,6 +226,13 @@ namespace igor
         \param keepTriangles if the triangles created are to keep
         */
         void generateGeometry(bool keepTriangles, uint32 neighborLODs);
+
+        /*! replaces normals of vertices along borders to coarser neighbours with the
+        density gradient, so the steep faces created by LOD stitching are not visible
+
+        \param neighborLODs mask of neighbours with higher LOD
+        */
+        void smoothSeamNormals(uint32 neighborLODs);
 
         /*! climbs up the pole
         */

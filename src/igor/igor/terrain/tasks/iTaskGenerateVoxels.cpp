@@ -4,6 +4,7 @@
 
 #include <igor/terrain/tasks/iTaskGenerateVoxels.h>
 
+#include <igor/generation/iContouringCubes.h>
 #include <igor/terrain/data/iVoxelData.h>
 
 #include <iaux/system/iaConsole.h>
@@ -33,7 +34,44 @@ namespace igor
             _generateVoxelsDelegate.isValid())
         {
             _generateVoxelsDelegate(_voxelBlockInfo.get());
+
+            iVoxelData *data = _voxelBlockInfo->_voxelData;
+            if (_checkIsoLevel && !_voxelBlockInfo->_transition && data != nullptr && data->hasData())
+            {
+                bool hasInside = false;
+                bool hasOutside = false;
+                for (int64 x = 0; x < data->getWidth() && !(hasInside && hasOutside); ++x)
+                {
+                    for (int64 z = 0; z < data->getDepth() && !(hasInside && hasOutside); ++z)
+                    {
+                        const iaRLE<uint8, uint8> &pole = data->getDensityPole(x, z);
+                        for (int64 y = 0; y < data->getHeight(); ++y)
+                        {
+                            if (iContouringCubes::isInside(pole.getValue(static_cast<uint8>(y)), _isoLevel))
+                            {
+                                hasInside = true;
+                            }
+                            else
+                            {
+                                hasOutside = true;
+                            }
+
+                            if (hasInside && hasOutside)
+                            {
+                                break;
+                            }
+                        }
+                    }
+                }
+                _voxelBlockInfo->_transition = hasInside && hasOutside;
+            }
         }
+    }
+
+    void iTaskGenerateVoxels::setIsoLevel(float64 isoLevel)
+    {
+        _checkIsoLevel = true;
+        _isoLevel = isoLevel;
     }
 
 } // namespace igor
