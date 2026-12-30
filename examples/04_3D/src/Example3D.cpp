@@ -99,16 +99,6 @@ bool Example3D::onKeyDown(iEventKeyDown &event)
     return false;
 }
 
-static void printDirtyChain(iEntityPtr entity)
-{
-    con_endl("#");
-    while (entity != nullptr)
-    {
-        con_endl(entity->getName() << " [" << entity->getID() << "] dirty: " << entity->isHierarchyDirty());
-        entity = entity->getParent();
-    }
-}
-
 bool Example3D::onMouseMoveEvent(iEventMouseMove &event)
 {
     auto scene = iProject::getInstance().getRootScene();
@@ -118,8 +108,6 @@ bool Example3D::onMouseMoveEvent(iEventMouseMove &event)
 
     if (iMouse::getInstance().getLeftButton())
     {
-        printDirtyChain(scene->getEntity(_camera));
-
         auto pitch = scene->getEntity(_cameraPitch)->getComponent<iTransformComponent>();
         auto heading = scene->getEntity(_cameraHeading)->getComponent<iTransformComponent>();
 
@@ -127,8 +115,6 @@ bool Example3D::onMouseMoveEvent(iEventMouseMove &event)
         heading->rotate(iaQuaterniond::fromEuler(iaVector3d(0.0, (to._x - from._x) * 0.005f, 0.0)));
 
         iMouse::getInstance().setCenter();
-
-        printDirtyChain(scene->getEntity(_camera));
     }
 
 
@@ -140,8 +126,6 @@ bool Example3D::onMouseWheelEvent(iEventMouseWheel &event)
     auto scene = iProject::getInstance().getRootScene();
     auto translation = scene->getEntity(_camera)->getComponent<iTransformComponent>();
 
-    printDirtyChain(scene->getEntity(_camera));
-
     if (event.getWheelDelta() < 0)
     {
         translation->translate(iaVector3d(0, 0, 1));
@@ -150,8 +134,6 @@ bool Example3D::onMouseWheelEvent(iEventMouseWheel &event)
     {
         translation->translate(iaVector3d(0, 0, -1));
     }
-
-    printDirtyChain(scene->getEntity(_camera));
 
     return true;
 }
