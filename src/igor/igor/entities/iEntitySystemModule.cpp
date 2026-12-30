@@ -167,6 +167,12 @@ namespace igor
         return result;
     }
 
+    void iEntitySystemModule::destroyScene(iEntityScenePtr scene)
+    {
+        con_assert(scene != nullptr, "null pointer");
+        destroyScene(scene->getID());
+    }
+
     void iEntitySystemModule::destroyScene(const iEntitySceneID &sceneID)
     {
         _mutex.lock();

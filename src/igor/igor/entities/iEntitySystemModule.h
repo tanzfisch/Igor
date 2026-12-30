@@ -108,6 +108,12 @@ namespace igor
         */
         void destroyScene(const iEntitySceneID &sceneID);
 
+        /*! destroys scene
+
+        \param scene the given scene
+        */
+        void destroyScene(iEntityScenePtr scene);
+
         /*! updates all scenes and cleans up scene lists
 
         \param runtime if true it is running the update stage as well
