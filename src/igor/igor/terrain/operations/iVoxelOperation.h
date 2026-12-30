@@ -26,8 +26,8 @@
 //
 // contact: igorgameengine@protonmail.com
 
-#ifndef __IGOR_VOXELOPERATION__
-#define __IGOR_VOXELOPERATION__
+#ifndef IGOR_VOXELOPERATION_H
+#define IGOR_VOXELOPERATION_H
 
 #include <igor/data/iAABox.h>
 
@@ -57,4 +57,4 @@ namespace igor
 
 } // namespace igor
 
-#endif
+#endif // IGOR_VOXELOPERATION_H
