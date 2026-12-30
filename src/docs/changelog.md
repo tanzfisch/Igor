@@ -10,6 +10,7 @@ Changelog                           {#changelog}
 - #461 full support for user data component in Mica
 - #462 more unit tests
 - #463 fixed dirty hierarchy issue
+- #455 clenaed up license information
 
 0.46.0
 ------
