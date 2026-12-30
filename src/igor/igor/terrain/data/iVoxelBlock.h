@@ -29,20 +29,19 @@
 #ifndef __IGOR_VOXELBLOCK__
 #define __IGOR_VOXELBLOCK__
 
+#include <igor/entities/iEntity.h>
 #include <igor/terrain/data/iVoxelData.h>
 #include <igor/threading/iTaskManager.h>
-#include <igor/scene/nodes/iNode.h>
 #include <igor/threading/tasks/iTask.h>
 
 #include <iaux/math/iaVector3.h>
 using namespace iaux;
 
 #include <memory>
+#include <vector>
 
 namespace igor
 {
-    class iScene;
-
     /*! state which a voxel block is in
     */
     enum class iVoxelBlockState : uint8
@@ -56,9 +55,10 @@ namespace igor
     };
 
     struct iVoxelBlockInfo;
+    struct iVoxelMeshTaskData;
     class iVoxelOperation;
 
-    /*! voxel block (or tile) or specific LOD
+    /*! voxel block (or tile) of a specific LOD
     */
     struct iVoxelBlock
     {
@@ -66,7 +66,19 @@ namespace igor
     public:
         /*! invalid voxel block id definition
         */
-        static const uint64 INVALID_VOXELBLOCKID = 0;
+        static constexpr uint64 INVALID_VOXELBLOCKID = 0;
+
+        /*! block cubic size
+
+        \bug can't be changed right now
+        */
+        static constexpr int32 VOXEL_BLOCK_SIZE = 32;
+
+        /*! block overlap
+
+        \bug can't be changed right now
+        */
+        static constexpr int32 VOXEL_BLOCK_OVERLAP = 2;
 
         /*! block ID
         */
@@ -90,35 +102,35 @@ namespace igor
         */
         bool _dirtyNeighbours = true;
 
+        /*! if true props placement has been triggered for this LOD 0 block
+        */
+        bool _propsPlaced = false;
+
         /*! id of voxel generation task
 
         there is only one at a time needed
         */
-        uint64 _voxelGenerationTaskID = iTask::INVALID_TASK_ID;
+        iTaskID _voxelGenerationTaskID = iTask::INVALID_TASK_ID;
 
-        /*! id to transform node to control if a tile is in the scene and therefore visible
+        /*! id of mesh generation task
         */
-        uint64 _transformNodeIDCurrent = iNode::INVALID_NODE_ID;
+        iTaskID _meshGenerationTaskID = iTask::INVALID_TASK_ID;
 
-        /*! id to generated model currently in use
+        /*! shared payload with active mesh generation task
         */
-        uint64 _modelNodeIDCurrent = iNode::INVALID_NODE_ID;
+        std::shared_ptr<iVoxelMeshTaskData> _meshTaskData;
 
-        /*! temporary transform node id to control where we have to regenerate a new tile or not
+        /*! id of child entity representing this block in the entity scene
         */
-        uint64 _transformNodeIDQueued = iNode::INVALID_NODE_ID;
+        iEntityID _entityID = iEntityID::getInvalid();
 
-        /*! temporary id of node so we can tell if it was already loaded
-        */
-        uint64 _modelNodeIDQueued = iNode::INVALID_NODE_ID;
-
-        /*! every time the tile changes this counter goes up so Igor can tell the difference between the models before and after
+        /*! every time the tile changes this counter goes up
         */
         uint16 _mutationCounter = 0;
 
         /*! index position of block relative to parent
         */
-        uint8 _childAddress;
+        uint8 _childAddress = 0;
 
         /*! blocks position as index in corresponding LOD
         */
@@ -138,25 +150,29 @@ namespace igor
 
         /*! the actual voxel data
         */
-        iVoxelData *_voxelData = nullptr;
+        std::shared_ptr<iVoxelData> _voxelData;
 
-        /*! voxel block info needed to generated voxel data
+        /*! voxel block info needed to generate voxel data
         */
-        iVoxelBlockInfo *_voxelBlockInfo = nullptr;
+        std::shared_ptr<iVoxelBlockInfo> _voxelBlockInfo;
 
-        /*! pointer to parenting block
+        /*! id of parenting block
         */
         uint64 _parent = INVALID_VOXELBLOCKID;
 
-        /*! indexes to children
+        /*! ids of children
         */
-        uint64 _children[8];
+        uint64 _children[8] = {
+            INVALID_VOXELBLOCKID, INVALID_VOXELBLOCKID, INVALID_VOXELBLOCKID, INVALID_VOXELBLOCKID,
+            INVALID_VOXELBLOCKID, INVALID_VOXELBLOCKID, INVALID_VOXELBLOCKID, INVALID_VOXELBLOCKID};
 
-        /*! indexes to neighbour in same LOD
+        /*! ids of neighbours in same LOD
         */
-        uint64 _neighbours[6];
+        uint64 _neighbours[6] = {
+            INVALID_VOXELBLOCKID, INVALID_VOXELBLOCKID, INVALID_VOXELBLOCKID,
+            INVALID_VOXELBLOCKID, INVALID_VOXELBLOCKID, INVALID_VOXELBLOCKID};
 
-        /*! voxel operation on this block
+        /*! voxel operations pending on this block
         */
         std::vector<std::shared_ptr<iVoxelOperation>> _voxelOperations;
     };

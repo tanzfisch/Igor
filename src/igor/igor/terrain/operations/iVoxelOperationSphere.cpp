@@ -5,9 +5,9 @@
 #include <igor/terrain/operations/iVoxelOperationSphere.h>
 
 #include <igor/terrain/data/iVoxelBlock.h>
-#include <igor/terrain/iVoxelTerrain.h>
 
 #include <algorithm>
+#include <cmath>
 
 namespace igor
 {
@@ -29,8 +29,8 @@ namespace igor
         const int64 lodFactor = static_cast<int64>(pow(2, voxelBlock->_lod));
 
         // get voxel block boundings
-        const int64 fullVoxelBlockSize = iVoxelTerrain::_voxelBlockSize + iVoxelTerrain::_voxelBlockOverlap;
-        const iaVector3I voxelBlockFrom = voxelBlock->_positionInLOD * iVoxelTerrain::_voxelBlockSize;
+        const int64 fullVoxelBlockSize = iVoxelBlock::VOXEL_BLOCK_SIZE + iVoxelBlock::VOXEL_BLOCK_OVERLAP;
+        const iaVector3I voxelBlockFrom = voxelBlock->_positionInLOD * iVoxelBlock::VOXEL_BLOCK_SIZE;
         iaVector3I voxelBlockTo = voxelBlockFrom;
         voxelBlockTo._x += fullVoxelBlockSize;
         voxelBlockTo._y += fullVoxelBlockSize;
@@ -72,8 +72,6 @@ namespace igor
         to._x = std::min(to._x, fullVoxelBlockSize);
         to._y = std::min(to._y, fullVoxelBlockSize);
         to._z = std::min(to._z, fullVoxelBlockSize);
-
-        const int64 radius2 = radius * radius;
 
         // iterate though positions
         for (int64 x = from._x; x < to._x; ++x)

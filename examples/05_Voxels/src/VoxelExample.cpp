@@ -4,302 +4,381 @@
 
 #include "VoxelExample.h"
 
-#include "VoxelTerrainMeshGenerator.h"
+#include <igor/resources/mesh/iMeshBuilderUtils.h>
 
 VoxelExample::VoxelExample(iWindowPtr window)
-    : ExampleBase(window, "Voxel", true)
+    : ExampleBase(window, "Voxel", true, "example_texture_skybox_stars")
 {
 }
 
 void VoxelExample::onInit()
 {
+    _rand.setSeed(static_cast<uint32>(iaTime::getNow().getMicroseconds()));
+    _perlinNoise.generateBase(_rand.getNext());
+
     initScene();
-
-    // register model data io
-    iModelFactory::registerModelDataIO("example.vtg", &VoxelTerrainMeshGenerator::createInstance);
-
-    // generating voxels
-    generateVoxelData();
+    _lastUpdateTime = iaTime::getNow();
 }
 
 void VoxelExample::onDeinit()
 {
-    // unregister vertex mesh generator
-    iModelFactory::unregisterModelDataIO("example.vtg");
+    iEntitySystemModule::getInstance().destroyScene(_entityScene);
+    _entityScene = nullptr;
 
-    if (_voxelData != nullptr)
-    {
-        delete _voxelData;
-        _voxelData = nullptr;
-    }
-
-    _voxelMeshMaterial = nullptr;
+    _voxelMaterial = nullptr;
+    _propMesh = nullptr;
+    _propMaterial = nullptr;
 }
 
 void VoxelExample::initScene()
 {
-    // create camera
-    // first heading transformation node
-    iNodeTransform *cameraHeading = iNodeManager::getInstance().createNode<iNodeTransform>();
+    // create and activate entity scene with default Igor systems (including iVoxelTerrainSystem)
+    _entityScene = iEntitySystemModule::getInstance().createScene("voxel_example", iEntitySceneID::getInvalid(), true);
+    iEntitySystemModule::getInstance().activateScene(_entityScene);
+    _entityScene->initializeOctree(iAACubed(iaVector3d(0.0, 0.0, 0.0), 100000.0));
+    getView().setScene(_entityScene);
+
+    // setup free-fly camera hierarchy (heading -> pitch -> camera), starting above the terrain
+    const iaQuaterniond initialPitch = iaQuaterniond::fromEuler(iaVector3d(_cameraPitchAngle, 0.0, 0.0));
+    const iaVector3d startPosition = iaVector3d(128.0, 56.0, 128.0) + initialPitch.rotate(iaVector3d(0.0, 0.0, 96.0));
+
+    iEntityPtr cameraHeading = _entityScene->createEntity("camera_heading");
     _cameraHeading = cameraHeading->getID();
-    // then pitch transformation node
-    iNodeTransform *cameraPitch = iNodeManager::getInstance().createNode<iNodeTransform>();
+    cameraHeading->addComponent(new iTransformComponent(startPosition));
+
+    iEntityPtr cameraPitch = _entityScene->createEntity("camera_pitch");
     _cameraPitch = cameraPitch->getID();
-    // and distance to origin transformation node
-    iNodeTransform *cameraTranslation = iNodeManager::getInstance().createNode<iNodeTransform>();
-    cameraTranslation->translate(0, 0, 120);
-    // anf of corse the camera
-    iNodeCamera *camera = iNodeManager::getInstance().createNode<iNodeCamera>();
-    // add it to the scene
-    getScene()->getRoot()->insertNode(cameraHeading);
-    cameraHeading->insertNode(cameraPitch);
-    cameraPitch->insertNode(cameraTranslation);
-    cameraTranslation->insertNode(camera);
-    // and finally we tell the view which camera shall be the current one. for this to work a camera must be part of a
-    // scene assiciated with the view wich we achived by adding all those nodes on to an other starting with the root node
-    getView().setCamera(camera->getID());
+    cameraPitch->addComponent(new iTransformComponent(iaVector3d(0.0, 0.0, 0.0), initialPitch));
 
-    // create a directional light
-    // transform node
-    iNodeTransform *lightTranslate = iNodeManager::getInstance().createNode<iNodeTransform>();
-    lightTranslate->translate(100, 100, 100);
-    // and light node
-    iNodeLight *lightNode = iNodeManager::getInstance().createNode<iNodeLight>();
-    lightNode->setAmbient(0.6f, 0.6f, 0.6f);
-    lightNode->setDiffuse(0.9f, 0.7f, 0.6f);
-    lightNode->setSpecular(1.0f, 0.9f, 0.87f);
-    // and add it to the scene
-    getScene()->getRoot()->insertNode(lightTranslate);
-    lightTranslate->insertNode(lightNode);
+    iEntityPtr camera = _entityScene->createEntity("camera");
+    _camera = camera->getID();
+    camera->addComponent(new iTransformComponent(iaVector3d(0.0, 0.0, 0.0)));
+    auto cameraComponent = camera->addComponent(new iCameraComponent());
+    cameraComponent->setPerspective(45.0);
+    cameraComponent->setClipPlanes(0.1, 10000.0);
+    cameraComponent->setClearColorActive(true);
+    cameraComponent->setClearDepthActive(true);
 
-    // create a skybox
-    iNodeSkyBox *skyBoxNode = iNodeManager::getInstance().createNode<iNodeSkyBox>();
-    // create a material for the sky box because the default material for all iNodeRender and deriving classes has no textures and uses depth test
-    iShaderPtr skyboxShader = iResourceManager::getInstance().loadResource<iShader>("igor_shader_material_skybox");
-    iParameters paramSkybox({{IGOR_RESOURCE_PARAM_TYPE, IGOR_RESOURCE_MATERIAL},
-                             {IGOR_RESOURCE_PARAM_GENERATE, true},
-                             {IGOR_RESOURCE_PARAM_SHADER, skyboxShader},
-                             {IGOR_RESOURCE_PARAM_TEXTURE0, iResourceManager::getInstance().requestResource<iTexture>("example_texture_skybox_stars")}});
-    iMaterialPtr materialSkyBox = iResourceManager::getInstance().loadResource<iMaterial>(paramSkybox);
+    cameraPitch->setParent(cameraHeading);
+    camera->setParent(cameraPitch);
 
-    // set that material
-    skyBoxNode->setMaterial(materialSkyBox);
-    // and add it to the scene
-    getScene()->getRoot()->insertNode(skyBoxNode);
+    // create directional light
+    iEntityPtr light = _entityScene->createEntity("sun_light");
+    light->addComponent(new iTransformComponent(iaVector3d(100.0, 100.0, 100.0)));
+    auto lightComponent = light->addComponent(new iLightComponent());
+    lightComponent->setAmbient(0.6f, 0.6f, 0.6f);
+    lightComponent->setDiffuse(0.9f, 0.7f, 0.6f);
+    lightComponent->setSpecular(1.0f, 0.9f, 0.87f);
 
-    // set up voxel mesh material
-    _voxelMeshMaterial = iResourceManager::getInstance().loadResource<iShader>("example_material_voxel_terrain_directional_light");
+    // create tri-planar voxel terrain material
+    iShaderPtr terrainShader = iResourceManager::getInstance().loadResource<iShader>("example_material_voxel_terrain_directional_light");
+    iParameters param({{IGOR_RESOURCE_PARAM_TYPE, IGOR_RESOURCE_MATERIAL},
+                       {IGOR_RESOURCE_PARAM_GENERATE, true},
+                       {IGOR_RESOURCE_PARAM_SHADER, terrainShader},
+                       {IGOR_RESOURCE_PARAM_TEXTURE0, iResourceManager::getInstance().requestResource<iTexture>("example_texture_grass")},
+                       {IGOR_RESOURCE_PARAM_TEXTURE1, iResourceManager::getInstance().requestResource<iTexture>("example_texture_dirt")},
+                       {IGOR_RESOURCE_PARAM_TEXTURE2, iResourceManager::getInstance().requestResource<iTexture>("example_texture_rock")},
+                       {IGOR_RESOURCE_PARAM_AMBIENT, iaColor3f(0.7f, 0.7f, 0.7f)},
+                       {IGOR_RESOURCE_PARAM_DIFFUSE, iaColor3f(0.9f, 0.9f, 0.9f)},
+                       {IGOR_RESOURCE_PARAM_SPECULAR, iaColor3f(0.1f, 0.1f, 0.1f)},
+                       {IGOR_RESOURCE_PARAM_EMISSIVE, iaColor3f(0.01f, 0.01f, 0.01f)},
+                       {IGOR_RESOURCE_PARAM_SHININESS, 100.0f}});
+    _voxelMaterial = iResourceManager::getInstance().loadResource<iMaterial>(param);
+
+    // create a simple prop mesh + material for LOD 0 surface props
+    iMeshBuilder meshBuilder;
+    iMeshBuilderUtils::addCone(meshBuilder, 0.7f, 3.0f, 8);
+    meshBuilder.calcNormals(true);
+    _propMesh = meshBuilder.createMesh();
+    _propMaterial = _voxelMaterial;
+
+    // create voxel terrain entity
+    iEntityPtr terrain = _entityScene->createEntity("voxel_terrain");
+    _terrain = terrain->getID();
+    terrain->addComponent(new iTransformComponent(iaVector3d(0.0, 0.0, 0.0)));
+
+    auto terrainComp = terrain->addComponent(new iVoxelTerrainComponent(
+        iVoxelTerrainGenerateDelegate(this, &VoxelExample::onGenerateVoxelData),
+        iVoxelTerrainPlacePropsDelegate(this, &VoxelExample::onPlaceProps),
+        4,
+        2,
+        iaVector3I(4, 2, 4)));
+    terrainComp->setMaterial(_voxelMaterial);
+    terrainComp->setObserver(_camera);
 }
 
-float32 metaballFunction(iaVector3f metaballPos, iaVector3f checkPos)
+void VoxelExample::onGenerateVoxelData(iVoxelBlockInfo *voxelBlockInfo)
 {
-    return 1.0f / ((checkPos._x - metaballPos._x) * (checkPos._x - metaballPos._x) + (checkPos._y - metaballPos._y) * (checkPos._y - metaballPos._y) + (checkPos._z - metaballPos._z) * (checkPos._z - metaballPos._z));
-}
+    const uint32 lodFactor = 1u << voxelBlockInfo->_lod;
 
-void VoxelExample::generateVoxelData()
-{
-    _rand.setSeed(static_cast<uint32>(iaTime::getNow().getMicroseconds()));
+    iVoxelData *voxelData = voxelBlockInfo->_voxelData;
+    const iaVector3I offset = voxelBlockInfo->_positionInLOD * (iVoxelBlock::VOXEL_BLOCK_SIZE * static_cast<int64>(lodFactor));
+    const iaVector3f &lodOffset = voxelBlockInfo->_lodOffset;
+    const uint64 size = voxelBlockInfo->_size;
 
-    // if there is none create it
-    if (_voxelData == nullptr)
+    voxelData->setClearValue(0);
+    voxelData->initData(size, size, size);
+
+    bool hasSolid = false;
+    bool hasAir = false;
+
+    for (int64 x = 0; x < voxelData->getWidth(); ++x)
     {
-        _voxelData = new iVoxelData();
-        // all voxels have a full density as default. so afterwars we need to cut holes in it
-        _voxelData->setClearValue(0);
-        // 255 cubic is the maximum size of a single voxel block. if you need a bigger terrain use iVoxelTerrain see example Ascent
-        _voxelData->initData(255, 255, 255);
-    }
-
-    // generate new random base with time based seed
-    _perlinNoise.generateBase(_rand.getNext());
-
-    // clear the voxel data
-    _voxelData->clear();
-
-    // define some threasholds to describe the surface of caves
-    const float64 from = 0.444;
-    const float64 to = 0.45;
-    float64 factor = 1.0 / (to - from);
-
-    // define some threasholds to describe the surface of metaballs
-    const float64 fromMeta = 0.017;
-    const float64 toMeta = 0.0175;
-    float64 factorMeta = 1.0 / (toMeta - fromMeta);
-
-    const float32 coreSize = 0.3f;
-    const float32 coreOffset = (1.0f - coreSize) * 0.5f;
-
-    // define some metaballs
-    std::vector<std::pair<iaVector3f, float32>> metaballs;
-    for (int i = 0; i < 20; ++i)
-    {
-        metaballs.push_back(std::pair<iaVector3f, float32>(iaVector3f(
-                                                               _rand.getNext() % static_cast<int>(_voxelData->getWidth() * coreSize) + (_voxelData->getWidth() * coreOffset),
-                                                               _rand.getNext() % static_cast<int>(_voxelData->getHeight() * coreSize) + (_voxelData->getHeight() * coreOffset),
-                                                               _rand.getNext() % static_cast<int>(_voxelData->getDepth() * coreSize) + (_voxelData->getDepth() * coreOffset)),
-                                                           (((_rand.getNext() % 30) + 70) / 100.0) + 0.4));
-    }
-
-    // now iterate through all the voxels and define their density
-    for (int64 x = 0; x < _voxelData->getWidth(); ++x)
-    {
-        for (int64 y = 0; y < _voxelData->getHeight(); ++y)
+        for (int64 z = 0; z < voxelData->getDepth(); ++z)
         {
-            for (int64 z = 0; z < _voxelData->getDepth(); ++z)
+            const float64 worldX = x * static_cast<float64>(lodFactor) + offset._x + lodOffset._x;
+            const float64 worldZ = z * static_cast<float64>(lodFactor) + offset._z + lodOffset._z;
+
+            // rolling terrain height from 2D Perlin noise
+            const float64 hills = _perlinNoise.getValue(iaVector3d(worldX * 0.008, 0.0, worldZ * 0.008), 4, 0.5);
+            const float64 terrainHeight = 16.0 + hills * 48.0;
+
+            for (int64 y = 0; y < voxelData->getHeight(); ++y)
             {
-                float32 density = 0;
+                const float64 worldY = y * static_cast<float64>(lodFactor) + offset._y + lodOffset._y;
 
-                // first figure out if a voxel is outside the sphere
-                iaVector3f pos(static_cast<float32>(x), static_cast<float32>(y), static_cast<float32>(z));
-
-                float32 noise = (_perlinNoise.getValue(iaVector3d(pos._x * 0.05, pos._y * 0.05, pos._z * 0.05), 3) - 0.5) * 0.017;
-
-                float32 distance = 0;
-                for (auto metaball : metaballs)
-                {
-                    distance += metaballFunction(metaball.first, pos) * metaball.second;
-                }
-
-                distance += noise;
-
-                // determine the density of given voxel related to the metaballs
-                if (distance >= toMeta)
+                float64 density = 0.0;
+                const float64 diff = terrainHeight - worldY;
+                if (diff > 2.0)
                 {
                     density = 1.0;
                 }
-                else
+                else if (diff > -2.0)
                 {
-                    if (distance >= fromMeta)
-                    {
-                        density = ((distance - fromMeta) * factorMeta);
-                    }
+                    density = (diff + 2.0) * 0.25;
                 }
 
-                // using some perline noise to cut holes in the sphere. this time we skip the smoothing part due to much effort and cluttering the tutorial
-                // with bad understandable code. Ask the author if you'd like to know about smoothing the values
-                float64 onoff = _perlinNoise.getValue(iaVector3d(pos._x * 0.04, pos._y * 0.04, pos._z * 0.04), 3, 0.5);
-
-                // we do the same here as with the metaball surface so it a pears a little smoother
-                if (onoff <= from)
+                // carve caves with 3D Perlin noise
+                if (density > 0.0)
                 {
-                    if (onoff >= to)
-                    {
-                        density = 1.0 - ((onoff - from) * factor);
-                    }
-                    else
+                    const float64 cave = _perlinNoise.getValue(iaVector3d(worldX * 0.03, worldY * 0.03, worldZ * 0.03), 3, 0.5);
+                    if (cave < 0.32)
                     {
                         density = 0.0;
                     }
                 }
 
-                if (density > 1.0)
-                {
-                    density = 1.0;
-                }
-
-                if (density < 0.0)
-                {
-                    density = 0.0;
-                }
-
                 if (density > 0.0)
                 {
-                    _voxelData->setVoxelDensity(iaVector3I(x, y, z), (density * 254) + 1);
+                    if (density > 1.0)
+                    {
+                        density = 1.0;
+                    }
+                    voxelData->setVoxelDensity(iaVector3I(x, y, z), static_cast<uint8>(density * 254.0) + 1);
+                    hasSolid = true;
+                }
+                else
+                {
+                    hasAir = true;
                 }
             }
         }
     }
 
-    // clean up current scene before we generate a new mesh
-    if (_voxelMeshTransform != iNode::INVALID_NODE_ID)
+    voxelBlockInfo->_transition = hasSolid && hasAir;
+}
+
+void VoxelExample::onPlaceProps(iVoxelBlockPropsInfo propsInfo)
+{
+    if (_entityScene == nullptr || _propMesh == nullptr || !propsInfo._blockEntityID.isValid())
     {
-        // this will also kill all the children of that node
-        iNodeManager::getInstance().destroyNodeAsync(_voxelMeshTransform);
-        _voxelMeshTransform = iNode::INVALID_NODE_ID;
-        _voxelMeshModel = iNode::INVALID_NODE_ID;
+        return;
     }
 
-    // !!!! now you should first have a look at the VoxelTerrainMeshGenerator class before you continue !!!!
-    prepareMeshGeneration();
-
-    // set loading flag to true so we can display the loading text on screen
-    _loading = true;
-
-    // get current time so we can measure how long it took to generate the mesh
-    _time = iaTime::getNow();
-}
-
-void VoxelExample::prepareMeshGeneration()
-{
-    // create a model node
-    iNodeModel *voxelMeshModel = iNodeManager::getInstance().createNode<iNodeModel>();
-    voxelMeshModel->setName("VoxelMeshModel");
-    _voxelMeshModel = voxelMeshModel->getID();
-
-    // tell the model node to load data with specified parameters
-    // add an index for incarnation so the resource manager understands that this is a new resource and not an existing one
-    iParameters parameters({{IGOR_RESOURCE_PARAM_ALIAS, iaString("VoxelMeshExample") + iaString::toString(_incarnation++)},
-                            {IGOR_RESOURCE_PARAM_TYPE, IGOR_RESOURCE_MODEL},
-                            {IGOR_RESOURCE_PARAM_CACHE_MODE, iResourceCacheMode::Keep},
-                            {IGOR_RESOURCE_PARAM_SUB_TYPE, "example.vtg"},
-                            {IGOR_RESOURCE_PARAM_GENERATE, true},
-                            {IGOR_RESOURCE_PARAM_JOIN_VERTICES, true},
-                            {IGOR_RESOURCE_PARAM_KEEP_MESH, true},
-                            {IGOR_RESOURCE_PARAM_SHADER, _voxelMeshMaterial},
-                            {"voxelData", _voxelData}});
-
-    iModelPtr model = iResourceManager::getInstance().requestResource<iModel>(parameters);
-    voxelMeshModel->setModel(model);
-
-    // create a transform node to center the mesh to the origin
-    iNodeTransform *voxelMeshTransform = iNodeManager::getInstance().createNode<iNodeTransform>();
-    voxelMeshTransform->setName("VoxelMeshTransform");
-    _voxelMeshTransform = voxelMeshTransform->getID();
-    voxelMeshTransform->translate(-_voxelData->getWidth() / 2, -_voxelData->getHeight() / 2, -_voxelData->getDepth() / 2);
-    // and add to scene
-    voxelMeshTransform->insertNode(voxelMeshModel);
-    getScene()->getRoot()->insertNode(voxelMeshTransform);
-}
-
-void VoxelExample::onRenderOrtho()
-{
-    iaMatrixd matrix;
-    iRenderer::getInstance().setViewMatrix(matrix);
-    matrix.translate(0, 0, -1);
-    iRenderer::getInstance().setModelMatrix(matrix);
-
-    iRenderer::getInstance().setFont(getFont());
-    iRenderer::getInstance().setFontSize(20.0f);
-
-    if (_loading)
+    iEntityPtr blockEntity = _entityScene->getEntity(propsInfo._blockEntityID);
+    iEntityPtr terrainEntity = _entityScene->getEntity(propsInfo._terrainEntityID);
+    if (blockEntity == nullptr || terrainEntity == nullptr)
     {
-        iRenderer::getInstance().drawString(getWindow()->getClientWidth() * 0.5, getWindow()->getClientHeight() * 0.5, "loading ...", iHorizontalAlignment::Center, iVerticalAlignment::Center, iaColor4f::white);
+        return;
+    }
+
+    auto terrainComp = terrainEntity->getComponent<iVoxelTerrainComponent>();
+    if (terrainComp == nullptr)
+    {
+        return;
+    }
+
+    iaRandomNumberGenerator localRand;
+    localRand.setSeed(static_cast<uint32>(propsInfo._min._x * 73856093 ^ propsInfo._min._y * 19349663 ^ propsInfo._min._z * 83492791));
+
+    const int64 spanX = propsInfo._max._x - propsInfo._min._x;
+    const int64 spanZ = propsInfo._max._z - propsInfo._min._z;
+    if (spanX <= 0 || spanZ <= 0)
+    {
+        return;
+    }
+
+    // place up to 2 props per LOD 0 block on solid surface voxels
+    for (int i = 0; i < 2; ++i)
+    {
+        const int64 lx = static_cast<int64>(localRand.getNext() % static_cast<uint64>(spanX));
+        const int64 lz = static_cast<int64>(localRand.getNext() % static_cast<uint64>(spanZ));
+
+        iaVector3I outside;
+        iaVector3I inside;
+        const iaVector3I from(propsInfo._min._x + lx, propsInfo._max._y - 1, propsInfo._min._z + lz);
+        const iaVector3I to(propsInfo._min._x + lx, propsInfo._min._y, propsInfo._min._z + lz);
+
+        if (terrainComp->castRay(from, to, outside, inside))
+        {
+            const iaVector3d localPos(static_cast<float64>(outside._x - propsInfo._min._x),
+                                      static_cast<float64>(outside._y - propsInfo._min._y),
+                                      static_cast<float64>(outside._z - propsInfo._min._z));
+
+            iEntityPtr prop = _entityScene->createEntity("voxel_prop");
+            prop->setParent(blockEntity);
+            prop->addComponent(new iTransformComponent(localPos));
+            prop->addComponent(new iSphereComponent(2.0));
+            prop->addComponent(new iOctreeComponent());
+            auto meshRender = prop->addComponent(new iMeshRenderComponent());
+            meshRender->addMesh(_propMesh, _propMaterial);
+            prop->setActive(blockEntity->isActive());
+        }
+    }
+}
+
+void VoxelExample::regenerateTerrain()
+{
+    if (_entityScene == nullptr)
+    {
+        return;
+    }
+
+    iEntityPtr terrain = _entityScene->getEntity(_terrain);
+    if (terrain == nullptr)
+    {
+        return;
+    }
+
+    auto terrainComp = terrain->getComponent<iVoxelTerrainComponent>();
+    if (terrainComp == nullptr)
+    {
+        return;
+    }
+
+    _perlinNoise.generateBase(_rand.getNext());
+    terrainComp->reset();
+}
+
+void VoxelExample::modifyTerrainInFrontOfCamera(bool sphere)
+{
+    if (_entityScene == nullptr)
+    {
+        return;
+    }
+
+    iEntityPtr terrain = _entityScene->getEntity(_terrain);
+    iEntityPtr camera = _entityScene->getEntity(_camera);
+    if (terrain == nullptr || camera == nullptr)
+    {
+        return;
+    }
+
+    auto terrainComp = terrain->getComponent<iVoxelTerrainComponent>();
+    auto cameraTransform = camera->getComponent<iTransformComponent>();
+    if (terrainComp == nullptr || cameraTransform == nullptr)
+    {
+        return;
+    }
+
+    const iaVector3d position = cameraTransform->getWorldPosition();
+    const iaVector3d direction = cameraTransform->getWorldOrientation().rotate(iaVector3d(0.0, 0.0, -1.0));
+    const float64 maxDistance = 256.0;
+    const float64 fallbackDistance = 32.0;
+
+    iaVector3I outside;
+    iaVector3I inside;
+    iaVector3I center;
+    if (terrainComp->castRay(position.convert<int64>(), (position + direction * maxDistance).convert<int64>(), outside, inside))
+    {
+        center = sphere ? inside : outside;
     }
     else
     {
-        iRenderer::getInstance().drawString(getWindow()->getClientWidth() * 0.5, getWindow()->getClientHeight() * 0.5, "press [Space] to recreate", iHorizontalAlignment::Center, iVerticalAlignment::Center, iaColor4f::white);
+        center = (position + direction * fallbackDistance).convert<int64>();
     }
 
-    ExampleBase::onRenderOrtho();
+    if (sphere)
+    {
+        terrainComp->modify(iaSphereI(center, 12), 0);
+    }
+    else
+    {
+        terrainComp->modify(iAABoxI(center, iaVector3I(8, 8, 8)), 255);
+    }
 }
 
 void VoxelExample::onUpdate()
 {
-    // detect if loading is done
-    if (_voxelMeshModel != iNode::INVALID_NODE_ID)
-    {
-        iNodeModel *voxelMeshModel = static_cast<iNodeModel *>(iNodeManager::getInstance().getNode(_voxelMeshModel));
+    ExampleBase::onUpdate();
 
-        if (voxelMeshModel != nullptr &&
-            voxelMeshModel->isValid())
-        {
-            if (_loading)
-            {
-                _loading = false;
-                con_info("generation time: " << (iaTime::getNow() - _time));
-            }
-        }
+    const iaTime now = iaTime::getNow();
+    const float64 elapsed = (now - _lastUpdateTime).getSeconds();
+    _lastUpdateTime = now;
+
+    if (_entityScene == nullptr || elapsed <= 0.0)
+    {
+        return;
     }
+
+    iEntityPtr heading = _entityScene->getEntity(_cameraHeading);
+    iEntityPtr pitch = _entityScene->getEntity(_cameraPitch);
+    if (heading == nullptr || pitch == nullptr)
+    {
+        return;
+    }
+
+    auto headingTransform = heading->getComponent<iTransformComponent>();
+    auto pitchTransform = pitch->getComponent<iTransformComponent>();
+    if (headingTransform == nullptr || pitchTransform == nullptr)
+    {
+        return;
+    }
+
+    iaVector3d localMove;
+    if (_moveForward)
+    {
+        localMove._z -= 1.0;
+    }
+    if (_moveBackward)
+    {
+        localMove._z += 1.0;
+    }
+    if (_moveLeft)
+    {
+        localMove._x -= 1.0;
+    }
+    if (_moveRight)
+    {
+        localMove._x += 1.0;
+    }
+
+    // forward and strafe follow the current view direction, ascent and descent follow world up
+    const iaQuaterniond orientation = headingTransform->getOrientation() * pitchTransform->getOrientation();
+    iaVector3d move = orientation.rotate(localMove);
+    if (_moveDown)
+    {
+        move._y -= 1.0;
+    }
+    if (_moveUp)
+    {
+        move._y += 1.0;
+    }
+
+    if (move.zero())
+    {
+        return;
+    }
+
+    move.normalize();
+
+    float64 speed = 30.0; // units per second
+    if (_leftShift || _rightShift)
+    {
+        speed *= 4.0;
+    }
+
+    headingTransform->translate(move * (speed * elapsed));
 }
 
 void VoxelExample::onEvent(iEvent &event)
@@ -308,19 +387,96 @@ void VoxelExample::onEvent(iEvent &event)
     ExampleBase::onEvent(event);
 
     event.dispatch<iEventKeyDown>(IGOR_BIND_EVENT_FUNCTION(VoxelExample::onKeyDown));
+    event.dispatch<iEventKeyUp>(IGOR_BIND_EVENT_FUNCTION(VoxelExample::onKeyUp));
+    event.dispatch<iEventMouseKeyDown>(IGOR_BIND_EVENT_FUNCTION(VoxelExample::onMouseKeyDownEvent));
+    event.dispatch<iEventMouseKeyUp>(IGOR_BIND_EVENT_FUNCTION(VoxelExample::onMouseKeyUpEvent));
     event.dispatch<iEventMouseMove>(IGOR_BIND_EVENT_FUNCTION(VoxelExample::onMouseMoveEvent));
+}
+
+bool VoxelExample::setCameraKey(iKeyCode key, bool pressed)
+{
+    switch (key)
+    {
+    case iKeyCode::W:
+        _moveForward = pressed;
+        return true;
+    case iKeyCode::S:
+        _moveBackward = pressed;
+        return true;
+    case iKeyCode::A:
+        _moveLeft = pressed;
+        return true;
+    case iKeyCode::D:
+        _moveRight = pressed;
+        return true;
+    case iKeyCode::Q:
+        _moveDown = pressed;
+        return true;
+    case iKeyCode::E:
+        _moveUp = pressed;
+        return true;
+    case iKeyCode::LShift:
+        _leftShift = pressed;
+        return true;
+    case iKeyCode::RShift:
+        _rightShift = pressed;
+        return true;
+    default:
+        return false;
+    }
 }
 
 bool VoxelExample::onKeyDown(iEventKeyDown &event)
 {
+    if (setCameraKey(event.getKey(), true))
+    {
+        return true;
+    }
+
     switch (event.getKey())
     {
     case iKeyCode::Space:
-        generateVoxelData();
+        regenerateTerrain();
         return true;
 
-    case iKeyCode::F4:
-        iModelFactory::exportToFile("voxelExample.ompf", getScene()->getRoot()->getChild("VoxelMeshTransform")->getChild("VoxelMeshModel"), iSaveMode::EmbedExternals);
+    case iKeyCode::C:
+        modifyTerrainInFrontOfCamera(true);
+        return true;
+
+    case iKeyCode::B:
+        modifyTerrainInFrontOfCamera(false);
+        return true;
+
+    default:
+        break;
+    }
+
+    return false;
+}
+
+bool VoxelExample::onKeyUp(iEventKeyUp &event)
+{
+    return setCameraKey(event.getKey(), false);
+}
+
+bool VoxelExample::onMouseKeyDownEvent(iEventMouseKeyDown &event)
+{
+    if (event.getKey() == iKeyCode::MouseLeft)
+    {
+        // hidden cursor is needed for pointer warps to work under XWayland
+        iMouse::getInstance().hideCursor(true);
+        iMouse::getInstance().setCenter();
+        return true;
+    }
+
+    return false;
+}
+
+bool VoxelExample::onMouseKeyUpEvent(iEventMouseKeyUp &event)
+{
+    if (event.getKey() == iKeyCode::MouseLeft)
+    {
+        iMouse::getInstance().hideCursor(false);
         return true;
     }
 
@@ -329,21 +485,37 @@ bool VoxelExample::onKeyDown(iEventKeyDown &event)
 
 bool VoxelExample::onMouseMoveEvent(iEventMouseMove &event)
 {
+    if (_entityScene == nullptr)
+    {
+        return false;
+    }
+
     const auto from = event.getLastPosition();
     const auto to = event.getPosition();
 
     if (iMouse::getInstance().getLeftButton())
     {
-        float32 dx = static_cast<float32>(from._x - to._x) * 0.005f;
-        float32 dy = static_cast<float32>(from._y - to._y) * 0.005f;
-        iNodeTransform *cameraHeading = static_cast<iNodeTransform *>(iNodeManager::getInstance().getNode(_cameraHeading));
-        iNodeTransform *cameraPitch = static_cast<iNodeTransform *>(iNodeManager::getInstance().getNode(_cameraPitch));
-        if (cameraHeading != nullptr &&
-            cameraPitch != nullptr)
+        auto pitch = _entityScene->getEntity(_cameraPitch)->getComponent<iTransformComponent>();
+        auto heading = _entityScene->getEntity(_cameraHeading)->getComponent<iTransformComponent>();
+
+        const float64 sensitivity = 0.001; // radians per pixel
+        const float64 maxPitch = 89.0 * M_PI / 180.0;
+
+        // screen origin is top left: moving the mouse right looks right, moving it up looks up
+        _cameraYaw += static_cast<float64>(from._x - to._x) * sensitivity;
+        _cameraPitchAngle += static_cast<float64>(from._y - to._y) * sensitivity;
+
+        if (_cameraPitchAngle < -maxPitch)
         {
-            cameraHeading->rotate(dx, iaAxis::Y);
-            cameraPitch->rotate(dy, iaAxis::X);
+            _cameraPitchAngle = -maxPitch;
         }
+        else if (_cameraPitchAngle > maxPitch)
+        {
+            _cameraPitchAngle = maxPitch;
+        }
+
+        pitch->setOrientation(iaVector3d(_cameraPitchAngle, 0.0, 0.0));
+        heading->setOrientation(iaVector3d(0.0, _cameraYaw, 0.0));
 
         iMouse::getInstance().setCenter();
         return true;
@@ -355,7 +527,14 @@ bool VoxelExample::onMouseMoveEvent(iEventMouseMove &event)
 iaString VoxelExample::getHelpString()
 {
     iaString help = "\n"
-                    "[F4] export current scene";
+                    "[LeftMouseDrag] Look around\n"
+                    "[W/S] Fly forward/backward\n"
+                    "[A/D] Strafe left/right\n"
+                    "[Q/E] Fly down/up\n"
+                    "[Shift] Fly faster\n"
+                    "[Space] Regenerate terrain\n"
+                    "[C] Carve sphere at camera target\n"
+                    "[B] Add box at camera target\n";
 
     iaString result = ExampleBase::getHelpString();
     result += help;

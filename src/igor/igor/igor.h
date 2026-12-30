@@ -136,6 +136,8 @@
 #include <igor/entities/components/iScriptComponent.h>
 #include <igor/entities/components/iGlobalBoundaryComponent.h>
 #include <igor/entities/components/iUserDataComponent.h>
+#include <igor/entities/components/iVoxelTerrainComponent.h>
+#include <igor/entities/systems/iVoxelTerrainSystem.h>
 
 #include <igor/entities/traversal/iEntityToItemTraverser.h>
 #include <igor/entities/traversal/iEntityPrintTraverser.h>
@@ -143,11 +145,10 @@
 #include <igor/entities/traversal/iEntityBoundsTraverser.h>
 #include <igor/entities/traversal/iEntityTraverser.h>
 
-#include <igor/terrain/iVoxelTerrain.h>
-#include <igor/terrain/iVoxelTerrainMeshGenerator.h>
 #include <igor/terrain/data/iVoxelBlock.h>
 #include <igor/terrain/data/iVoxelData.h>
 #include <igor/terrain/tasks/iTaskGenerateVoxels.h>
+#include <igor/terrain/tasks/iTaskGenerateVoxelMesh.h>
 #include <igor/terrain/tasks/iTaskPropsOnVoxels.h>
 
 #include <igor/threading/iTaskManager.h>

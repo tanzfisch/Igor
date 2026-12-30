@@ -1,0 +1,386 @@
+// Igor game engine
+// (c) Copyright 2012-2026 by Martin A. Loga
+// see copyright notice in corresponding header file
+
+#include <igor/entities/components/iVoxelTerrainComponent.h>
+
+#include <igor/entities/iEntityScene.h>
+#include <igor/resources/iResourceManager.h>
+#include <igor/resources/shader/iShader.h>
+#include <igor/terrain/operations/iVoxelOperationBox.h>
+#include <igor/terrain/operations/iVoxelOperationSphere.h>
+#include <igor/threading/iTaskManager.h>
+
+#include <iaux/system/iaConsole.h>
+using namespace iaux;
+
+namespace igor
+{
+
+    iVoxelTerrainComponent::iVoxelTerrainComponent()
+    {
+        initBlocks();
+    }
+
+    iVoxelTerrainComponent::iVoxelTerrainComponent(iVoxelTerrainGenerateDelegate generateVoxelsDelegate,
+                                                   iVoxelTerrainPlacePropsDelegate placePropsDelegate,
+                                                   uint32 lodCount,
+                                                   uint32 voxelBlockSetupDistance,
+                                                   const iaVector3I &maxDiscoveryBoundaries)
+    {
+        con_assert_sticky(lodCount >= 2, "lod count out of range");
+        con_assert_sticky(lodCount <= 11, "lod count out of range");
+        con_assert_sticky(voxelBlockSetupDistance >= 2, "voxel block setup distance out of range");
+
+        con_assert_sticky(maxDiscoveryBoundaries._x > 0, "discovery boundaries out of range");
+        con_assert_sticky(maxDiscoveryBoundaries._y > 0, "discovery boundaries out of range");
+        con_assert_sticky(maxDiscoveryBoundaries._z > 0, "discovery boundaries out of range");
+
+        _maxDiscoveryBoundaries = maxDiscoveryBoundaries;
+        _placePropsDelegate = placePropsDelegate;
+        _generateVoxelsDelegate = generateVoxelsDelegate;
+        _lowestLOD = lodCount - 1;
+        _voxelBlockSetupDistance = voxelBlockSetupDistance;
+        _voxelBlockDiscoveryDistance = _voxelBlockSetupDistance + 2;
+
+        initBlocks();
+    }
+
+    iVoxelTerrainComponent::~iVoxelTerrainComponent()
+    {
+        clearBlocks(false);
+    }
+
+    void iVoxelTerrainComponent::initBlocks()
+    {
+        _voxelBlocks.clear();
+        _voxelBlocks.resize(_lowestLOD + 1);
+    }
+
+    void iVoxelTerrainComponent::clearBlocks(bool destroyEntities)
+    {
+        iEntityPtr entity = getEntity();
+        iEntityScenePtr scene = (entity != nullptr) ? entity->getScene() : nullptr;
+
+        for (auto &pair : _voxelBlocksMap)
+        {
+            iVoxelBlock *block = pair.second.get();
+            if (block == nullptr)
+            {
+                continue;
+            }
+
+            if (iTaskManager::isInstantiated())
+            {
+                if (block->_voxelGenerationTaskID != iTask::INVALID_TASK_ID)
+                {
+                    auto task = iTaskManager::getInstance().getTask(block->_voxelGenerationTaskID);
+                    if (task != nullptr)
+                    {
+                        task->abort();
+                    }
+                    block->_voxelGenerationTaskID = iTask::INVALID_TASK_ID;
+                }
+
+                if (block->_meshGenerationTaskID != iTask::INVALID_TASK_ID)
+                {
+                    auto task = iTaskManager::getInstance().getTask(block->_meshGenerationTaskID);
+                    if (task != nullptr)
+                    {
+                        task->abort();
+                    }
+                    block->_meshGenerationTaskID = iTask::INVALID_TASK_ID;
+                }
+            }
+
+            if (destroyEntities && scene != nullptr && block->_entityID.isValid())
+            {
+                scene->destroyEntity(block->_entityID);
+            }
+            block->_entityID = iEntityID::getInvalid();
+        }
+
+        _voxelBlocksToDelete.clear();
+        _voxelBlocksMap.clear();
+        for (auto &lodMap : _voxelBlocks)
+        {
+            lodMap.clear();
+        }
+
+        _dirtyDiscovery = true;
+    }
+
+    void iVoxelTerrainComponent::reset()
+    {
+        clearBlocks(true);
+        increaseVersion();
+    }
+
+    iEntityComponentPtr iVoxelTerrainComponent::createInstance()
+    {
+        return new iVoxelTerrainComponent();
+    }
+
+    const iaString &iVoxelTerrainComponent::getTypeName()
+    {
+        static const iaString name("igor_voxel_terrain_component");
+        return name;
+    }
+
+    iEntityComponentPtr iVoxelTerrainComponent::getCopy()
+    {
+        iVoxelTerrainComponent *component = new iVoxelTerrainComponent(
+            _generateVoxelsDelegate,
+            _placePropsDelegate,
+            _lowestLOD + 1,
+            static_cast<uint32>(_voxelBlockSetupDistance),
+            _maxDiscoveryBoundaries);
+        component->_observer = _observer;
+        component->_material = _material;
+        component->_physicsMaterialID = _physicsMaterialID;
+        return component;
+    }
+
+    bool iVoxelTerrainComponent::onLoad(iEntityPtr entity, bool &asyncLoad)
+    {
+        asyncLoad = false;
+
+        if (_material == nullptr && iResourceManager::isInstantiated())
+        {
+            const iResourceID shaderID = iResourceManager::getInstance().getResourceID("igor_voxel_terrain_directional_light");
+            if (shaderID.isValid())
+            {
+                iParameters param({
+                    {IGOR_RESOURCE_PARAM_TYPE, IGOR_RESOURCE_MATERIAL},
+                    {IGOR_RESOURCE_PARAM_GENERATE, true},
+                    {IGOR_RESOURCE_PARAM_SHADER, iResourceManager::getInstance().loadResource<iShader>(shaderID)},
+                    {IGOR_RESOURCE_PARAM_AMBIENT, iaColor3f(0.7f, 0.7f, 0.7f)},
+                    {IGOR_RESOURCE_PARAM_DIFFUSE, iaColor3f(0.9f, 0.9f, 0.9f)},
+                    {IGOR_RESOURCE_PARAM_SPECULAR, iaColor3f(0.1f, 0.1f, 0.1f)},
+                    {IGOR_RESOURCE_PARAM_EMISSIVE, iaColor3f(0.05f, 0.05f, 0.05f)},
+                    {IGOR_RESOURCE_PARAM_SHININESS, 100.0f},
+                });
+                _material = iResourceManager::getInstance().loadResource<iMaterial>(param);
+            }
+        }
+
+        return true;
+    }
+
+    void iVoxelTerrainComponent::onUnLoad(iEntityPtr entity)
+    {
+        clearBlocks(true);
+    }
+
+    void iVoxelTerrainComponent::setObserver(const iEntityID &observerID)
+    {
+        if (_observer != observerID)
+        {
+            _observer = observerID;
+            _dirtyDiscovery = true;
+            increaseVersion();
+        }
+    }
+
+    const iEntityID &iVoxelTerrainComponent::getObserver() const
+    {
+        return _observer;
+    }
+
+    void iVoxelTerrainComponent::setMaterial(iMaterialPtr material)
+    {
+        _material = material;
+        increaseVersion();
+    }
+
+    iMaterialPtr iVoxelTerrainComponent::getMaterial() const
+    {
+        return _material;
+    }
+
+    void iVoxelTerrainComponent::setPhysicsMaterialID(uint64 materialID)
+    {
+        _physicsMaterialID = materialID;
+        increaseVersion();
+    }
+
+    uint64 iVoxelTerrainComponent::getPhysicsMaterialID() const
+    {
+        return _physicsMaterialID;
+    }
+
+    void iVoxelTerrainComponent::setGenerateVoxelsDelegate(iVoxelTerrainGenerateDelegate delegate)
+    {
+        _generateVoxelsDelegate = delegate;
+        increaseVersion();
+    }
+
+    const iVoxelTerrainGenerateDelegate &iVoxelTerrainComponent::getGenerateVoxelsDelegate() const
+    {
+        return _generateVoxelsDelegate;
+    }
+
+    void iVoxelTerrainComponent::setPlacePropsDelegate(iVoxelTerrainPlacePropsDelegate delegate)
+    {
+        _placePropsDelegate = delegate;
+        increaseVersion();
+    }
+
+    const iVoxelTerrainPlacePropsDelegate &iVoxelTerrainComponent::getPlacePropsDelegate() const
+    {
+        return _placePropsDelegate;
+    }
+
+    uint32 iVoxelTerrainComponent::getLODCount() const
+    {
+        return _lowestLOD + 1;
+    }
+
+    uint32 iVoxelTerrainComponent::getVoxelBlockSetupDistance() const
+    {
+        return static_cast<uint32>(_voxelBlockSetupDistance);
+    }
+
+    const iaVector3I &iVoxelTerrainComponent::getMaxDiscoveryBoundaries() const
+    {
+        return _maxDiscoveryBoundaries;
+    }
+
+    void iVoxelTerrainComponent::modify(const iaSphereI &sphere, uint8 density)
+    {
+        auto op = std::make_shared<iVoxelOperationSphere>(sphere, density);
+        _operationsQueueMutex.lock();
+        _operationsQueue.push_back(std::move(op));
+        _operationsQueueMutex.unlock();
+    }
+
+    void iVoxelTerrainComponent::modify(const iAABoxI &box, uint8 density)
+    {
+        auto op = std::make_shared<iVoxelOperationBox>(box, density);
+        _operationsQueueMutex.lock();
+        _operationsQueue.push_back(std::move(op));
+        _operationsQueueMutex.unlock();
+    }
+
+    uint8 iVoxelTerrainComponent::getVoxelDensity(iaVector3I pos) const
+    {
+        uint8 result = 0;
+
+        if (_voxelBlocks.empty())
+        {
+            return result;
+        }
+
+        iaVector3I voxelBlockPos(pos);
+        voxelBlockPos /= VOXEL_BLOCK_SIZE;
+
+        const auto &voxelBlocksLOD0 = _voxelBlocks[0];
+        auto blockIter = voxelBlocksLOD0.find(voxelBlockPos);
+        if (blockIter != voxelBlocksLOD0.end())
+        {
+            auto block = (*blockIter).second;
+            if (block->_voxelData != nullptr &&
+                block->_voxelData->hasData())
+            {
+                iaVector3I voxelRelativePos(pos);
+
+                voxelRelativePos._x = voxelRelativePos._x % static_cast<int64>(VOXEL_BLOCK_SIZE);
+                voxelRelativePos._y = voxelRelativePos._y % static_cast<int64>(VOXEL_BLOCK_SIZE);
+                voxelRelativePos._z = voxelRelativePos._z % static_cast<int64>(VOXEL_BLOCK_SIZE);
+
+                if (voxelRelativePos._x < 0)
+                {
+                    voxelRelativePos._x += VOXEL_BLOCK_SIZE;
+                }
+                if (voxelRelativePos._y < 0)
+                {
+                    voxelRelativePos._y += VOXEL_BLOCK_SIZE;
+                }
+                if (voxelRelativePos._z < 0)
+                {
+                    voxelRelativePos._z += VOXEL_BLOCK_SIZE;
+                }
+
+                result = block->_voxelData->getVoxelDensity(voxelRelativePos);
+            }
+        }
+
+        return result;
+    }
+
+    bool iVoxelTerrainComponent::castRay(const iaVector3I &from, const iaVector3I &to, iaVector3I &outside, iaVector3I &inside) const
+    {
+        iaVector3I u(from);
+        iaVector3I delta(to);
+        delta -= from;
+        iaVector3I step;
+
+        step._x = (delta._x > 0) ? 1 : -1;
+        step._y = (delta._y > 0) ? 1 : -1;
+        step._z = (delta._z > 0) ? 1 : -1;
+
+        if (delta._x < 0)
+        {
+            delta._x = -delta._x;
+        }
+        if (delta._y < 0)
+        {
+            delta._y = -delta._y;
+        }
+        if (delta._z < 0)
+        {
+            delta._z = -delta._z;
+        }
+
+        int64 dist = (delta._x > delta._y) ? delta._x : delta._y;
+        dist = (dist > delta._z) ? dist : delta._z;
+
+        iaVector3I err(delta._x, delta._y, delta._z);
+
+        outside = u;
+
+        for (int64 i = 0; i < dist; ++i)
+        {
+            if (getVoxelDensity(iaVector3I(u._x, u._y, u._z)) != 0)
+            {
+                inside = u;
+                return true;
+            }
+
+            outside = u;
+
+            err += delta;
+
+            if (err._x > dist)
+            {
+                err._x -= dist;
+                u._x += step._x;
+            }
+
+            if (err._y > dist)
+            {
+                err._y -= dist;
+                u._y += step._y;
+            }
+
+            if (err._z > dist)
+            {
+                err._z -= dist;
+                u._z += step._z;
+            }
+        }
+
+        return false;
+    }
+
+    std::vector<iaString> iVoxelTerrainComponent::getInfo() const
+    {
+        std::vector<iaString> result = iEntityComponent::getInfo();
+
+        result.push_back(iaString("LODs: ") + iaString::toString(_lowestLOD + 1) +
+                         " Blocks: " + iaString::toString(_voxelBlocksMap.size()));
+
+        return result;
+    }
+
+} // namespace igor

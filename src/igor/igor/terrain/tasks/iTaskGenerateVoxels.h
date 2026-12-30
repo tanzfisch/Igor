@@ -36,6 +36,7 @@
 #include <iaux/system/iaEvent.h>
 using namespace iaux;
 
+#include <memory>
 #include <vector>
 
 namespace igor
@@ -58,11 +59,11 @@ namespace igor
 
         /*! level of detail of this block
         */
-        uint32 _lod;
+        uint32 _lod = 0;
 
         /*! size of voxel block in voxel
         */
-        uint64 _size;
+        uint64 _size = 0;
 
         /*! the destination voxel data structure
         */
@@ -77,24 +78,25 @@ namespace igor
     */
     typedef iaDelegate<void, iVoxelBlockInfo *> iVoxelTerrainGenerateDelegate;
 
-    // TODO add callback onAfterMeshGeneration ?
-
     /*! task to generate voxels.
 
     the actual voxel generation happens in the callback function to be implemented by application
     */
-    class iTaskGenerateVoxels : public iTask
+    class IGOR_API iTaskGenerateVoxels : public iTask
     {
 
     public:
         /*! initializes member variables
 
         \param voxelBlockInfo the voxel block to generate the data for
+        \param voxelData shared voxel data kept alive for the duration of the task
         \param priority the priority to run this task with
         \param generateVoxelsDelegate the delegate to do the actual work
-        \param voxelDataGeneratedDelegate the delegate to be called after generating the voxels
         */
-        iTaskGenerateVoxels(iVoxelBlockInfo *voxelBlockInfo, uint32 priority, iVoxelTerrainGenerateDelegate generateVoxelsDelegate);
+        iTaskGenerateVoxels(std::shared_ptr<iVoxelBlockInfo> voxelBlockInfo,
+                            std::shared_ptr<iVoxelData> voxelData,
+                            uint32 priority,
+                            iVoxelTerrainGenerateDelegate generateVoxelsDelegate);
 
         /*! does nothing
         */
@@ -103,16 +105,20 @@ namespace igor
     protected:
         /*! runs the task
         */
-        void run();
+        void run() override;
 
     private:
-        /*! delegate that generated the voxels
+        /*! delegate that generates the voxels
         */
         iVoxelTerrainGenerateDelegate _generateVoxelsDelegate;
 
-        /*! the data to work with
+        /*! the block info to work with
         */
-        iVoxelBlockInfo *_voxelBlockInfo = nullptr;
+        std::shared_ptr<iVoxelBlockInfo> _voxelBlockInfo;
+
+        /*! keeps voxel data alive while task runs
+        */
+        std::shared_ptr<iVoxelData> _voxelData;
     };
 } // namespace igor
 
