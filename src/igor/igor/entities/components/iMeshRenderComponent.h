@@ -86,6 +86,10 @@ namespace igor
         */
         void addMesh(iMeshPtr mesh, iMaterialPtr material, const iaMatrixd &offset = iaMatrixd());
 
+        /*! clears all mesh references
+        */
+        void clearMeshes();
+
         /*! \returns all mesh references
          */
         const std::vector<iMeshReference> &getMeshReferences() const;

@@ -40,6 +40,12 @@ namespace igor
         increaseVersion();
     }
 
+    void iMeshRenderComponent::clearMeshes()
+    {
+        _meshReferences.clear();
+        increaseVersion();
+    }
+
     void iMeshRenderComponent::onUnLoad(iEntityPtr entity)
     {
         _meshReferences.clear();
