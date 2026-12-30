@@ -15,7 +15,6 @@ Supremacy::Supremacy()
     iWindowPtr window = igor::iApplication::getInstance().getWindow();
     window->setTitle("Supremacy");
     window->setClientSize(1920, 1080);
-    window->setCentered();
     window->open();
 
     iProject::getInstance().load("project/supremacy.project");

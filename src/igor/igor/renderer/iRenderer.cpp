@@ -365,7 +365,7 @@ namespace igor
 
         /*! font size
          */
-        float32 _fontSize = 10.0f;
+        float32 _fontSize = 20.0f;
 
         /*! font line height
          */

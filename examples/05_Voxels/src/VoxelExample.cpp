@@ -269,7 +269,7 @@ void VoxelExample::onRenderOrtho()
     iRenderer::getInstance().setModelMatrix(matrix);
 
     iRenderer::getInstance().setFont(getFont());
-    iRenderer::getInstance().setFontSize(25.0f);
+    iRenderer::getInstance().setFontSize(20.0f);
 
     if (_loading)
     {
