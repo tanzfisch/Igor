@@ -55,6 +55,7 @@ void AssetBrowser::initUI()
 
     _treeView = new iUserControlTreeView();
     _treeView->setMinWidth(150);
+    _treeView->setStickySize();
     _treeView->setVerticalAlignment(iVerticalAlignment::Stretch);
     _treeView->setHorizontalAlignment(iHorizontalAlignment::Stretch);
     _treeView->getSelectionChangedEvent().add(iSelectionChangedDelegate(this, &AssetBrowser::onSelectionChangedTree));
