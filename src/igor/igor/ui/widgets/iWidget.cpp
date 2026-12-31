@@ -816,6 +816,16 @@ namespace igor
         }
     }
 
+    void iWidget::setStickySize(bool sticky)
+    {
+        _stickySize = sticky;
+    }
+
+    bool iWidget::isStickySize() const
+    {
+        return _stickySize;
+    }
+
     void iWidget::setMinSize(int32 width, int32 height)
     {
         _configuredMinWidth = width;
