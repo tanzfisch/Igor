@@ -90,6 +90,11 @@ namespace igor
         _components[typeID] = component;
         component->_entity = this;
 
+        if (!isActive() && component->_state == iEntityComponentState::Unloaded)
+        {
+            component->_state = iEntityComponentState::UnloadedInactive;
+        }
+
         _unloadedComponents.emplace_back(typeID, component);
         _mutex.unlock();
 
@@ -122,12 +127,11 @@ namespace igor
             con_assert(component->_state == iEntityComponentState::Unloaded || component->_state == iEntityComponentState::UnloadedInactive, "invalid state");
 
             bool asyncLoad = false;
-            bool active = component->_state == iEntityComponentState::Unloaded;
 
             bool success = component->onLoad(this, asyncLoad);
             if (success)
             {
-                if (active)
+                if (isActive())
                 {
                     component->onActivate(this);
                     component->_state = iEntityComponentState::Active;
@@ -194,7 +198,9 @@ namespace igor
         if (component->_state == iEntityComponentState::Active)
         {
             component->onDeactivate(this);
-            component->_state == iEntityComponentState::Inactive;
+            component->_state = iEntityComponentState::Inactive;
+            component->onUnLoad(this);
+            component->_state = iEntityComponentState::Unloaded;
         }
         else if (component->_state == iEntityComponentState::Inactive)
         {
@@ -366,10 +372,18 @@ namespace igor
             return;
         }
 
+        const bool wasActive = isActive();
+
         removeParent();
 
         _parent = parent;
         _parent->_children.push_back(this);
+
+        const bool active = isActive();
+        if (wasActive != active)
+        {
+            updateActiveComponents(active);
+        }
 
         iEntitySystemModule::getInstance().getHierarchyChangedEvent()(_scene);
     }
@@ -392,6 +406,15 @@ namespace igor
         if (iter != children.end())
         {
             children.erase(iter);
+        }
+        else
+        {
+            auto &inactiveChildren = _parent->_inactiveChildren;
+            auto inactiveIter = std::find(inactiveChildren.begin(), inactiveChildren.end(), this);
+            if (inactiveIter != inactiveChildren.end())
+            {
+                inactiveChildren.erase(inactiveIter);
+            }
         }
 
         _parent = _scene->_root;
@@ -460,12 +483,12 @@ namespace igor
 
     void iEntity::setActive(bool active)
     {
-        if (isActive() == active)
+        if (isLocallyActive() == active)
         {
             return;
         }
 
-        if (hasParent())
+        if (_parent != nullptr)
         {
             if (active)
             {
@@ -489,6 +512,19 @@ namespace igor
             }
         }
 
+        // an inactive ancestor keeps this entity's components inactive
+        if (_parent != nullptr && !_parent->isActive())
+        {
+            onEntityStructureChanged();
+            setDirtyHierarchy();
+            return;
+        }
+
+        updateActiveComponents(active);
+    }
+
+    void iEntity::updateActiveComponents(bool active)
+    {
         bool componentsChanged = false;
 
         if (active)
@@ -510,11 +546,11 @@ namespace igor
                 }
             }
 
-            // activate children
-            auto children = getInactiveChildren(); // make copy
+            // activate components of locally active children
+            auto children = getChildren(); // make copy
             for (auto child : children)
             {
-                child->setActive(active);
+                child->updateActiveComponents(true);
             }
         }
         else
@@ -536,11 +572,11 @@ namespace igor
                 }
             }
 
-            // deactivate children
+            // deactivate components of locally active children
             auto children = getChildren(); // make copy
             for (auto child : children)
             {
-                child->setActive(active);
+                child->updateActiveComponents(false);
             }
         }
 
@@ -554,16 +590,36 @@ namespace igor
         setDirtyHierarchy();
     }
 
-    bool iEntity::isActive() const
+    bool iEntity::isLocallyActive() const
     {
-        const auto parent = getParent();
-        if (parent == nullptr)
+        if (_parent == nullptr)
         {
             return true;
         }
 
-        const auto &siblings = parent->getChildren();
+        if (_parent == _scene->_root)
+        {
+            const auto &inactiveSiblings = _parent->getInactiveChildren();
+            return std::find(inactiveSiblings.begin(), inactiveSiblings.end(), this) == inactiveSiblings.end();
+        }
+
+        const auto &siblings = _parent->getChildren();
         return std::find(siblings.begin(), siblings.end(), this) != siblings.end();
+    }
+
+    bool iEntity::isActive() const
+    {
+        const iEntity *entity = this;
+        while (entity != nullptr)
+        {
+            if (!entity->isLocallyActive())
+            {
+                return false;
+            }
+            entity = entity->_parent;
+        }
+
+        return true;
     }
 
     iEntityComponentMask iEntity::calcComponentMask(const std::vector<std::type_index> &types)

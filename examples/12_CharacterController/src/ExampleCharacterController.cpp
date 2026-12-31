@@ -270,7 +270,7 @@ void ExampleCharacterController::onRenderOrtho()
     iRenderer::getInstance().setModelMatrix(modelMatrix);
 
     iRenderer::getInstance().setFont(getFont());
-    iRenderer::getInstance().setFontSize(15.0f);
+    iRenderer::getInstance().setFontSize(20.0f);
 
     iaString statusString;
 

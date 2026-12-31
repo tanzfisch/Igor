@@ -26,8 +26,8 @@
 //
 // contact: igorgameengine@protonmail.com
 
-#ifndef __IGOR_CONTOURINGCUBES__
-#define __IGOR_CONTOURINGCUBES__
+#ifndef IGOR_CONTOURINGCUBES_H
+#define IGOR_CONTOURINGCUBES_H
 
 #include <igor/terrain/data/iVoxelBlock.h>
 #include <igor/resources/mesh/iMeshBuilder.h>
@@ -65,6 +65,25 @@ namespace igor
         \param voxelData the voxel data
         */
         void setVoxelData(iVoxelData *voxelData);
+
+        /*! sets the iso level of the generated surface
+
+        \param isoLevel iso level in rescaled density space (0.0-1.0), default is 0.5.
+        A sample is inside when its rescaled density is greater than or equal to this value
+        */
+        void setIsoLevel(float64 isoLevel);
+
+        /*! \returns the iso level in rescaled density space (0.0-1.0)
+        */
+        float64 getIsoLevel() const;
+
+        /*! checks whether an encoded density is inside the surface
+
+        \param density encoded voxel density
+        \param isoLevel iso level in rescaled density space (0.0-1.0)
+        \returns true if the rescaled density is greater than or equal to the iso level
+        */
+        static bool isInside(uint8 density, float64 isoLevel);
 
         /*! sets voxel data of next LOD level (lower resolution)
 
@@ -109,6 +128,10 @@ namespace igor
         */
         iVoxelData *_voxelData = nullptr;
 
+        /*! iso level in rescaled density space (0.0-1.0)
+        */
+        float64 _isoLevel = 0.5;
+
         /*! pointer to voxel data of next LOD with lesser resolution
         */
         iVoxelData *_voxelDataNextLOD = nullptr;
@@ -149,10 +172,6 @@ namespace igor
         */
         iaVector3I _cubeStartPosition;
 
-        /*! keeps a list of all triangles to the corresponding material id
-        */
-        std::map<uint32, std::vector<uint32>> _trianglesToKeep;
-
         /*! meshbuilder to work with
         */
         iMeshBuilder _meshBuilder;
@@ -189,9 +208,8 @@ namespace igor
         \param a first index of triangle
         \param b second index of triangle
         \param c third index of triangle
-        \param keep 
         */
-        void addCheckedTriangle(uint32 a, uint32 b, uint32 c, bool keep);
+        void addCheckedTriangle(uint32 a, uint32 b, uint32 c);
 
         void calculateNextLOD();
 
@@ -199,10 +217,15 @@ namespace igor
         iaVector3f _offsetNextLOD;
 
         /*! creates triangles for the resulting mesh
-
-        \param keepTriangles if the triangles created are to keep
         */
-        void generateGeometry(bool keepTriangles, uint32 neighborLODs);
+        void generateGeometry(uint32 neighborLODs);
+
+        /*! replaces normals of vertices along borders to coarser neighbours with the
+        density gradient, so the steep faces created by LOD stitching are not visible
+
+        \param neighborLODs mask of neighbours with higher LOD
+        */
+        void smoothSeamNormals(uint32 neighborLODs);
 
         /*! climbs up the pole
         */
@@ -217,4 +240,4 @@ namespace igor
 
 }; // namespace igor
 
-#endif
+#endif // IGOR_CONTOURINGCUBES_H

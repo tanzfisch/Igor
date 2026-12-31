@@ -19,7 +19,10 @@ namespace igor
 
     void iTaskPropsOnVoxels::run()
     {
-        _placePropsDelegate(_voxelBlockPropsInfo);
+        if (_placePropsDelegate.isValid())
+        {
+            _placePropsDelegate(_voxelBlockPropsInfo);
+        }
     }
 
 } // namespace igor

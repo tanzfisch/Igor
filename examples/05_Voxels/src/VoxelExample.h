@@ -7,9 +7,9 @@
 //      /\_____\\ \____ \\ \____/ \ \_\   |       | /     \
 //  ____\/_____/_\/___L\ \\/___/___\/_/____\__  _/__\__ __/________________
 //                 /\____/                   ( (       ))
-//                 \_/__/                     ) )     ((
+//                 \/___/  game engine        ) )     ((
 //                                           (_(       \)
-//    (c) Copyright 2012-2026 by Martin A. Loga
+// (c) Copyright 2012-2026 by Martin A. Loga
 //
 // This library is free software; you can redistribute it and or modify it
 // under the terms of the GNU Lesser General Public License as published by
@@ -31,7 +31,7 @@
 
 #include <ExampleBase.h>
 
-/*! the voxel example
+/*! the voxel terrain example
  */
 class VoxelExample : public ExampleBase
 {
@@ -48,73 +48,104 @@ public:
     ~VoxelExample() = default;
 
 private:
+    /*! entity scene
+     */
+    iEntityScenePtr _entityScene = nullptr;
+
     /*! heading of camera
      */
-    uint64 _cameraHeading = iNode::INVALID_NODE_ID;
+    iEntityID _cameraHeading = iEntityID::getInvalid();
 
     /*! pitch of camera
      */
-    uint64 _cameraPitch = iNode::INVALID_NODE_ID;
+    iEntityID _cameraPitch = iEntityID::getInvalid();
 
-    /*! the model that represents our voxel mesh
+    /*! camera entity
      */
-    uint64 _voxelMeshModel = iNode::INVALID_NODE_ID;
+    iEntityID _camera = iEntityID::getInvalid();
 
-    /*! transform node for voxel mesh
+    /*! voxel terrain entity
      */
-    uint64 _voxelMeshTransform = iNode::INVALID_NODE_ID;
+    iEntityID _terrain = iEntityID::getInvalid();
 
     /*! voxel mesh material
      */
-    iShaderPtr _voxelMeshMaterial;
+    iMaterialPtr _voxelMaterial;
 
-    /*! the actual voxel data
+    /*! shared prop mesh
      */
-    iVoxelData *_voxelData = nullptr;
+    iMeshPtr _propMesh;
+
+    /*! shared prop material
+     */
+    iMaterialPtr _propMaterial;
 
     /*! perlin noise generator
      */
     iPerlinNoise _perlinNoise;
 
-    /*! flag to show loading text
-     */
-    bool _loading = true;
-
-    /*! measure some time
-     */
-    iaTime _time;
-
     /*! random number generator
      */
     iaRandomNumberGenerator _rand;
 
-    /*! incarnation of mesh
+    /*! camera yaw in radians
      */
-    uint32 _incarnation = 1;
+    float64 _cameraYaw = 0.0;
+
+    /*! camera pitch in radians
+     */
+    float64 _cameraPitchAngle = -0.35;
+
+    /*! time of the last camera update
+     */
+    iaTime _lastUpdateTime;
+
+    float64 _voxelSize;
+
+    /*! movement keys held state
+     */
+    bool _moveForward = false;
+    bool _moveBackward = false;
+    bool _moveLeft = false;
+    bool _moveRight = false;
+    bool _moveDown = false;
+    bool _moveUp = false;
+    bool _leftShift = false;
+    bool _rightShift = false;
+
+    /*! stores the state of a camera movement key
+
+    \param key the key code
+    \param pressed true if the key is pressed, false if released
+    \returns true if the key is a camera movement key
+     */
+    bool setCameraKey(iKeyCode key, bool pressed);
 
     /*! initialize scene
      */
     void initScene();
 
-    /*! register some callbacks
-     */
-    void registerHandles();
+    /*! voxel generation callback (runs on worker threads)
 
-    /*! unregister the callbacks
-     */
-    void unregisterHandles();
+    \param voxelBlockInfo block info and target voxel data
+    */
+    void onGenerateVoxelData(iVoxelBlockInfo *voxelBlockInfo);
 
-    /*! generate some voxel data and meshs
-     */
-    void generateVoxelData();
+    /*! props placement callback (runs on main thread when a LOD 0 block is ready)
 
-    /*! triggers mesh generation
-     */
-    void prepareMeshGeneration();
+    \param propsInfo block bounds and entity references
+    */
+    void onPlaceProps(iVoxelBlockPropsInfo propsInfo);
 
-    /*! called before every frame
+    /*! regenerates terrain with a new Perlin noise seed
      */
-    void onUpdate() override;
+    void regenerateTerrain();
+
+    /*! applies a sphere or box edit in front of the camera
+
+    \param sphere true to carve a sphere, false to add a box
+    */
+    void modifyTerrainInFrontOfCamera(bool sphere);
 
     /*! initialize everything
      */
@@ -124,9 +155,9 @@ private:
      */
     void onDeinit() override;
 
-    /*! called by orthogonal view
+    /*! moves the camera every frame
      */
-    void onRenderOrtho() override;
+    void onUpdate() override;
 
     /*! called on any other event
 
@@ -140,6 +171,26 @@ private:
     */
     bool onKeyDown(iEventKeyDown &event);
 
+    /*! called when key was released
+
+    \param event the event to handle
+    */
+    bool onKeyUp(iEventKeyUp &event);
+
+    /*! handles mouse key down event
+
+    \param event the mouse key down event
+    \returns true if consumed
+    */
+    bool onMouseKeyDownEvent(iEventMouseKeyDown &event);
+
+    /*! handles mouse key up event
+
+    \param event the mouse key up event
+    \returns true if consumed
+    */
+    bool onMouseKeyUpEvent(iEventMouseKeyUp &event);
+
     /*! handles mouse move event
 
     \param event the mouse move event
@@ -148,7 +199,7 @@ private:
     bool onMouseMoveEvent(iEventMouseMove &event);
 
     /*! \returns help screen string
-    */
+     */
     iaString getHelpString() override;
 };
 

@@ -21,14 +21,20 @@ namespace igor
 
     static int64 getThreadCountFromConfig()
     {
+        // by default use about a quarter of the available CPUs for regular worker threads,
+        // the config values igor.minThreads / igor.maxThreads override this
         int64 minThreads = 1;
-        int64 maxThreads = std::thread::hardware_concurrency();
+        int64 maxThreads = std::max<int64>(1, std::thread::hardware_concurrency() / 4);
 
         if (iConfig::getInstance().hasValue("igor.maxThreads"))
         {
             const iaString max = iConfig::getInstance().getValue("igor.maxThreads");
 
-            if (max != "Max")
+            if (max == "Max")
+            {
+                maxThreads = std::thread::hardware_concurrency();
+            }
+            else
             {
                 maxThreads = iaString::toInt(max);
             }
@@ -64,62 +70,26 @@ namespace igor
 
         flushIncomingTasks();
 
-        // clear all tasks left in render context queue
-        _mutexRenderContextTasks.lock();
-        for (auto task : _renderContextTasksQueued)
-        {
-            delete task;
-        }
-        _renderContextTasksQueued.clear();
-        _mutexRenderContextTasks.unlock();
-
-        // clear all tasks left in regular queue
-        _mutexRegularTasks.lock();
-        for (auto task : _regularTasksQueued)
-        {
-            delete task;
-        }
-        _regularTasksQueued.clear();
-        _mutexRegularTasks.unlock();
-
-        // than finish all task that are already running
-        con_debug("waiting for " << _renderContextTasksRunning.size() << " render context tasks to finish");
-
-        // first the render context tasks
+        // abort tasks that are already running so they finish quickly.
+        // they must not be deleted here: finishTask() clears _isRunning before the worker
+        // removes the task from the running list, so waiting on isRunning() could delete a
+        // task the worker still uses. the workers retire their current task themselves,
+        // so wait for them to join first and delete only what is left afterwards
         _mutexRenderContextTasks.lock();
         for (auto task : _renderContextTasksRunning)
         {
             task->abort();
-
-            while (task->isRunning())
-            {
-                std::this_thread::yield();
-            }
-
-            delete task;
         }
-        _renderContextTasksRunning.clear();
         _mutexRenderContextTasks.unlock();
 
-        con_debug("waiting for " << _regularTasksRunning.size() << " regular tasks to finish");
-
-        // than the regular tasks
         _mutexRegularTasks.lock();
         for (auto task : _regularTasksRunning)
         {
             task->abort();
-
-            while (task->isRunning())
-            {
-                std::this_thread::yield();
-            }
-
-            delete task;
         }
-        _regularTasksRunning.clear();
         _mutexRegularTasks.unlock();
 
-        // now stop and kill all threads
+        // stop and join all threads
         con_debug("waiting for " << _renderContextThreads.size() << " render context threads to join");
 
         // render context threads
@@ -146,6 +116,33 @@ namespace igor
         }
         _regularThreads.clear();
         _mutexRegularThreads.unlock();
+
+        // no worker is running anymore, delete all tasks left
+        _mutexRenderContextTasks.lock();
+        for (auto task : _renderContextTasksQueued)
+        {
+            delete task;
+        }
+        _renderContextTasksQueued.clear();
+        for (auto task : _renderContextTasksRunning)
+        {
+            delete task;
+        }
+        _renderContextTasksRunning.clear();
+        _mutexRenderContextTasks.unlock();
+
+        _mutexRegularTasks.lock();
+        for (auto task : _regularTasksQueued)
+        {
+            delete task;
+        }
+        _regularTasksQueued.clear();
+        for (auto task : _regularTasksRunning)
+        {
+            delete task;
+        }
+        _regularTasksRunning.clear();
+        _mutexRegularTasks.unlock();
 
         con_debug("threading done");
     }
@@ -273,51 +270,17 @@ namespace igor
         }
         _renderContextTasksQueued.clear();
 
-        std::vector<iTaskID> removeFromAllTasks;
-
-        // stop running render context tasks
-        auto taskIter = _renderContextTasksRunning.begin();
-        while (taskIter != _renderContextTasksRunning.end())
+        // abort running render context tasks of this window so they finish quickly.
+        // do not wait for or delete them here: finishTask() clears _isRunning before the
+        // worker removes the task from the running list, so the worker may still use it
+        for (auto task : _renderContextTasksRunning)
         {
-            if ((*taskIter)->_window == window &&
-                (*taskIter)->isRunning())
+            if (task->_window == window)
             {
-                (*taskIter)->abort();
-
-                while ((*taskIter)->isRunning())
-                {
-                    std::this_thread::yield();
-                }
-
-                removeFromAllTasks.push_back((*taskIter)->getID());
-                taskIter = _renderContextTasksRunning.erase(taskIter);
-            }
-            else
-            {
-                taskIter++;
+                task->abort();
             }
         }
         _mutexRenderContextTasks.unlock();
-
-        // remove stopped tasks from all task list
-        for (auto id : removeFromAllTasks)
-        {
-            _mutexAllTasks.lock();
-            auto iter = _allTasks.find(id);
-            if (iter != _allTasks.end())
-            {
-                _allTasks.erase(iter);
-            }
-            else
-            {
-                con_err("inconsistent data");
-            }
-            _mutexAllTasks.unlock();
-
-            delete (*iter).second;
-            _tasksDone++;
-            _taskFinished(id);
-        }
 
         // remove render context threads
         _mutexRenderContextThreads.lock();
@@ -337,6 +300,47 @@ namespace igor
             }
         }
         _mutexRenderContextThreads.unlock();
+
+        // the workers of this window are joined, delete their running tasks that are left
+        std::vector<iTaskID> removeFromAllTasks;
+        _mutexRenderContextTasks.lock();
+        auto taskIter = _renderContextTasksRunning.begin();
+        while (taskIter != _renderContextTasksRunning.end())
+        {
+            if ((*taskIter)->_window == window)
+            {
+                removeFromAllTasks.push_back((*taskIter)->getID());
+                taskIter = _renderContextTasksRunning.erase(taskIter);
+            }
+            else
+            {
+                taskIter++;
+            }
+        }
+        _mutexRenderContextTasks.unlock();
+
+        // remove stopped tasks from all task list
+        for (auto id : removeFromAllTasks)
+        {
+            iTask *task = nullptr;
+
+            _mutexAllTasks.lock();
+            auto iter = _allTasks.find(id);
+            if (iter != _allTasks.end())
+            {
+                task = (*iter).second;
+                _allTasks.erase(iter);
+            }
+            else
+            {
+                con_err("inconsistent data");
+            }
+            _mutexAllTasks.unlock();
+
+            delete task;
+            _tasksDone++;
+            _taskFinished(id);
+        }
     }
 
     void iTaskManager::workWithRenderContextTasks(iaThread *thread)

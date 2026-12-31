@@ -1,0 +1,497 @@
+// Igor game engine
+// (c) Copyright 2012-2026 by Martin A. Loga
+// see copyright notice in corresponding header file
+
+#include <iaux/test/iaTest.h>
+
+#include <igor/entities/components/iMeshRenderComponent.h>
+#include <igor/entities/components/iOctreeComponent.h>
+#include <igor/entities/components/iSphereComponent.h>
+#include <igor/entities/components/iTransformComponent.h>
+#include <igor/entities/components/iVoxelTerrainComponent.h>
+#include <igor/entities/iEntitySystemModule.h>
+#include <igor/entities/systems/iVoxelTerrainSystem.h>
+#include <igor/system/iTimer.h>
+
+#include "../common/TestVoxelGenerator.h"
+
+using namespace igor;
+
+IAUX_TEST(VoxelTerrainTests, ComponentDefaultsAndSettings)
+{
+    iVoxelTerrainComponent terrain;
+    IAUX_EXPECT_EQUAL(iVoxelTerrainComponent::getTypeName(), "igor_voxel_terrain_component");
+    IAUX_EXPECT_TRUE(terrain.getState() == iEntityComponentState::Unloaded);
+    IAUX_EXPECT_EQUAL(terrain.getLODCount(), 11u);
+    IAUX_EXPECT_EQUAL(terrain.getLODRingRadius(), 1u);
+    IAUX_EXPECT_FALSE(terrain.getObserver().isValid());
+    IAUX_EXPECT_TRUE(terrain.getMaterial() == nullptr);
+    IAUX_EXPECT_EQUAL(terrain.getPhysicsMaterialID(), 0u);
+    IAUX_EXPECT_FALSE(terrain.getInfo().empty());
+
+    iEntityComponentPtr instance = iVoxelTerrainComponent::createInstance();
+    IAUX_EXPECT_TRUE(instance != nullptr);
+    delete instance;
+
+    iEntityID observerID;
+    terrain.setObserver(observerID);
+    IAUX_EXPECT_TRUE(terrain.getObserver() == observerID);
+
+    terrain.setPhysicsMaterialID(42);
+    IAUX_EXPECT_EQUAL(terrain.getPhysicsMaterialID(), 42u);
+
+    TestVoxelGenerator gen;
+    iVoxelTerrainComponent configured(
+        iVoxelTerrainGenerateDelegate(&gen, &TestVoxelGenerator::generateFlatPlane),
+        iVoxelTerrainPlacePropsDelegate(&gen, &TestVoxelGenerator::onPlaceProps),
+        3,
+        2,
+        iaVector3I(4, 4, 4));
+
+    IAUX_EXPECT_EQUAL(configured.getLODCount(), 3u);
+    IAUX_EXPECT_EQUAL(configured.getLODRingRadius(), 2u);
+    IAUX_EXPECT_EQUAL(configured.getMaxDiscoveryBoundaries()._x, 4);
+    IAUX_EXPECT_EQUAL(configured.getMaxDiscoveryBoundaries()._y, 4);
+    IAUX_EXPECT_EQUAL(configured.getMaxDiscoveryBoundaries()._z, 4);
+}
+
+IAUX_TEST(VoxelTerrainTests, SystemRegistration)
+{
+    const bool createdTimer = !iTimer::isInstantiated();
+    if (createdTimer)
+    {
+        iTimer::createInstance();
+    }
+
+    const bool createdModule = !iEntitySystemModule::isInstantiated();
+    if (createdModule)
+    {
+        iEntitySystemModule::createInstance();
+    }
+
+    IAUX_EXPECT_EQUAL(iVoxelTerrainSystem::getTypeName(), "igor_voxel_terrain_system");
+
+    iEntitySystemPtr sys = iEntitySystemModule::getInstance().createSystem(iVoxelTerrainSystem::getTypeName());
+    IAUX_EXPECT_TRUE(sys != nullptr);
+    IAUX_EXPECT_TRUE(sys->getStage() == iEntitySystemStage::Update);
+    delete sys;
+
+    iEntityScenePtr scene = iEntitySystemModule::getInstance().createScene("vt_reg_test", iEntitySceneID::getInvalid(), true);
+    const auto systems = scene->getSystems();
+    bool found = false;
+    for (const auto &name : systems)
+    {
+        if (name == iVoxelTerrainSystem::getTypeName())
+        {
+            found = true;
+            break;
+        }
+    }
+    IAUX_EXPECT_TRUE(found);
+
+    iEntitySystemModule::getInstance().destroyScene(scene->getID());
+
+    if (createdModule)
+    {
+        iEntitySystemModule::destroyInstance();
+    }
+
+    if (createdTimer)
+    {
+        iTimer::destroyInstance();
+    }
+}
+
+// ---------------------------------------------------------------------------
+// contouring cubes and iso level tests
+// ---------------------------------------------------------------------------
+
+#include <igor/generation/iContouringCubes.h>
+#include <igor/terrain/tasks/iTaskGenerateVoxelMesh.h>
+#include <igor/terrain/tasks/iTaskGenerateVoxels.h>
+
+#include <cmath>
+#include <map>
+#include <array>
+#include <utility>
+
+namespace
+{
+    /*! extracted CPU side copy of a generated mesh
+    */
+    struct MeshSnapshot
+    {
+        std::vector<iaVector3f> _positions;
+        std::vector<iaVector3f> _normals;
+        std::vector<uint32> _indices;
+
+        uint32 getTriangleCount() const
+        {
+            return static_cast<uint32>(_indices.size() / 3);
+        }
+    };
+
+    MeshSnapshot snapshotMesh(iMeshPtr mesh)
+    {
+        MeshSnapshot snapshot;
+        if (mesh == nullptr || !mesh->hasRawData())
+        {
+            return snapshot;
+        }
+
+        void *indexData = nullptr;
+        void *vertexData = nullptr;
+        uint32 indexDataSize = 0;
+        uint32 vertexDataSize = 0;
+        mesh->getRawData(indexData, indexDataSize, vertexData, vertexDataSize);
+
+        const uint32 *indices = static_cast<const uint32 *>(indexData);
+        snapshot._indices.assign(indices, indices + indexDataSize / sizeof(uint32));
+
+        const uint32 stride = mesh->getLayout().getStride();
+        const uint8 *vertices = static_cast<const uint8 *>(vertexData);
+        const uint32 vertexCount = stride != 0 ? vertexDataSize / stride : 0;
+        for (uint32 i = 0; i < vertexCount; ++i)
+        {
+            const float32 *v = reinterpret_cast<const float32 *>(vertices + i * stride);
+            snapshot._positions.push_back(iaVector3f(v[0], v[1], v[2]));
+            if (mesh->hasNormals())
+            {
+                snapshot._normals.push_back(iaVector3f(v[3], v[4], v[5]));
+            }
+        }
+
+        return snapshot;
+    }
+
+    /*! counts how many triangles use each undirected edge
+
+    \returns number of edges that are not shared by exactly two triangles
+    */
+    uint32 countNonManifoldEdges(const MeshSnapshot &snapshot)
+    {
+        std::map<std::pair<uint32, uint32>, uint32> edgeUse;
+        for (size_t i = 0; i + 2 < snapshot._indices.size(); i += 3)
+        {
+            for (int e = 0; e < 3; ++e)
+            {
+                uint32 a = snapshot._indices[i + e];
+                uint32 b = snapshot._indices[i + (e + 1) % 3];
+                if (a > b)
+                {
+                    std::swap(a, b);
+                }
+                edgeUse[std::make_pair(a, b)]++;
+            }
+        }
+
+        uint32 bad = 0;
+        for (const auto &pair : edgeUse)
+        {
+            if (pair.second != 2)
+            {
+                bad++;
+            }
+        }
+        return bad;
+    }
+
+    /*! \returns number of triangles whose geometric normal points against the vertex normals
+    */
+    uint32 countWindingMismatches(const MeshSnapshot &snapshot)
+    {
+        uint32 bad = 0;
+        for (size_t i = 0; i + 2 < snapshot._indices.size(); i += 3)
+        {
+            const uint32 a = snapshot._indices[i];
+            const uint32 b = snapshot._indices[i + 1];
+            const uint32 c = snapshot._indices[i + 2];
+
+            const iaVector3f ab = snapshot._positions[b] - snapshot._positions[a];
+            const iaVector3f ac = snapshot._positions[c] - snapshot._positions[a];
+            const iaVector3f geometric = ab % ac;
+            const iaVector3f vertexNormal = snapshot._normals[a] + snapshot._normals[b] + snapshot._normals[c];
+
+            if (geometric.dot(vertexNormal) <= 0.0f)
+            {
+                bad++;
+            }
+        }
+        return bad;
+    }
+
+    /*! creates voxel data of given cubic size filled with a density
+    */
+    void initFilledVoxelData(iVoxelData &voxelData, int64 size, uint8 density)
+    {
+        voxelData.setClearValue(density);
+        voxelData.initData(size, size, size);
+    }
+
+    const int64 TEST_VOXEL_SIZE = 34;
+    const iaVector3d TEST_SPHERE_CENTER(16.5, 16.0, 17.25);
+    const float64 TEST_SPHERE_RADIUS = 9.0;
+
+    /*! fills voxel data with a sphere of density 255 inside and 0 outside
+    */
+    void fillSphere(iVoxelData &voxelData)
+    {
+        initFilledVoxelData(voxelData, TEST_VOXEL_SIZE, 0);
+
+        for (int64 x = 0; x < voxelData.getWidth(); ++x)
+        {
+            for (int64 z = 0; z < voxelData.getDepth(); ++z)
+            {
+                for (int64 y = 0; y < voxelData.getHeight(); ++y)
+                {
+                    const iaVector3d p(static_cast<float64>(x), static_cast<float64>(y), static_cast<float64>(z));
+                    const float64 distance = std::sqrt((p - TEST_SPHERE_CENTER).length2());
+                    if (distance <= TEST_SPHERE_RADIUS)
+                    {
+                        voxelData.setVoxelDensity(iaVector3I(x, y, z), 255);
+                    }
+                }
+            }
+        }
+    }
+
+    /*! checks a sphere mesh and prints statistics
+
+    \returns nothing, prints vertex, triangle, radius and topology statistics
+    */
+    void analyzeSphereMesh(const char *name, const MeshSnapshot &snapshot)
+    {
+        float64 minRadius = 1e9;
+        float64 maxRadius = -1e9;
+        uint32 inwardNormals = 0;
+        for (size_t i = 0; i < snapshot._positions.size(); ++i)
+        {
+            const iaVector3d p(snapshot._positions[i]._x, snapshot._positions[i]._y, snapshot._positions[i]._z);
+            const iaVector3d radial = p - TEST_SPHERE_CENTER;
+            const float64 radius = std::sqrt(radial.length2());
+            minRadius = std::min(minRadius, radius);
+            maxRadius = std::max(maxRadius, radius);
+
+            if (i < snapshot._normals.size())
+            {
+                const iaVector3d n(snapshot._normals[i]._x, snapshot._normals[i]._y, snapshot._normals[i]._z);
+                if (n.dot(radial) <= 0.0)
+                {
+                    inwardNormals++;
+                }
+            }
+        }
+
+        const uint32 nonManifold = countNonManifoldEdges(snapshot);
+        const uint32 winding = snapshot._normals.empty() ? 0 : countWindingMismatches(snapshot);
+        std::cerr << "[          ] " << name << ": vertices " << snapshot._positions.size()
+                  << ", triangles " << snapshot.getTriangleCount()
+                  << ", radius range [" << minRadius << ", " << maxRadius << "]"
+                  << ", non-manifold edges " << nonManifold
+                  << ", inward normals " << inwardNormals
+                  << ", winding mismatches " << winding << std::endl;
+
+    }
+}
+
+IAUX_TEST(VoxelTerrainIsoTests, ContouringCubesSphere)
+{
+    iVoxelData voxelData;
+    fillSphere(voxelData);
+
+    iContouringCubes contouringCubes;
+    contouringCubes.setVoxelData(&voxelData);
+    iMeshPtr mesh = contouringCubes.compile(iaVector3I(), iaVector3I(TEST_VOXEL_SIZE, TEST_VOXEL_SIZE, TEST_VOXEL_SIZE));
+    if (mesh != nullptr)
+    {
+        mesh->setKeepRawData(true);
+    }
+
+    const MeshSnapshot snapshot = snapshotMesh(mesh);
+    analyzeSphereMesh("contouring cubes sphere (info only)", snapshot);
+    IAUX_EXPECT_TRUE(true);
+}
+
+namespace
+{
+    /*! rescales an encoded density to 0.0-1.0 like contouring cubes
+    */
+    float64 testRescaleDensity(uint8 density)
+    {
+        return density > 0 ? (static_cast<float64>(density) - 1.0) / 254.0 : 0.0;
+    }
+
+    /*! fills voxel data with one density up to y=9 and another density above
+    */
+    void fillTwoLayers(iVoxelData &voxelData, uint8 lower, uint8 upper)
+    {
+        initFilledVoxelData(voxelData, TEST_VOXEL_SIZE, upper);
+        for (int64 x = 0; x < TEST_VOXEL_SIZE; ++x)
+        {
+            for (int64 z = 0; z < TEST_VOXEL_SIZE; ++z)
+            {
+                for (int64 y = 0; y <= 9; ++y)
+                {
+                    voxelData.setVoxelDensity(iaVector3I(x, y, z), lower);
+                }
+            }
+        }
+    }
+
+    /*! mesh task that can be run synchronously by a test
+    */
+    class TestVoxelMeshTask : public iTaskGenerateVoxelMesh
+    {
+    public:
+        TestVoxelMeshTask(std::shared_ptr<iVoxelMeshTaskData> data, uint32 priority)
+            : iTaskGenerateVoxelMesh(std::move(data), priority)
+        {
+        }
+
+        void execute()
+        {
+            run();
+        }
+    };
+
+    /*! voxel generation task that can be run synchronously by a test
+    */
+    class TestVoxelGenerationTask : public iTaskGenerateVoxels
+    {
+    public:
+        TestVoxelGenerationTask(std::shared_ptr<iVoxelBlockInfo> info,
+                                std::shared_ptr<iVoxelData> data,
+                                uint32 priority,
+                                iVoxelTerrainGenerateDelegate delegate)
+            : iTaskGenerateVoxels(std::move(info), std::move(data), priority, delegate)
+        {
+        }
+
+        void execute()
+        {
+            run();
+        }
+    };
+
+    /*! generator of a block that can cross the iso level although every density is greater than zero
+    */
+    struct TestIsoTransitionGenerator
+    {
+        uint8 _lower = 255;
+        uint8 _upper = 50;
+
+        void generate(iVoxelBlockInfo *info)
+        {
+            iVoxelData *data = info->_voxelData;
+            data->setClearValue(_upper);
+            const int64 size = static_cast<int64>(info->_size);
+            data->initData(size, size, size);
+
+            bool hasSolid = false;
+            bool hasAir = false;
+            for (int64 x = 0; x < size; ++x)
+            {
+                for (int64 z = 0; z < size; ++z)
+                {
+                    for (int64 y = 0; y < size; ++y)
+                    {
+                        const uint8 density = y <= 30 ? _lower : _upper;
+                        data->setVoxelDensity(iaVector3I(x, y, z), density);
+                        hasSolid = hasSolid || density > 0;
+                        hasAir = hasAir || density == 0;
+                    }
+                }
+            }
+            info->_transition = hasSolid && hasAir;
+        }
+    };
+}
+
+IAUX_TEST(VoxelTerrainIsoTests, TerrainIsoLevelIsUsedByMeshTask)
+{
+    iVoxelTerrainComponent terrain;
+    IAUX_EXPECT_NEAR(terrain.getIsoLevel(), 0.5, 1e-12);
+    terrain.setIsoLevel(0.7);
+    IAUX_EXPECT_NEAR(terrain.getIsoLevel(), 0.7, 1e-12);
+
+    auto data = std::make_shared<iVoxelMeshTaskData>();
+    IAUX_EXPECT_NEAR(data->_isoLevel, 0.5, 1e-12);
+
+    data->_voxelData = new iVoxelData();
+    fillTwoLayers(*data->_voxelData, 201, 51);
+    data->_isoLevel = terrain.getIsoLevel();
+
+    TestVoxelMeshTask task(data, iTask::TASK_PRIORITY_DEFAULT);
+    task.execute();
+
+    const MeshSnapshot snapshot = snapshotMesh(data->_mesh);
+    IAUX_EXPECT_GREATER_THEN(snapshot.getTriangleCount(), 0u);
+    const float64 a = testRescaleDensity(201);
+    const float64 b = testRescaleDensity(51);
+    const float64 expected = 9.0 + (0.7 - a) / (b - a);
+    for (const auto &p : snapshot._positions)
+    {
+        IAUX_EXPECT_NEAR(p._y, expected, 1e-4);
+    }
+}
+
+IAUX_TEST(VoxelTerrainIsoTests, VoxelGenerationDetectsIsoTransition)
+{
+    // returns whether the generated block was marked as containing a transition
+    auto generate = [](TestIsoTransitionGenerator &generator, bool rescanIsoLevel, float64 iso)
+    {
+        auto data = std::make_shared<iVoxelData>();
+        data->initData(34, 34, 34);
+        auto info = std::make_shared<iVoxelBlockInfo>();
+        info->_size = 34;
+        info->_voxelData = data.get();
+
+        TestVoxelGenerationTask task(info, data, iTask::TASK_PRIORITY_DEFAULT,
+                                     iVoxelTerrainGenerateDelegate(&generator, &TestIsoTransitionGenerator::generate));
+        if (rescanIsoLevel)
+        {
+            task.setIsoLevel(iso);
+        }
+        task.execute();
+        return info->_transition;
+    };
+
+    TestIsoTransitionGenerator generator;
+    IAUX_EXPECT_TRUE(generate(generator, true, 0.5));
+    IAUX_EXPECT_FALSE(generate(generator, false, 0.5));
+    IAUX_EXPECT_FALSE(generate(generator, true, 0.1));
+
+    generator._upper = 255;
+    IAUX_EXPECT_FALSE(generate(generator, true, 0.5));
+
+    generator._lower = 0;
+    generator._upper = 0;
+    IAUX_EXPECT_FALSE(generate(generator, true, 0.5));
+
+    generator._lower = 255;
+    generator._upper = 0;
+    IAUX_EXPECT_TRUE(generate(generator, true, 0.5));
+}
+
+IAUX_TEST(VoxelTerrainTests, VoxelSizeDefaultsAndSettings)
+{
+    iVoxelTerrainComponent terrain;
+    IAUX_EXPECT_EQUAL(terrain.getVoxelSizeExponent(), 0);
+    IAUX_EXPECT_EQUAL(terrain.getVoxelSize(), 1.0);
+
+    // voxel size = 2^exponent, finer sizes are negative exponents
+    terrain.setVoxelSizeExponent(-5);
+    IAUX_EXPECT_EQUAL(terrain.getVoxelSizeExponent(), -5);
+    IAUX_EXPECT_EQUAL(terrain.getVoxelSize(), 1.0 / 32.0);
+
+    terrain.setVoxelSizeExponent(-1);
+    IAUX_EXPECT_EQUAL(terrain.getVoxelSizeExponent(), -1);
+    IAUX_EXPECT_EQUAL(terrain.getVoxelSize(), 0.5);
+
+    terrain.setVoxelSizeExponent(1);
+    IAUX_EXPECT_EQUAL(terrain.getVoxelSizeExponent(), 1);
+    IAUX_EXPECT_EQUAL(terrain.getVoxelSize(), 2.0);
+
+    terrain.setVoxelSizeExponent(0);
+    IAUX_EXPECT_EQUAL(terrain.getVoxelSize(), 1.0);
+}

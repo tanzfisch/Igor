@@ -5,9 +5,9 @@
 #include <igor/terrain/operations/iVoxelOperationBox.h>
 
 #include <igor/terrain/data/iVoxelBlock.h>
-#include <igor/terrain/iVoxelTerrain.h>
 
 #include <algorithm>
+#include <cmath>
 
 namespace igor
 {
@@ -28,8 +28,8 @@ namespace igor
         const int64 lodFactor = static_cast<int64>(pow(2, voxelBlock->_lod));
 
         // get voxel block boundings
-        const int64 fullVoxelBlockSize = iVoxelTerrain::_voxelBlockSize + iVoxelTerrain::_voxelBlockOverlap;
-        const iaVector3I voxelBlockFrom = voxelBlock->_positionInLOD * iVoxelTerrain::_voxelBlockSize;
+        const int64 fullVoxelBlockSize = iVoxelBlock::VOXEL_BLOCK_SIZE + iVoxelBlock::VOXEL_BLOCK_OVERLAP;
+        const iaVector3I voxelBlockFrom = voxelBlock->_positionInLOD * iVoxelBlock::VOXEL_BLOCK_SIZE;
         iaVector3I voxelBlockTo = voxelBlockFrom;
         voxelBlockTo._x += fullVoxelBlockSize;
         voxelBlockTo._y += fullVoxelBlockSize;
@@ -50,9 +50,9 @@ namespace igor
             return;
         }
 
-        if (from._x > fullVoxelBlockSize ||
-            from._y > fullVoxelBlockSize ||
-            from._z > fullVoxelBlockSize)
+        if (from._x >= fullVoxelBlockSize ||
+            from._y >= fullVoxelBlockSize ||
+            from._z >= fullVoxelBlockSize)
         {
             return;
         }
@@ -62,16 +62,16 @@ namespace igor
         from._y = std::max(from._y, (int64)0);
         from._z = std::max(from._z, (int64)0);
 
-        to._x = std::min(to._x, fullVoxelBlockSize);
-        to._y = std::min(to._y, fullVoxelBlockSize);
-        to._z = std::min(to._z, fullVoxelBlockSize);
+        to._x = std::min(to._x, fullVoxelBlockSize - 1);
+        to._y = std::min(to._y, fullVoxelBlockSize - 1);
+        to._z = std::min(to._z, fullVoxelBlockSize - 1);
 
         // iterate though positions
-        int64 poleHeight = to._y - from._y;
+        int64 poleHeight = to._y - from._y + 1;
 
-        for (int64 x = from._x; x < to._x; ++x)
+        for (int64 x = from._x; x <= to._x; ++x)
         {
-            for (int64 z = from._z; z < to._z; ++z)
+            for (int64 z = from._z; z <= to._z; ++z)
             {
                 voxelBlock->_voxelData->setVoxelPole(iaVector3I(x, from._y, z), poleHeight, _density);
             }

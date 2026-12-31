@@ -1315,7 +1315,7 @@ void GameLayer::onRenderPlayerHUD()
 
         auto &playerTransform = _playerID.getComponent<iTransformComponent>();
         auto &shopTransform = shop->getComponent<iTransformComponent>();
-        if (shop->isActive())
+        if (shop->isLocallyActive())
         {
             // TODO respect the doughnut
             iaVector2f playerPosition(playerTransform->_position._x, playerTransform->_position._y);

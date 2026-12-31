@@ -212,6 +212,7 @@ namespace igor
 
     void createModules()
     {
+        // don't change the order unless you know what you are doing
         iFilesystem::createInstance();
         iResourceManager::createInstance();
         iApplication::createInstance();
@@ -224,15 +225,16 @@ namespace igor
         iWidgetManager::createInstance();
         iSceneFactory::createInstance();
         iNodeManager::createInstance();
+        iScriptEngine::createInstance();  // worker threads register with the script engine on startup, so it has to exist first
         iTaskManager::createInstance();
         iEntitySystemModule::createInstance();
         iProject::createInstance();
         iClipboard::createInstance();
-        iScriptEngine::createInstance();
     }
 
     void destroyModules()
     {
+        // don't change the order unless you know what you are doing        
         if (iScriptEngine::isInstantiated())
         {
             iScriptEngine::destroyInstance();
@@ -247,8 +249,7 @@ namespace igor
         {
             iProject::destroyInstance();
         }
-
-        // don't change the order if you don't know what you are doing
+        
         if (iTaskManager::isInstantiated())
         {
             iTaskManager::destroyInstance();

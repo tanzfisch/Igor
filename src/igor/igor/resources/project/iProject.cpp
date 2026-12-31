@@ -329,7 +329,7 @@ namespace igor
             json sceneJson =
                 {
                     {"id", prefabComponent->getPrefab()->getID()},
-                    {"active", entity->isActive()},
+                    {"active", entity->isLocallyActive()},
                     {"name", entity->getName()}};
             scenesJson.push_back(sceneJson);
         }

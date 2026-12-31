@@ -1,0 +1,372 @@
+//
+//   ______                                |\___/|  /\___/\
+//  /\__  _\                               )     (  )     (
+//  \/_/\ \/       __      ___    _ __    =\     /==\     /=
+//     \ \ \     /'_ `\   / __`\ /\`'__\    )   (    )   (
+//      \_\ \__ /\ \L\ \ /\ \L\ \\ \ \/    /     \   /   \
+//      /\_____\\ \____ \\ \____/ \ \_\   |       | /     \
+//  ____\/_____/_\/___L\ \\/___/___\/_/____\__  _/__\__ __/________________
+//                 /\____/                   ( (       ))
+//                 \/___/  game engine        ) )     ((
+//                                           (_(       \)
+// (c) Copyright 2012-2026 by Martin A. Loga
+//
+// This library is free software; you can redistribute it and or modify it
+// under the terms of the GNU Lesser General Public License as published by
+// the Free Software Foundation; either version 3 of the License, or (at
+// your option) any later version.
+//
+// This library is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+// Lesser General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.If not, see <http://www.gnu.org/licenses/>.
+//
+// contact: igorgameengine@protonmail.com
+
+#ifndef IGOR_VOXEL_TERRAIN_COMPONENT_H
+#define IGOR_VOXEL_TERRAIN_COMPONENT_H
+
+#include <igor/data/iAABox.h>
+#include <igor/entities/iEntity.h>
+#include <igor/resources/material/iMaterial.h>
+#include <igor/terrain/data/iVoxelBlock.h>
+#include <igor/terrain/operations/iVoxelOperation.h>
+#include <igor/terrain/tasks/iTaskGenerateVoxels.h>
+#include <igor/terrain/tasks/iTaskPropsOnVoxels.h>
+
+#include <iaux/data/iaSphere.h>
+#include <iaux/math/iaVector3.h>
+#include <iaux/system/iaMutex.h>
+using namespace iaux;
+
+#include <memory>
+#include <unordered_map>
+#include <vector>
+
+namespace igor
+{
+    /*! voxel terrain component
+
+    Holds voxel terrain configuration, generator delegates, block hierarchy state,
+    and observer entity reference. Driven by iVoxelTerrainSystem.
+    */
+    class IGOR_API iVoxelTerrainComponent : public iEntityComponent
+    {
+        friend class iVoxelTerrainSystem;
+
+        /*! voxel block address hasher
+        */
+        class iVectorHasher
+        {
+        public:
+            size_t operator()(iaVector3I const &key) const
+            {
+                return (key._x << 1) ^ (key._y << 2) ^ (key._z << 3);
+            }
+        };
+
+        /*! voxel block position comparison
+        */
+        class iVectorEqualFn
+        {
+        public:
+            bool operator()(iaVector3I const &t1, iaVector3I const &t2) const
+            {
+                return t1 == t2;
+            }
+        };
+
+    public:
+        /*! block cubic size
+        */
+        static constexpr int32 VOXEL_BLOCK_SIZE = iVoxelBlock::VOXEL_BLOCK_SIZE;
+
+        /*! block overlap
+        */
+        static constexpr int32 VOXEL_BLOCK_OVERLAP = iVoxelBlock::VOXEL_BLOCK_OVERLAP;
+
+        /*! default ctor
+        */
+        iVoxelTerrainComponent();
+
+        /*! initializes voxel terrain component
+
+        \param generateVoxelsDelegate callback to generate voxel data
+        \param placePropsDelegate optional callback to place props on LOD 0 blocks
+        \param lodCount count of level of detail, allowed range is 2-11
+        \param lodRingRadius radius R of the clipmap rings in blocks of each LOD, minimum 1 (see setLODRingRadius)
+        \param maxDiscoveryBoundaries optional boundaries to the discovery area in voxel block coordinates of the lowest LOD
+        */
+        iVoxelTerrainComponent(iVoxelTerrainGenerateDelegate generateVoxelsDelegate,
+                               iVoxelTerrainPlacePropsDelegate placePropsDelegate = iVoxelTerrainPlacePropsDelegate(),
+                               uint32 lodCount = 11,
+                               uint32 lodRingRadius = 1,
+                               const iaVector3I &maxDiscoveryBoundaries = iaVector3I(100000, 100000, 100000));
+
+        /*! dtor - aborts pending tasks and cleans up voxel blocks
+        */
+        ~iVoxelTerrainComponent() override;
+
+        /*! creates instance of this component type
+        */
+        static iEntityComponentPtr createInstance();
+
+        /*! \returns type name of component
+        */
+        static const iaString &getTypeName();
+
+        /*! sets observer entity to track for LOD discovery and transitions
+
+        \param observerID the observer entity id (e.g. camera or player)
+        */
+        void setObserver(const iEntityID &observerID);
+
+        /*! \returns observer entity id
+        */
+        const iEntityID &getObserver() const;
+
+        /*! sets terrain material
+
+        \param material the material to render voxel meshes with
+        */
+        void setMaterial(iMaterialPtr material);
+
+        /*! \returns terrain material
+        */
+        iMaterialPtr getMaterial() const;
+
+        /*! sets physics material ID
+
+        \param materialID the physics material ID to use
+        */
+        void setPhysicsMaterialID(uint64 materialID);
+
+        /*! \returns physics material ID
+        */
+        uint64 getPhysicsMaterialID() const;
+
+        /*! sets voxel generation delegate
+
+        \param delegate the delegate called on worker threads to generate voxel densities
+        */
+        void setGenerateVoxelsDelegate(iVoxelTerrainGenerateDelegate delegate);
+
+        /*! \returns voxel generation delegate
+        */
+        const iVoxelTerrainGenerateDelegate &getGenerateVoxelsDelegate() const;
+
+        /*! sets props placement delegate
+
+        \param delegate the delegate called on the main thread when a LOD 0 block is ready
+        */
+        void setPlacePropsDelegate(iVoxelTerrainPlacePropsDelegate delegate);
+
+        /*! \returns props placement delegate
+        */
+        const iVoxelTerrainPlacePropsDelegate &getPlacePropsDelegate() const;
+
+        /*! \returns number of LOD levels
+        */
+        uint32 getLODCount() const;
+
+        /*! sets the radius R of the clipmap rings
+
+        A block at LOD k is refined (its children are shown instead of itself) if its Chebyshev distance,
+        in blocks of LOD k, to the block containing the observer is at most R. Takes effect on the next update.
+
+        \param lodRingRadius ring radius, minimum 1
+        */
+        void setLODRingRadius(uint32 lodRingRadius);
+
+        /*! \returns radius R of the clipmap rings in blocks of each LOD
+        */
+        uint32 getLODRingRadius() const;
+
+        /*! \returns discovery boundaries in lowest-LOD block coordinates
+        */
+        const iaVector3I &getMaxDiscoveryBoundaries() const;
+
+        /*! modifies voxel data by manipulating a box area
+
+        \param box the defined box area in terrain-local voxel coordinates
+        \param density the density to set within the box area
+        */
+        void modify(const iAABoxI &box, uint8 density);
+
+        /*! modifies voxel data by manipulating a sphere area
+
+        \param sphere the defined sphere area in terrain-local voxel coordinates
+        \param density the density to set within the sphere area
+        */
+        void modify(const iaSphereI &sphere, uint8 density);
+
+        /*! casts ray to voxels to detect intersection
+
+        \param from ray start in terrain-local voxel coordinates
+        \param to ray end in terrain-local voxel coordinates
+        \param[out] outside last air voxel right before intersection
+        \param[out] inside first solid voxel with density greater zero
+        \returns true if there was an intersection
+        */
+        bool castRay(const iaVector3I &from, const iaVector3I &to, iaVector3I &outside, iaVector3I &inside) const;
+
+        /*! \returns voxel density at given terrain-local voxel position
+        \param pos the given position
+        */
+        uint8 getVoxelDensity(iaVector3I pos) const;
+
+        /*! resets all generated blocks and child block entities so terrain regenerates cleanly
+        */
+        void reset();
+
+        /*! sets the iso level used by contouring cubes
+
+        takes effect for meshes generated afterwards, call reset() to regenerate the whole terrain
+
+        \param isoLevel iso level in rescaled density space (0.0-1.0), default is 0.5
+        */
+        void setIsoLevel(float64 isoLevel);
+
+        /*! \returns the iso level used by contouring cubes
+        */
+        float64 getIsoLevel() const;
+
+        /*! sets the world size of one voxel as a power of two
+
+        The voxel size is 2^exponent world units: 0 is one unit (the default), negative exponents give
+        finer voxels (e.g. -5 is 1/32, so one 32^3 block fits into one unit), positive exponents coarser ones.
+
+        The terrain is generated in voxel coordinates and scaled by the voxel size when placed in the world.
+        Block positions, block meshes (via the block entity scale), bounding spheres and the observer position
+        used for LOD selection are scaled accordingly. Voxel data access (modify, castRay, getVoxelDensity)
+        stays in terrain-local voxel coordinates, so convert world positions by transforming them into
+        terrain-local space and dividing by the voxel size.
+
+        Changing the exponent resets the terrain, so all blocks regenerate at the new size.
+
+        \param exponent power of two of the voxel size, allowed range is -30 to 30
+        */
+        void setVoxelSizeExponent(int32 exponent);
+
+        /*! \returns power of two of the voxel size
+        */
+        int32 getVoxelSizeExponent() const;
+
+        /*! \returns the world size of one voxel, 2^getVoxelSizeExponent()
+        */
+        float64 getVoxelSize() const;
+
+        /*! \returns a set of info strings
+        */
+        std::vector<iaString> getInfo() const override;
+
+    private:
+        /*! the discovery boundaries
+        */
+        iaVector3I _maxDiscoveryBoundaries = iaVector3I(100000, 100000, 100000);
+
+        /*! lowest allowed lod (lodCount - 1)
+        */
+        uint32 _lowestLOD = 10;
+
+        /*! voxel block discovery distance in blocks
+        */
+        int64 _voxelBlockDiscoveryDistance = 6;
+
+        /*! radius R of the clipmap rings in blocks of each LOD
+        */
+        int64 _lodRingRadius = 1;
+
+        /*! physics material ID
+        */
+        uint64 _physicsMaterialID = 0;
+
+        /*! terrain material
+        */
+        iMaterialPtr _material;
+
+        /*! iso level used by contouring cubes in rescaled density space (0.0-1.0)
+        */
+        float64 _isoLevel = 0.5;
+
+        /*! world size of one voxel
+        */
+        /*! power of two of the world size of one voxel
+        */
+        int32 _voxelSizeExponent = 0;
+
+        /*! observer entity id
+        */
+        iEntityID _observer = iEntityID::getInvalid();
+
+        /*! voxel operations queue
+        */
+        std::vector<std::shared_ptr<iVoxelOperation>> _operationsQueue;
+
+        /*! voxel operations queue mutex
+        */
+        iaMutex _operationsQueueMutex;
+
+        /*! delegate registered by application to generate voxel data
+        */
+        iVoxelTerrainGenerateDelegate _generateVoxelsDelegate;
+
+        /*! props placement delegate
+        */
+        iVoxelTerrainPlacePropsDelegate _placePropsDelegate;
+
+        /*! voxel blocks indexed by LOD and block grid position
+        */
+        std::vector<std::unordered_map<iaVector3I, iVoxelBlock *, iVectorHasher, iVectorEqualFn>> _voxelBlocks;
+
+        /*! owning map of voxel block IDs to voxel blocks
+        */
+        std::unordered_map<uint64, std::unique_ptr<iVoxelBlock>> _voxelBlocksMap;
+
+        /*! next voxel block id
+        */
+        uint64 _nextVoxelBlockID = 1;
+
+        /*! voxel blocks queued for deletion
+        */
+        std::vector<iVoxelBlock *> _voxelBlocksToDelete;
+
+        /*! observer position at last discovery
+        */
+        iaVector3I _lastDiscoveryPosition;
+
+        /*! dirty flag indicating rediscovery is needed
+        */
+        bool _dirtyDiscovery = true;
+
+        /*! initializes internal block maps
+        */
+        void initBlocks();
+
+        /*! aborts all pending tasks and releases all blocks
+        */
+        void clearBlocks(bool destroyEntities);
+
+        /*! callback for loading component
+        */
+        bool onLoad(iEntityPtr entity, bool &asyncLoad) override;
+
+        /*! callback for unloading component
+        */
+        void onUnLoad(iEntityPtr entity) override;
+
+        /*! \returns a copy of this component
+        */
+        iEntityComponentPtr getCopy() override;
+    };
+
+    /*! voxel terrain component pointer definition
+    */
+    typedef iVoxelTerrainComponent *iVoxelTerrainComponentPtr;
+
+} // namespace igor
+
+#endif // IGOR_VOXEL_TERRAIN_COMPONENT_H

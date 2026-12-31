@@ -10,6 +10,7 @@
 using namespace iaux;
 
 #include <cstring>
+#include <cmath>
 
 #define HIGHER_NEIGHBOR_LOD_XPOSITIVE 0x20
 #define HIGHER_NEIGHBOR_LOD_XNEGATIVE 0x10
@@ -56,6 +57,21 @@ namespace igor
             iaVector3f(0.0, -1.0, 0.0)  // 5
     };
 
+    bool iContouringCubes::isInside(uint8 density, float64 isoLevel)
+    {
+        return (density > 0 ? density - 1 : 0) / 254.0 >= isoLevel;
+    }
+
+    void iContouringCubes::setIsoLevel(float64 isoLevel)
+    {
+        _isoLevel = isoLevel;
+    }
+
+    float64 iContouringCubes::getIsoLevel() const
+    {
+        return _isoLevel;
+    }
+
     iContouringCubes::iContouringCubes()
         : _voxelData(0)
     {
@@ -80,215 +96,102 @@ namespace igor
     */
 #define rescale(value) ((value > 0 ? value - 1 : value) / 254.0)
 
-    void iContouringCubes::addCheckedTriangle(uint32 a, uint32 b, uint32 c, bool keep)
+    /*! density in 0..1, same mapping as rescale()
+     */
+    static float64 seamDensity(iVoxelData *voxelData, int64 x, int64 y, int64 z)
+    {
+        x = std::max<int64>(0, std::min<int64>(x, voxelData->getWidth() - 1));
+        y = std::max<int64>(0, std::min<int64>(y, voxelData->getHeight() - 1));
+        z = std::max<int64>(0, std::min<int64>(z, voxelData->getDepth() - 1));
+        const uint8 value = voxelData->getVoxelDensity(iaVector3I(x, y, z));
+        return (value > 0 ? value - 1 : 0) / 254.0;
+    }
+
+    /*! trilinearly interpolated density at a fractional voxel position
+     */
+    static float64 sampleSeamDensity(iVoxelData *voxelData, float64 x, float64 y, float64 z)
+    {
+        const int64 x0 = static_cast<int64>(std::floor(x));
+        const int64 y0 = static_cast<int64>(std::floor(y));
+        const int64 z0 = static_cast<int64>(std::floor(z));
+        const float64 fx = x - x0;
+        const float64 fy = y - y0;
+        const float64 fz = z - z0;
+        float64 result = 0.0;
+        for (int dz = 0; dz < 2; ++dz)
+        {
+            for (int dy = 0; dy < 2; ++dy)
+            {
+                for (int dx = 0; dx < 2; ++dx)
+                {
+                    result += seamDensity(voxelData, x0 + dx, y0 + dy, z0 + dz) * (dx ? fx : 1.0 - fx) * (dy ? fy : 1.0 - fy) * (dz ? fz : 1.0 - fz);
+                }
+            }
+        }
+        return result;
+    }
+
+    void iContouringCubes::addCheckedTriangle(uint32 a, uint32 b, uint32 c)
     {
         if (a != b && b != c && c != a)
         {
-            uint32 triangleIndex = _meshBuilder.addTriangle(a, b, c);
-
-            if (keep)
-            {
-                _trianglesToKeep[0].push_back(triangleIndex);
-            }
+            _meshBuilder.addTriangle(a, b, c);
         }
     }
 
     bool iContouringCubes::calculateVertex(uint8 density0, uint8 density1, uint8 density2, uint8 density3, uint8 density4, uint8 density5, uint8 density6, uint8 density7, iaVector3f &vertex)
     {
+        // corners of the cell, indexed like the density parameters
+        const uint8 densities[8] = {density0, density1, density2, density3, density4, density5, density6, density7};
+        const int corners[8][3] = {{0, 0, 0}, {1, 0, 0}, {0, 0, 1}, {1, 0, 1}, {0, 1, 0}, {1, 1, 0}, {0, 1, 1}, {1, 1, 1}};
+        const int edges[12][2] = {{0, 1}, {0, 2}, {0, 4}, {1, 3}, {1, 5}, {2, 3}, {2, 6}, {3, 7}, {4, 5}, {4, 6}, {5, 7}, {6, 7}};
+
         int div = 0;
-        iaVector3f calcPos;
+        float64 calcPos[3] = {0.0, 0.0, 0.0};
 
-        float32 d0 = static_cast<float32>(rescale(static_cast<float32>(density0)));
-        float32 d1 = static_cast<float32>(rescale(static_cast<float32>(density1)));
-        float32 d2 = static_cast<float32>(rescale(static_cast<float32>(density2)));
-        float32 d3 = static_cast<float32>(rescale(static_cast<float32>(density3)));
-        float32 d4 = static_cast<float32>(rescale(static_cast<float32>(density4)));
-        float32 d5 = static_cast<float32>(rescale(static_cast<float32>(density5)));
-        float32 d6 = static_cast<float32>(rescale(static_cast<float32>(density6)));
-        float32 d7 = static_cast<float32>(rescale(static_cast<float32>(density7)));
-
-        if (density0 != 0 && density1 == 0)
+        // the vertex is the average of the iso crossings on the cell edges,
+        // a crossing is interpolated linearly between the rescaled densities of the two corners
+        for (int e = 0; e < 12; ++e)
         {
-            calcPos._x += d0;
+            const int a = edges[e][0];
+            const int b = edges[e][1];
+            if (isInside(densities[a], _isoLevel) == isInside(densities[b], _isoLevel))
+            {
+                continue;
+            }
+
+            const float64 dA = rescale(static_cast<float64>(densities[a]));
+            const float64 dB = rescale(static_cast<float64>(densities[b]));
+            float64 t = 0.5;
+            const float64 difference = dB - dA;
+            if (std::fabs(difference) > 1e-12)
+            {
+                t = (_isoLevel - dA) / difference;
+                t = std::max(0.0, std::min(1.0, t));
+            }
+
+            for (int axis = 0; axis < 3; ++axis)
+            {
+                calcPos[axis] += corners[a][axis] + t * (corners[b][axis] - corners[a][axis]);
+            }
             div++;
         }
 
-        if (density1 != 0 && density0 == 0)
-        {
-            calcPos._x += 1 - d1;
-            div++;
-        }
-
-        if (density0 != 0 && density2 == 0)
-        {
-            calcPos._z += d0;
-            div++;
-        }
-
-        if (density2 != 0 && density0 == 0)
-        {
-            calcPos._z += 1 - d2;
-            div++;
-        }
-
-        if (density0 != 0 && density4 == 0)
-        {
-            calcPos._y += d0;
-            div++;
-        }
-
-        if (density4 != 0 && density0 == 0)
-        {
-            calcPos._y += 1 - d4;
-            div++;
-        }
-
-        if (density7 != 0 && density6 == 0)
-        {
-            calcPos._x += 1 - d7;
-            calcPos._y += 1;
-            calcPos._z += 1;
-            div++;
-        }
-
-        if (density6 != 0 && density7 == 0)
-        {
-            calcPos._x += d6;
-            calcPos._y += 1;
-            calcPos._z += 1;
-            div++;
-        }
-
-        if (density7 != 0 && density5 == 0)
-        {
-            calcPos._x += 1;
-            calcPos._y += 1;
-            calcPos._z += 1 - d7;
-            div++;
-        }
-
-        if (density5 != 0 && density7 == 0)
-        {
-            calcPos._x += 1;
-            calcPos._y += 1;
-            calcPos._z += d5;
-            div++;
-        }
-
-        if (density7 != 0 && density3 == 0)
-        {
-            calcPos._x += 1;
-            calcPos._y += 1 - d7;
-            calcPos._z += 1;
-            div++;
-        }
-
-        if (density3 != 0 && density7 == 0)
-        {
-            calcPos._x += 1;
-            calcPos._y += d3;
-            calcPos._z += 1;
-            div++;
-        }
-
-        if (density4 != 0 && density5 == 0)
-        {
-            calcPos._x += d4;
-            calcPos._y += 1;
-            div++;
-        }
-
-        if (density5 != 0 && density4 == 0)
-        {
-            calcPos._x += 1 - d5;
-            calcPos._y += 1;
-            div++;
-        }
-
-        if (density5 != 0 && density1 == 0)
-        {
-            calcPos._x += 1;
-            calcPos._y += 1 - d5;
-            div++;
-        }
-
-        if (density1 != 0 && density5 == 0)
-        {
-            calcPos._x += 1;
-            calcPos._y += d1;
-            div++;
-        }
-
-        if (density1 != 0 && density3 == 0)
-        {
-            calcPos._x += 1;
-            calcPos._z += d1;
-            div++;
-        }
-
-        if (density3 != 0 && density1 == 0)
-        {
-            calcPos._x += 1;
-            calcPos._z += 1 - d3;
-            div++;
-        }
-
-        if (density3 != 0 && density2 == 0)
-        {
-            calcPos._x += 1 - d3;
-            calcPos._z += 1;
-            div++;
-        }
-
-        if (density2 != 0 && density3 == 0)
-        {
-            calcPos._x += d2;
-            calcPos._z += 1;
-            div++;
-        }
-
-        if (density2 != 0 && density6 == 0)
-        {
-            calcPos._y += d2;
-            calcPos._z += 1;
-            div++;
-        }
-
-        if (density6 != 0 && density2 == 0)
-        {
-            calcPos._y += 1 - d6;
-            calcPos._z += 1;
-            div++;
-        }
-
-        if (density6 != 0 && density4 == 0)
-        {
-            calcPos._y += 1;
-            calcPos._z += 1 - d6;
-            div++;
-        }
-
-        if (density4 != 0 && density6 == 0)
-        {
-            calcPos._y += 1;
-            calcPos._z += d4;
-            div++;
-        }
-
+        iaVector3f calcVertex;
         if (div != 0)
         {
-            calcPos /= static_cast<float32>(div);
+            calcVertex.set(static_cast<float32>(calcPos[0] / div), static_cast<float32>(calcPos[1] / div), static_cast<float32>(calcPos[2] / div));
         }
         else
         {
-            calcPos.set(0, 0, 0);
+            calcVertex.set(0, 0, 0);
         }
 
 #ifdef DEV_CUBIFY
-        calcPos.set(0.5, 0.5, 0.5);
+        calcVertex.set(0.5, 0.5, 0.5);
 #endif
 
-        vertex = calcPos;
+        vertex = calcVertex;
 
         return div != 0 ? true : false;
     }
@@ -617,7 +520,7 @@ namespace igor
         }
     }
 
-    void iContouringCubes::generateGeometry(bool keepTriangles, uint32 neighborLODs)
+    void iContouringCubes::generateGeometry(uint32 neighborLODs)
     {
         iaVector3I geometryPosition(_cubePosition._x, _cubePosition._y - 2, _cubePosition._z);
         geometryPosition -= _cubeStartPosition;
@@ -650,11 +553,6 @@ namespace igor
         iaVector3f ad;
         uint32 a, b, c, d;
 
-        uint8 mata;
-        uint8 matb;
-        uint8 matc;
-        uint8 matd;
-        uint32 matKey = 0;
 
         memcpy(_mixedDensity, _density, 27);
 
@@ -781,7 +679,6 @@ namespace igor
 
                 _mixedDensity[24] = _nextLODDensity[22];
                 _mixedDensity[25] = _nextLODDensity[22];
-                _mixedDensity[16] = _nextLODDensity[22];
             }
 
             if ((neighborLODs & HIGHER_NEIGHBOR_LOD_YNEGATIVE) != 0)
@@ -985,9 +882,9 @@ namespace igor
 
         bool lookupResult = false;
 
-        if (_mixedDensity[13] > 0.0f)
+        if (isInside(_mixedDensity[13], _isoLevel))
         {
-            if (_mixedDensity[14] <= 0.0f)
+            if (!isInside(_mixedDensity[14], _isoLevel))
             {
                 lookupResult = calculateVertex(_density[1], _density[2], _density[4], _density[5], _density[10], _density[11], _density[13], _density[14], va);
                 va += transformedCubePosition;
@@ -1371,11 +1268,11 @@ namespace igor
                 _meshBuilder.accumulateNormal(c, normalB);
                 _meshBuilder.accumulateNormal(d, normalB);
 
-                addCheckedTriangle(c, b, a, keepTriangles);
-                addCheckedTriangle(d, c, a, keepTriangles);
+                addCheckedTriangle(c, b, a);
+                addCheckedTriangle(d, c, a);
             }
 
-            if (_mixedDensity[16] <= 0.0f)
+            if (!isInside(_mixedDensity[16], _isoLevel))
             {
                 lookupResult = calculateVertex(_density[4], _density[5], _density[7], _density[8], _density[13], _density[14], _density[16], _density[17], va);
                 va += transformedCubePosition;
@@ -1759,11 +1656,11 @@ namespace igor
                 _meshBuilder.accumulateNormal(c, normalB);
                 _meshBuilder.accumulateNormal(a, normalB);
 
-                addCheckedTriangle(c, b, a, keepTriangles);
-                addCheckedTriangle(d, c, a, keepTriangles);
+                addCheckedTriangle(c, b, a);
+                addCheckedTriangle(d, c, a);
             }
 
-            if (_mixedDensity[22] <= 0.0f)
+            if (!isInside(_mixedDensity[22], _isoLevel))
             {
                 lookupResult = calculateVertex(_density[10], _density[11], _density[13], _density[14], _density[19], _density[20], _density[22], _density[23], va);
                 va += transformedCubePosition;
@@ -2147,13 +2044,13 @@ namespace igor
                 _meshBuilder.accumulateNormal(c, normalB);
                 _meshBuilder.accumulateNormal(a, normalB);
 
-                addCheckedTriangle(c, b, a, keepTriangles);
-                addCheckedTriangle(d, c, a, keepTriangles);
+                addCheckedTriangle(c, b, a);
+                addCheckedTriangle(d, c, a);
             }
         }
         else
         {
-            if (_mixedDensity[14] > 0.0f)
+            if (isInside(_mixedDensity[14], _isoLevel))
             {
                 lookupResult = calculateVertex(_density[1], _density[2], _density[4], _density[5], _density[10], _density[11], _density[13], _density[14], va);
                 va += dirs[1];
@@ -2537,11 +2434,11 @@ namespace igor
                 _meshBuilder.accumulateNormal(c, normalB);
                 _meshBuilder.accumulateNormal(a, normalB);
 
-                addCheckedTriangle(a, b, c, keepTriangles);
-                addCheckedTriangle(a, c, d, keepTriangles);
+                addCheckedTriangle(a, b, c);
+                addCheckedTriangle(a, c, d);
             }
 
-            if (_mixedDensity[16] > 0.0f)
+            if (isInside(_mixedDensity[16], _isoLevel))
             {
                 lookupResult = calculateVertex(_density[4], _density[5], _density[7], _density[8], _density[13], _density[14], _density[16], _density[17], va);
                 va += transformedCubePosition;
@@ -2945,11 +2842,11 @@ namespace igor
                 _meshBuilder.accumulateNormal(c, normalB);
                 _meshBuilder.accumulateNormal(a, normalB);
 
-                addCheckedTriangle(a, b, c, keepTriangles);
-                addCheckedTriangle(a, c, d, keepTriangles);
+                addCheckedTriangle(a, b, c);
+                addCheckedTriangle(a, c, d);
             }
 
-            if (_mixedDensity[22] > 0.0f)
+            if (isInside(_mixedDensity[22], _isoLevel))
             {
                 lookupResult = calculateVertex(_density[10], _density[11], _density[13], _density[14], _density[19], _density[20], _density[22], _density[23], va);
                 va += transformedCubePosition;
@@ -3333,8 +3230,63 @@ namespace igor
                 _meshBuilder.accumulateNormal(c, normalB);
                 _meshBuilder.accumulateNormal(a, normalB);
 
-                addCheckedTriangle(a, b, c, keepTriangles);
-                addCheckedTriangle(a, c, d, keepTriangles);
+                addCheckedTriangle(a, b, c);
+                addCheckedTriangle(a, c, d);
+            }
+        }
+    }
+
+    void iContouringCubes::smoothSeamNormals(uint32 neighborLODs)
+    {
+        // bit, axis, positive side
+        const uint32 bits[6] = {HIGHER_NEIGHBOR_LOD_XPOSITIVE, HIGHER_NEIGHBOR_LOD_XNEGATIVE, HIGHER_NEIGHBOR_LOD_YPOSITIVE, HIGHER_NEIGHBOR_LOD_YNEGATIVE, HIGHER_NEIGHBOR_LOD_ZPOSITIVE, HIGHER_NEIGHBOR_LOD_ZNEGATIVE};
+        const int axes[6] = {0, 0, 1, 1, 2, 2};
+        const bool positive[6] = {true, false, true, false, true, false};
+
+        const std::vector<iaVector3f> &vertexes = _meshBuilder.getVertexes();
+        const int64 sizes[3] = {_voxelData->getWidth(), _voxelData->getHeight(), _voxelData->getDepth()};
+
+        for (uint32 i = 0; i < vertexes.size(); ++i)
+        {
+            float64 voxel[3];
+            voxel[0] = (vertexes[i]._x - _offset._x) / _scale;
+            voxel[1] = (vertexes[i]._y - _offset._y) / _scale;
+            voxel[2] = (vertexes[i]._z - _offset._z) / _scale;
+
+            bool seam = false;
+            for (int b = 0; b < 6; ++b)
+            {
+                if ((neighborLODs & bits[b]) == 0)
+                {
+                    continue;
+                }
+                const int axis = axes[b];
+                if (positive[b] ? voxel[axis] > static_cast<float64>(sizes[axis] - 4) : voxel[axis] < 3.0)
+                {
+                    seam = true;
+                }
+            }
+            if (!seam)
+            {
+                continue;
+            }
+
+            // keep the central differences away from the data border, where they would be one sided
+            float64 sample[3];
+            for (int axis = 0; axis < 3; ++axis)
+            {
+                sample[axis] = std::max<float64>(1.0, std::min<float64>(voxel[axis], static_cast<float64>(sizes[axis] - 2)));
+            }
+
+            const float64 gx = sampleSeamDensity(_voxelData, sample[0] + 1.0, sample[1], sample[2]) - sampleSeamDensity(_voxelData, sample[0] - 1.0, sample[1], sample[2]);
+            const float64 gy = sampleSeamDensity(_voxelData, sample[0], sample[1] + 1.0, sample[2]) - sampleSeamDensity(_voxelData, sample[0], sample[1] - 1.0, sample[2]);
+            const float64 gz = sampleSeamDensity(_voxelData, sample[0], sample[1], sample[2] + 1.0) - sampleSeamDensity(_voxelData, sample[0], sample[1], sample[2] - 1.0);
+
+            iaVector3f normal(static_cast<float32>(-gx), static_cast<float32>(-gy), static_cast<float32>(-gz));
+            if (normal.length() > 1e-12)
+            {
+                normal.normalize();
+                _meshBuilder.setNormal(i, normal);
             }
         }
     }
@@ -3459,10 +3411,7 @@ namespace igor
         iaVector3I currentPosition;
         currentPosition._y = _cubeStartPosition._y;
 
-        bool keepTriangles = false;
-        uint32 nextTriangleIndex = 0;
 
-        _trianglesToKeep.clear();
 
         uint32 LODs = 0;
 
@@ -3539,7 +3488,7 @@ namespace igor
                         LODs &= ~HIGHER_NEIGHBOR_LOD_YPOSITIVE;
                     }
 
-                    generateGeometry(true, LODs);
+                    generateGeometry(LODs);
 
                     y++;
                 } while (y < marchingVolume._y);
@@ -3548,13 +3497,14 @@ namespace igor
 
         if (_meshBuilder.getTrianglesCount() != 0)
         {
+            if (neighborLODs != 0 && _voxelDataNextLOD != nullptr)
+            {
+                smoothSeamNormals(neighborLODs);
+            }
+
             _meshBuilder.normalizeNormals();
 
-            for (auto iter : _trianglesToKeep)
-            {
-                result = _meshBuilder.createMesh(iter.second);
-                break;
-            }
+            result = _meshBuilder.createMesh();
         }
 
         return result;

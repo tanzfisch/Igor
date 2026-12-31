@@ -26,8 +26,8 @@
 //
 // contact: igorgameengine@protonmail.com
 
-#ifndef __IGOR_VOXELOPERATIONBOX__
-#define __IGOR_VOXELOPERATIONBOX__
+#ifndef IGOR_VOXELOPERATIONBOX_H
+#define IGOR_VOXELOPERATIONBOX_H
 
 #include <igor/terrain/operations/iVoxelOperation.h>
 
@@ -71,4 +71,4 @@ namespace igor
 
 } // namespace igor
 
-#endif
+#endif // IGOR_VOXELOPERATIONBOX_H

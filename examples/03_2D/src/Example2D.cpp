@@ -266,8 +266,8 @@ void Example2D::onRenderOrtho()
                                "(zumeist Hersteller von Grafikkarten) proprietaere Erweiterungen definieren.\n\nWikipedia";
 
     iRenderer::getInstance().setFont(getFont());
-    iRenderer::getInstance().setFontSize(19.0f);
-    iRenderer::getInstance().drawString(width * 0.5 - 100.0, height * 0.5 - 100.0, wikipediaOpenGL, iaColor4f(0, 0, 0, 1), 400);
+    iRenderer::getInstance().setFontSize(20.0f);
+    iRenderer::getInstance().drawString(width * 0.5 - 300.0, height * 0.5 - 200.0, wikipediaOpenGL, iaColor4f(0, 0, 0, 1), 600);
 
     // draw perlin noise based graph in the upper right corner
     iRenderer::getInstance().drawFilledRectangle(static_cast<float32>(getWindow()->getClientWidth() - 260), 10.0f, 250.0f, 150.0f, iaColor4f(0, 0, 0, 1));

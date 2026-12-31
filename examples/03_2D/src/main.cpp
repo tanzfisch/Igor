@@ -12,8 +12,7 @@ int main(void)
 	// create window and open it
 	iWindowPtr window = igor::iApplication::getInstance().getWindow();
 	window->setTitle("Igor - 2D Renderer Example");
-	window->setClientSize(1024, 768);
-	window->setCentered();
+	window->setClientSize(1920, 1080);
 	window->open();
 
 	iProject::getInstance().load("project/example_2d.project");

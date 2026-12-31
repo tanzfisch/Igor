@@ -12,6 +12,7 @@
 #include <igor/entities/systems/iCameraSystem.h>
 #include <igor/entities/systems/iMeshRenderSystem.h>
 #include <igor/entities/systems/iLightSystem.h>
+#include <igor/entities/systems/iVoxelTerrainSystem.h>
 
 #include <igor/entities/components/iQuadtreeComponent.h>
 #include <igor/entities/components/iOctreeComponent.h>
@@ -28,6 +29,7 @@
 #include <igor/entities/components/iGlobalBoundaryComponent.h>
 #include <igor/entities/components/iAnimationComponent.h>
 #include <igor/entities/components/iUserDataComponent.h>
+#include <igor/entities/components/iVoxelTerrainComponent.h>
 
 #include <igor/entities/traversal/iEntityCopyTraverser.h>
 
@@ -56,6 +58,7 @@ namespace igor
         registerComponentType<iMeshRenderComponent>(iMeshRenderComponent::createInstance, iMeshRenderComponent::getTypeName());
         registerComponentType<iMeshReferenceComponent>(iMeshReferenceComponent::createInstance, iMeshReferenceComponent::getTypeName());
         registerComponentType<iPrefabComponent>(iPrefabComponent::createInstance, iPrefabComponent::getTypeName());
+        registerComponentType<iVoxelTerrainComponent>(iVoxelTerrainComponent::createInstance, iVoxelTerrainComponent::getTypeName());
 
         registerSystemType(iAnimationSystem::createInstance, iAnimationSystem::getTypeName());
         registerSystemType(iScriptSystem::createInstance, iScriptSystem::getTypeName());
@@ -65,6 +68,7 @@ namespace igor
         registerSystemType(iSpriteRenderSystem::createInstance, iSpriteRenderSystem::getTypeName());
         registerSystemType(iTransformSystem::createInstance, iTransformSystem::getTypeName());
         registerSystemType(iVelocitySystem::createInstance, iVelocitySystem::getTypeName());
+        registerSystemType(iVoxelTerrainSystem::createInstance, iVoxelTerrainSystem::getTypeName());
 
         _simulationFrameTime = iTimer::getInstance().getTime();
     }
@@ -116,6 +120,7 @@ namespace igor
         scene->addSystem(iScriptSystem::getTypeName()); // update
         scene->addSystem(iAnimationSystem::getTypeName()); // update
         scene->addSystem(iVelocitySystem::getTypeName()); // update
+        scene->addSystem(iVoxelTerrainSystem::getTypeName()); // update
 
         scene->addSystem(iTransformSystem::getTypeName()); // system
 
@@ -165,6 +170,12 @@ namespace igor
         _mutex.unlock();
 
         return result;
+    }
+
+    void iEntitySystemModule::destroyScene(iEntityScenePtr scene)
+    {
+        con_assert(scene != nullptr, "null pointer");
+        destroyScene(scene->getID());
     }
 
     void iEntitySystemModule::destroyScene(const iEntitySceneID &sceneID)

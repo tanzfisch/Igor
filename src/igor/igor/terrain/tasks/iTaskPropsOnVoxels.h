@@ -26,9 +26,11 @@
 //
 // contact: igorgameengine@protonmail.com
 
-#ifndef __IGOR_TASKPROPSONVOXELS__
-#define __IGOR_TASKPROPSONVOXELS__
+#ifndef IGOR_TASKPROPSONVOXELS_H
+#define IGOR_TASKPROPSONVOXELS_H
 
+#include <igor/entities/iEntity.h>
+#include <igor/entities/iEntityScene.h>
 #include <igor/threading/tasks/iTask.h>
 
 #include <iaux/data/iaSphere.h>
@@ -42,17 +44,36 @@ namespace igor
 {
     class iVoxelData;
 
+    /*! information passed to the props placement delegate for a LOD 0 voxel block
+    */
     struct iVoxelBlockPropsInfo
     {
+        /*! minimum voxel coordinates of the block in terrain-local space
+        */
         iaVector3I _min;
+
+        /*! maximum voxel coordinates of the block in terrain-local space
+        */
         iaVector3I _max;
+
+        /*! entity id of the terrain entity
+        */
+        iEntityID _terrainEntityID = iEntityID::getInvalid();
+
+        /*! entity id of the block entity (if created)
+        */
+        iEntityID _blockEntityID = iEntityID::getInvalid();
+
+        /*! scene id containing the terrain entity
+        */
+        iEntitySceneID _sceneID = iEntitySceneID::getInvalid();
     };
 
     /*! callback for placing props on terrain
     */
     typedef iaDelegate<void, iVoxelBlockPropsInfo> iVoxelTerrainPlacePropsDelegate;
 
-    class iTaskPropsOnVoxels : public iTask
+    class IGOR_API iTaskPropsOnVoxels : public iTask
     {
 
     public:
@@ -65,10 +86,10 @@ namespace igor
     protected:
         /*! runs the task
         */
-        void run();
+        void run() override;
 
     private:
-        /*! delegate that place the props
+        /*! delegate that places the props
         */
         iVoxelTerrainPlacePropsDelegate _placePropsDelegate;
 
@@ -76,6 +97,7 @@ namespace igor
         */
         iVoxelBlockPropsInfo _voxelBlockPropsInfo;
     };
+    
 } // namespace igor
 
-#endif
+#endif // IGOR_TASKPROPSONVOXELS_H

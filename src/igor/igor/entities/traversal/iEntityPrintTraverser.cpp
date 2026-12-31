@@ -97,7 +97,7 @@ namespace igor
 
         _stream << prefix << (last ? "`-- " : "|-- ")
                 << entity->getID() << " \"" << entity->getName() << "\" "
-                << (entity->isActive() ? "Active" : "Inactive")
+                << (entity->isLocallyActive() ? "Active" : "Inactive")
                 << (entity->isHierarchyDirty() ? " Dirty" : " Clean") << std::endl;
 
         for (const auto &compType : entity->getComponentTypes())

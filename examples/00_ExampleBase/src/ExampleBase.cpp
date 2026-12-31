@@ -219,6 +219,6 @@ void ExampleBase::drawHelpScreen()
     iRenderer::getInstance().drawCircle(getWindow()->getClientWidth() * 0.5, getWindow()->getClientHeight() * 0.5, getWindow()->getClientHeight() * 0.4, 64);
 
     iRenderer::getInstance().setFont(getOutlineFont());
-    iRenderer::getInstance().setFontSize(15.0f);
+    iRenderer::getInstance().setFontSize(20.0f);
     iRenderer::getInstance().drawString(getWindow()->getClientWidth() * 0.5, getWindow()->getClientHeight() * 0.5, help, iHorizontalAlignment::Center, iVerticalAlignment::Center, iaColor4f::white);
 }

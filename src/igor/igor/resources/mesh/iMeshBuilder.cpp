@@ -116,7 +116,7 @@ namespace igor
             auto iter = _indexMap.find(vertex);
             if (iter != _indexMap.end())
             {
-                result = (*iter).second;
+                return (*iter).second;
             }
             else
             {
@@ -133,7 +133,7 @@ namespace igor
 
         if(hasNormals())
         {
-            setNormal(result, iaVector3f(1,0,0));
+            setNormal(result, iaVector3f(0,0,0));
         }
 
         return result;
