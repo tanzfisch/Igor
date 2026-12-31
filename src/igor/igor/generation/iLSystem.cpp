@@ -77,35 +77,35 @@ namespace igor
                     switch ((*iter).second._ageFunction)
                     {
                     case iLSystemAgeFunction::Less:
-                        if (age >= (*iter).second._ageFilter - 1)
+                        if (age >= (*iter).second._ageFilter)
                         {
                             validAge = false;
                         }
                         break;
 
                     case iLSystemAgeFunction::LessOrEqual:
-                        if (age > (*iter).second._ageFilter - 1)
+                        if (age > (*iter).second._ageFilter)
                         {
                             validAge = false;
                         }
                         break;
 
                     case iLSystemAgeFunction::Equal:
-                        if (age != (*iter).second._ageFilter - 1)
+                        if (age != (*iter).second._ageFilter)
                         {
                             validAge = false;
                         }
                         break;
 
                     case iLSystemAgeFunction::GreaterOrEqual:
-                        if (age < (*iter).second._ageFilter - 1)
+                        if (age < (*iter).second._ageFilter)
                         {
                             validAge = false;
                         }
                         break;
 
                     case iLSystemAgeFunction::Greater:
-                        if (age <= (*iter).second._ageFilter - 1)
+                        if (age <= (*iter).second._ageFilter)
                         {
                             validAge = false;
                         }

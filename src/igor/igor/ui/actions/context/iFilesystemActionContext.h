@@ -50,6 +50,8 @@ namespace igor
         {
         }
 
+        /*! \returns the file path of this context
+         */
         const iaString &getPath() const
         {
             return _path;
