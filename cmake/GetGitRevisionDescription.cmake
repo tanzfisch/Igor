@@ -63,12 +63,19 @@ function(get_git_head_revision _refspecvar _hashvar)
     set(GIT_DIR "${GIT_PARENT_DIR}/.git")
   endwhile()
 
-  # check if this is a submodule
-  if(NOT IS_DIRECTORY ${GIT_DIR})
-    file(READ ${GIT_DIR} submodule)
-    string(REGEX REPLACE "gitdir: " "" GIT_DIR_RELATIVE ${submodule})
-    get_filename_component(SUBMODULE_DIR ${GIT_DIR} PATH)
-    set(GIT_DIR ${SUBMODULE_DIR}/${GIT_DIR_RELATIVE})
+  # In a submodule or a linked worktree, .git is a file that contains
+  # "gitdir: <path>" (relative or absolute) followed by a newline.
+  if(NOT IS_DIRECTORY "${GIT_DIR}")
+    file(READ "${GIT_DIR}" GIT_DIR_FILE)
+    string(STRIP "${GIT_DIR_FILE}" GIT_DIR_FILE)
+    string(REGEX REPLACE "^gitdir: *" "" GIT_DIR_LINK "${GIT_DIR_FILE}")
+    get_filename_component(GIT_DIR_BASE "${GIT_DIR}" DIRECTORY)
+    get_filename_component(GIT_DIR "${GIT_DIR_LINK}" ABSOLUTE BASE_DIR
+                           "${GIT_DIR_BASE}")
+    # A linked worktree keeps its refs in the main repository.
+    if(GIT_DIR MATCHES "^(.*)/worktrees/[^/]+$")
+      set(GIT_DIR "${CMAKE_MATCH_1}")
+    endif()
   endif()
   if(NOT IS_DIRECTORY "${GIT_DIR}")
     message(${GIT_DIR})
