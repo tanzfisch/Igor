@@ -1557,11 +1557,31 @@ IAUX_TEST(VoxelTerrainRingTests, DeletedBlocksLeaveNeighboursWithUpdatedLODMask)
             {
                 continue;
             }
+            static const iaVector3I offsets[6] = {
+                iaVector3I(1, 0, 0),
+                iaVector3I(-1, 0, 0),
+                iaVector3I(0, 1, 0),
+                iaVector3I(0, -1, 0),
+                iaVector3I(0, 0, 1),
+                iaVector3I(0, 0, -1)};
+
             uint8 expected = 0;
             if (block->_lod < 3)
             {
+                const int64 extentScale = static_cast<int64>(1LL << (3 - block->_lod));
+                const int64 maxX = bounds._x * extentScale;
+                const int64 maxY = bounds._y * extentScale;
+                const int64 maxZ = bounds._z * extentScale;
+
                 for (int i = 0; i < 6; ++i)
                 {
+                    const iaVector3I neighbourPos = block->_positionInLOD + offsets[i];
+                    if (neighbourPos._x < 0 || neighbourPos._y < 0 || neighbourPos._z < 0 ||
+                        neighbourPos._x >= maxX || neighbourPos._y >= maxY || neighbourPos._z >= maxZ)
+                    {
+                        continue;
+                    }
+
                     auto neighbour = blocks.find(block->_neighbours[i]);
                     if (neighbour == blocks.end() || !neighbour->second->_inRange)
                     {

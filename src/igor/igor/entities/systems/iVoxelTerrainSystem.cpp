@@ -1073,6 +1073,14 @@ namespace igor
             return result;
         }
 
+        static const iaVector3I offsets[6] = {
+            iaVector3I(1, 0, 0),
+            iaVector3I(-1, 0, 0),
+            iaVector3I(0, 1, 0),
+            iaVector3I(0, -1, 0),
+            iaVector3I(0, 0, 1),
+            iaVector3I(0, 0, -1)};
+
         static const uint8 masks[6] = {
             HIGHER_NEIGHBOR_LOD_XPOSITIVE,
             HIGHER_NEIGHBOR_LOD_XNEGATIVE,
@@ -1081,8 +1089,20 @@ namespace igor
             HIGHER_NEIGHBOR_LOD_ZPOSITIVE,
             HIGHER_NEIGHBOR_LOD_ZNEGATIVE};
 
+        const int64 extentScale = static_cast<int64>(1LL << (terrain->_lowestLOD - voxelBlock->_lod));
+        const int64 maxX = terrain->_maxDiscoveryBoundaries._x * extentScale;
+        const int64 maxY = terrain->_maxDiscoveryBoundaries._y * extentScale;
+        const int64 maxZ = terrain->_maxDiscoveryBoundaries._z * extentScale;
+
         for (int i = 0; i < 6; ++i)
         {
+            const iaVector3I neighbourPos = voxelBlock->_positionInLOD + offsets[i];
+            if (neighbourPos._x < 0 || neighbourPos._y < 0 || neighbourPos._z < 0 ||
+                neighbourPos._x >= maxX || neighbourPos._y >= maxY || neighbourPos._z >= maxZ)
+            {
+                continue;
+            }
+
             auto neighbour = terrain->_voxelBlocksMap.find(voxelBlock->_neighbours[i]);
             if (neighbour != terrain->_voxelBlocksMap.end())
             {
