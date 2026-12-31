@@ -10,6 +10,7 @@
 #include <igor/entities/components/iSphereComponent.h>
 #include <igor/entities/components/iTransformComponent.h>
 #include <igor/entities/iEntityScene.h>
+#include <igor/entities/traversal/iEntityTransformTraverser.h>
 #include <igor/generation/iContouringCubes.h>
 #include <igor/terrain/tasks/iTaskGenerateVoxelMesh.h>
 #include <igor/terrain/tasks/iTaskGenerateVoxels.h>
@@ -30,19 +31,17 @@ using namespace iaux;
 
 namespace igor
 {
-    namespace
-    {
-        const iaVector3I s_childOffsetPosition[8] = {
-            iaVector3I(0, 0, 0),
-            iaVector3I(1, 0, 0),
-            iaVector3I(1, 0, 1),
-            iaVector3I(0, 0, 1),
-            iaVector3I(0, 1, 0),
-            iaVector3I(1, 1, 0),
-            iaVector3I(1, 1, 1),
-            iaVector3I(0, 1, 1)};
-    } // namespace
-
+    const iaVector3I s_childOffsetPosition[8] = {
+        iaVector3I(0, 0, 0),
+        iaVector3I(1, 0, 0),
+        iaVector3I(1, 0, 1),
+        iaVector3I(0, 0, 1),
+        iaVector3I(0, 1, 0),
+        iaVector3I(1, 1, 0),
+        iaVector3I(1, 1, 1),
+        iaVector3I(0, 1, 1)
+    };
+    
     iVoxelTerrainSystem::iVoxelTerrainSystem()
     {
         _view = createView<iVoxelTerrainComponent>("voxel_terrain");
@@ -126,7 +125,6 @@ namespace igor
                     observerWorldPos = observerTransform->getWorldPosition();
                 }
 
-                // convert observer position into terrain-local space
                 iaVector3d localPos = observerWorldPos;
                 auto terrainTransform = terrainEntity->getComponent<iTransformComponent>();
                 if (terrainTransform != nullptr)
@@ -142,8 +140,6 @@ namespace igor
                     }
                 }
 
-                // terrain-local world units to voxel coordinates
-                // exact for powers of two
                 localPos *= std::ldexp(1.0, -terrain->_voxelSizeExponent);
 
                 const iaVector3I observerPosition = localPos.convert<int64>();
@@ -184,31 +180,13 @@ namespace igor
         min /= worldBlockSize;
         max /= worldBlockSize;
 
-        if (min._x < 0)
-        {
-            min._x = 0;
-        }
-        if (min._y < 0)
-        {
-            min._y = 0;
-        }
-        if (min._z < 0)
-        {
-            min._z = 0;
-        }
+        min._x = std::max(min._x, int64(0));
+        min._y = std::max(min._y, int64(0));
+        min._z = std::max(min._z, int64(0));
 
-        if (max._x > terrain->_maxDiscoveryBoundaries._x)
-        {
-            max._x = terrain->_maxDiscoveryBoundaries._x;
-        }
-        if (max._y > terrain->_maxDiscoveryBoundaries._y)
-        {
-            max._y = terrain->_maxDiscoveryBoundaries._y;
-        }
-        if (max._z > terrain->_maxDiscoveryBoundaries._z)
-        {
-            max._z = terrain->_maxDiscoveryBoundaries._z;
-        }
+        max._x = std::min(max._x, terrain->_maxDiscoveryBoundaries._x);
+        max._y = std::min(max._y, terrain->_maxDiscoveryBoundaries._y);
+        max._z = std::min(max._z, terrain->_maxDiscoveryBoundaries._z);
 
         auto &voxelBlocks = terrain->_voxelBlocks[terrain->_lowestLOD];
         iaVector3I voxelBlockPosition;
@@ -391,31 +369,13 @@ namespace igor
             stop._y += terrain->_voxelBlockDiscoveryDistance;
             stop._z += terrain->_voxelBlockDiscoveryDistance;
 
-            if (start._x < 0)
-            {
-                start._x = 0;
-            }
-            if (start._y < 0)
-            {
-                start._y = 0;
-            }
-            if (start._z < 0)
-            {
-                start._z = 0;
-            }
+            start._x = std::max(start._x, int64(0));
+            start._y = std::max(start._y, int64(0));
+            start._z = std::max(start._z, int64(0));
 
-            if (stop._x > terrain->_maxDiscoveryBoundaries._x)
-            {
-                stop._x = terrain->_maxDiscoveryBoundaries._x;
-            }
-            if (stop._y > terrain->_maxDiscoveryBoundaries._y)
-            {
-                stop._y = terrain->_maxDiscoveryBoundaries._y;
-            }
-            if (stop._z > terrain->_maxDiscoveryBoundaries._z)
-            {
-                stop._z = terrain->_maxDiscoveryBoundaries._z;
-            }
+            stop._x = std::min(stop._x, terrain->_maxDiscoveryBoundaries._x);
+            stop._y = std::min(stop._y, terrain->_maxDiscoveryBoundaries._y);
+            stop._z = std::min(stop._z, terrain->_maxDiscoveryBoundaries._z);            
 
             auto voxelBlocksToDelete = terrain->_voxelBlocks[terrain->_lowestLOD];
             auto &voxelBlocks = terrain->_voxelBlocks[terrain->_lowestLOD];
@@ -455,8 +415,6 @@ namespace igor
 
     void iVoxelTerrainSystem::collectBlocksToDelete(iVoxelTerrainComponentPtr terrain, iVoxelBlock *currentBlock, std::vector<iVoxelBlock *> &dst)
     {
-        // surviving neighbours have to recompute their neighbour LOD mask, otherwise they keep
-        // stitching towards a block that no longer exists (or miss a transition that is now needed)
         setNeighboursDirty(terrain, currentBlock);
         detachNeighbours(terrain, currentBlock);
 
@@ -551,7 +509,6 @@ namespace igor
             }
         }
 
-        // distance in tiles of current lod in all three dimensions
         iaVector3I distance = observerPosition;
         distance /= voxelBlock->_size;
         distance -= voxelBlock->_positionInLOD;
@@ -571,12 +528,6 @@ namespace igor
             }
         }
 
-        // clipmap ring rule: a block is refined (its children are shown instead of itself) if its Chebyshev
-        // distance to the observer's block at its own LOD is at most R. Top-level blocks are always refined,
-        // because they are never meshed, and LOD 0 blocks are never refined.
-        // Hysteresis: a refined block only becomes un-refined once the distance exceeds R + 1. The band is applied
-        // at every LOD alike, so the refined region at LOD k-1 still ends at least one block (of LOD k-1) inside the
-        // refined region at LOD k, and adjacent leaves never differ by more than one LOD.
         const int64 chebyshev = std::max(distance._x, std::max(distance._y, distance._z));
         bool refined = false;
         if (voxelBlock->_lod == terrain->_lowestLOD)
@@ -592,7 +543,6 @@ namespace igor
 
         if (voxelBlock->_children[0] != iVoxelBlock::INVALID_VOXELBLOCKID)
         {
-            // children are in range exactly if their parent is refined
             const bool childrenInRange = refined;
 
             for (int i = 0; i < 8; ++i)
@@ -613,7 +563,6 @@ namespace igor
         switch (voxelBlock->_state)
         {
         case iVoxelBlockState::Initial:
-            // every in-range block gets generated (top-level blocks are always generated so they can create children)
             if (voxelBlock->_inRange || voxelBlock->_lod == terrain->_lowestLOD)
             {
                 voxelBlock->_state = iVoxelBlockState::Setup;
@@ -839,18 +788,21 @@ namespace igor
         }
     }
 
-    void iVoxelTerrainSystem::setBlockEntityActive(iEntityScenePtr scene, iVoxelBlock *voxelBlock, bool active)
+    bool iVoxelTerrainSystem::setBlockEntityActive(iEntityScenePtr scene, iVoxelBlock *voxelBlock, bool active)
     {
         if (!voxelBlock->_entityID.isValid())
         {
-            return;
+            return false;
         }
 
         iEntityPtr blockEntity = scene->getEntity(voxelBlock->_entityID);
         if (blockEntity != nullptr && blockEntity->isLocallyActive() != active)
         {
             blockEntity->setActive(active);
+            return active;
         }
+
+        return false;
     }
 
     bool iVoxelTerrainSystem::isBlockDrawable(iEntityScenePtr scene, const iVoxelBlock *voxelBlock)
@@ -866,8 +818,6 @@ namespace igor
             return false;
         }
 
-        // components of a newly created entity are loaded later, when the scene flushes its queues in the
-        // System stage. Until then the block is not in the octree and the mesh render system cannot draw it.
         auto meshRender = blockEntity->getComponent<iMeshRenderComponent>();
         if (meshRender == nullptr ||
             (meshRender->getState() != iEntityComponentState::Active && meshRender->getState() != iEntityComponentState::Inactive))
@@ -890,14 +840,6 @@ namespace igor
 
     bool iVoxelTerrainSystem::canShowChildren(iVoxelTerrainComponentPtr terrain, iVoxelBlock *voxelBlock)
     {
-        // A block B at LOD k shows children of LOD k-1. Those children touch a leaf two LODs coarser (LOD k+1)
-        // exactly if some block N of LOD k that touches B (by face, edge or corner) is not represented at LOD k,
-        // i.e. N does not exist, is not in range, or its parent does not show its children (so an ancestor of N
-        // is the visible leaf). Therefore B may only show its children if every such N exists, is in range and
-        // its parent shows its children. Blocks outside the discovery boundaries have no terrain and are ignored.
-        // Because parents are decided before their children (coarse LODs first), and a parent only shows children
-        // if it is in range itself, this also holds while blocks are still loading: a child is only ever shown
-        // next to blocks that are represented at its own LOD or one level coarser.
         if (voxelBlock->_lod >= terrain->_lowestLOD)
         {
             return true;
@@ -929,7 +871,6 @@ namespace igor
                     auto neighbourIter = blocks.find(position);
                     if (neighbourIter == blocks.end())
                     {
-                        // An Empty ancestor never creates children and draws no mesh, so it cannot form a seam.
                         bool coveredByEmpty = false;
                         for (uint32 ancLod = voxelBlock->_lod + 1; ancLod <= terrain->_lowestLOD; ++ancLod)
                         {
@@ -987,17 +928,27 @@ namespace igor
 
     void iVoxelTerrainSystem::updateVisibility(iEntityScenePtr scene, iVoxelTerrainComponentPtr terrain)
     {
+        bool activatedAny = false;
         // coarse LODs first so that parents have decided before their children and neighbours
         for (int64 lod = static_cast<int64>(terrain->_lowestLOD); lod >= 0; --lod)
         {
             for (auto &pair : terrain->_voxelBlocks[lod])
             {
-                updateBlockVisibility(scene, terrain, pair.second, true);
+                if (updateBlockVisibility(scene, terrain, pair.second, true))
+                {
+                    activatedAny = true;
+                }
             }
+        }
+
+        if (activatedAny)
+        {
+            iEntityTransformTraverser traverser;
+            traverser.traverse(scene);
         }
     }
 
-    void iVoxelTerrainSystem::updateBlockVisibility(iEntityScenePtr scene, iVoxelTerrainComponentPtr terrain, iVoxelBlock *voxelBlock, bool ancestorsShown)
+    bool iVoxelTerrainSystem::updateBlockVisibility(iEntityScenePtr scene, iVoxelTerrainComponentPtr terrain, iVoxelBlock *voxelBlock, bool ancestorsShown)
     {
         if (voxelBlock->_lod != terrain->_lowestLOD)
         {
@@ -1011,31 +962,30 @@ namespace igor
         if (!ancestorsShown)
         {
             setBlockEntityActive(scene, voxelBlock, false);
-            return;
+            return false;
         }
 
         if (voxelBlock->_state == iVoxelBlockState::Empty)
         {
-            // empty blocks have no children and no mesh, they cover their volume with nothing
             setBlockEntityActive(scene, voxelBlock, false);
-            return;
+            return false;
         }
 
         const bool isTopLevel = voxelBlock->_lod == terrain->_lowestLOD;
         const bool hasMesh = voxelBlock->_entityID.isValid() && scene->getEntity(voxelBlock->_entityID) != nullptr;
-        // finished for display: generated, and if it has a mesh, that mesh can actually be drawn
         const bool isFinished = (voxelBlock->_state == iVoxelBlockState::Ready || voxelBlock->_state == iVoxelBlockState::Empty) &&
                                 (!hasMesh || isBlockDrawable(scene, voxelBlock));
 
-        bool allChildrenFinished = voxelBlock->_children[0] != iVoxelBlock::INVALID_VOXELBLOCKID;
+        const bool hasChildren = voxelBlock->_children[0] != iVoxelBlock::INVALID_VOXELBLOCKID;
+        bool allChildrenFinished = hasChildren;
         bool anyChildDrawn = false;
-        for (int i = 0; i < 8 && allChildrenFinished; ++i)
+        for (int i = 0; hasChildren && i < 8; ++i)
         {
             auto childIter = terrain->_voxelBlocksMap.find(voxelBlock->_children[i]);
             if (childIter == terrain->_voxelBlocksMap.end())
             {
                 allChildrenFinished = false;
-                break;
+                continue;
             }
 
             const iVoxelBlock *child = childIter->second.get();
@@ -1043,15 +993,17 @@ namespace igor
                 child->_state == iVoxelBlockState::Ready ||
                 child->_state == iVoxelBlockState::Empty ||
                 (child->_state == iVoxelBlockState::GeneratingMesh && child->_entityID.isValid());
-            // a child whose entity was created in this update is not drawable until its components are loaded
+            
             if (childFinished && child->_entityID.isValid() && !isBlockDrawable(scene, child))
             {
                 childFinished = false;
             }
+
             if (!childFinished)
             {
                 allChildrenFinished = false;
             }
+
             if (child->_entityID.isValid())
             {
                 iEntityPtr childEntity = scene->getEntity(child->_entityID);
@@ -1061,6 +1013,7 @@ namespace igor
                 }
             }
         }
+
         if (voxelBlock->_children[0] != iVoxelBlock::INVALID_VOXELBLOCKID)
         {
             for (int i = 0; i < 8; ++i)
@@ -1078,26 +1031,21 @@ namespace igor
         {
             if (voxelBlock->_refined || isTopLevel)
             {
-                // refined: keep drawing this block until all children are finished, then switch to them
                 showChildren = allChildrenFinished;
             }
             else
             {
-                // un-refined: keep drawing the children until this block is finished (ready or empty)
                 showChildren = !isFinished && (anyChildDrawn || allChildrenFinished);
             }
 
             if (showChildren && !canShowChildren(terrain, voxelBlock))
             {
-                // the balance check falls back to this block, but if this block cannot be drawn yet and its
-                // children are, keep the children until it can, rather than leaving a gap
-                if (!hasMesh || isBlockDrawable(scene, voxelBlock) || !anyChildDrawn)
+                if (isFinished || !anyChildDrawn)
                 {
                     showChildren = false;
                 }
             }
 
-            // top-level blocks have no mesh, so they always pass visibility on to their children once possible
             if (isTopLevel && !showChildren && allChildrenFinished && canShowChildren(terrain, voxelBlock))
             {
                 showChildren = true;
@@ -1108,11 +1056,11 @@ namespace igor
 
         if (showChildren || isTopLevel)
         {
-            setBlockEntityActive(scene, voxelBlock, false);
+            return setBlockEntityActive(scene, voxelBlock, false);
         }
         else
         {
-            setBlockEntityActive(scene, voxelBlock, hasMesh);
+            return setBlockEntityActive(scene, voxelBlock, hasMesh);
         }
     }
 
@@ -1182,7 +1130,7 @@ namespace igor
                     const int64 meshDistance = std::max(std::abs(observerBlock._x - voxelBlock->_positionInLOD._x),
                                                         std::max(std::abs(observerBlock._y - voxelBlock->_positionInLOD._y),
                                                                  std::abs(observerBlock._z - voxelBlock->_positionInLOD._z)));
-                    // coarse LODs first, and within a LOD the blocks nearest to the observer first
+                    
                     const uint32 priority = (terrain->_lowestLOD - voxelBlock->_lod) * 100 + static_cast<uint32>(std::min<int64>(meshDistance, 99));
 
                     auto *task = new iTaskGenerateVoxelMesh(taskData, priority);
@@ -1237,8 +1185,6 @@ namespace igor
                 iEntityPtr blockEntity = scene->createEntity(blockName);
                 blockEntity->setParent(terrainEntity);
 
-                // block meshes are in voxel units; the block entity scale applies the voxel size,
-                // so children of the block (e.g. props) are scaled with it
                 const float64 voxelSize = std::ldexp(1.0, terrain->_voxelSizeExponent);
                 const float64 blockSize = static_cast<float64>(voxelBlock->_size) * voxelSize;
                 const iaVector3d position(static_cast<float64>(voxelBlock->_positionInLOD._x) * blockSize,
@@ -1247,9 +1193,7 @@ namespace igor
 
                 blockEntity->addComponent(new iTransformComponent(position, iaQuaterniond(), iaVector3d(voxelSize, voxelSize, voxelSize)));
 
-                // the octree uses the sphere offset and radius in world units, so scale them by the voxel size
                 const float64 halfSize = blockSize * 0.5;
-                // radius covers full cube half-diagonal (sqrt(3)/2 ~= 0.866) plus contouring overlap
                 blockEntity->addComponent(new iSphereComponent(blockSize * 0.9, iaVector3d(halfSize, halfSize, halfSize)));
 
                 if (scene->hasOctree())
@@ -1286,7 +1230,6 @@ namespace igor
             voxelBlock->_entityID = iEntityID::getInvalid();
         }
 
-        // invoke props callback on main thread once per LOD 0 block so it can safely spawn prop entities
         if (voxelBlock->_lod == 0 && !voxelBlock->_propsPlaced && terrain->_placePropsDelegate.isValid())
         {
             iVoxelBlockPropsInfo info;

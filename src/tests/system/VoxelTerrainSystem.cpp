@@ -1225,6 +1225,277 @@ static int runRingSelectionTest(uint32 ringRadius, const char *label)
         fixture.stop();
     }
 
+
+    struct StrictRenderCoverage
+    {
+        int _logicalHoles = 0;
+        int _renderHoles = 0;
+        int _staleTransformBlocks = 0;
+        int _missingFromOctreeBlocks = 0;
+        std::vector<bool> _cellCovered;
+        std::vector<bool> _cellHasSurface;
+    };
+
+    /*! checks render coverage from the render/octree pipeline's point of view:
+    every drawn block must have an up-to-date world transform/matrix and be queryable
+    in the scene octree at its true world bounding sphere, and every surface cell must
+    be covered by such a block
+    */
+    StrictRenderCoverage checkStrictRenderCoverage(const RingTerrainFixture &fixture)
+    {
+        StrictRenderCoverage result;
+        const float64 voxelSize = fixture._terrain->getVoxelSize();
+        auto &octree = fixture._scene->getOctree();
+
+        std::vector<RingTerrainFixture::Leaf> renderable;
+        for (const auto &pair : fixture.blocks())
+        {
+            const iVoxelBlock *block = pair.second.get();
+            if (!RingTerrainFixture::isDrawn(fixture._scene, block))
+            {
+                continue;
+            }
+
+            iEntityPtr entity = fixture._scene->getEntity(block->_entityID);
+            if (entity == nullptr || !entity->isActive())
+            {
+                continue;
+            }
+
+            auto octreeComp = entity->getComponent<iOctreeComponent>();
+            auto meshRender = entity->getComponent<iMeshRenderComponent>();
+            auto transform = entity->getComponent<iTransformComponent>();
+            if (octreeComp == nullptr || octreeComp->getState() != iEntityComponentState::Active ||
+                meshRender == nullptr || meshRender->getState() != iEntityComponentState::Active ||
+                meshRender->getMeshReferences().empty() || transform == nullptr)
+            {
+                continue;
+            }
+
+            const float64 sizeVoxels = static_cast<float64>(block->_size);
+            const float64 blockSizeWorld = sizeVoxels * voxelSize;
+            const iaVector3d expectedWorldPos(
+                static_cast<float64>(block->_positionInLOD._x) * blockSizeWorld,
+                static_cast<float64>(block->_positionInLOD._y) * blockSizeWorld,
+                static_cast<float64>(block->_positionInLOD._z) * blockSizeWorld);
+            const iaVector3d expectedWorldScale(voxelSize, voxelSize, voxelSize);
+
+            const iaVector3d &actualWorldPos = transform->getWorldPosition();
+            const iaVector3d &actualWorldScale = transform->getWorldScale();
+            const iaVector3d &actualMatrixPos = transform->getWorldMatrix()._pos;
+
+            const bool transformOK =
+                (actualWorldPos - expectedWorldPos).length() < 1e-4 &&
+                (actualMatrixPos - expectedWorldPos).length() < 1e-4 &&
+                (actualWorldScale - expectedWorldScale).length() < 1e-6;
+            if (!transformOK)
+            {
+                result._staleTransformBlocks++;
+            }
+
+            const iaVector3d expectedCenter = expectedWorldPos + iaVector3d(blockSizeWorld * 0.5, blockSizeWorld * 0.5, blockSizeWorld * 0.5);
+            iOctreed::Objects hits;
+            octree.query(iaSphered(expectedCenter, 1.0), hits);
+            bool inOctreeAtWorldPos = false;
+            for (const auto &obj : hits)
+            {
+                if (std::any_cast<iEntityID>(obj->_userData) == entity->getID())
+                {
+                    inOctreeAtWorldPos = true;
+                    break;
+                }
+            }
+            if (!inOctreeAtWorldPos)
+            {
+                result._missingFromOctreeBlocks++;
+            }
+
+            if (transformOK && inOctreeAtWorldPos)
+            {
+                RingTerrainFixture::Leaf leaf;
+                leaf._block = block;
+                leaf._min.set(block->_positionInLOD._x * sizeVoxels, block->_positionInLOD._y * sizeVoxels, block->_positionInLOD._z * sizeVoxels);
+                leaf._max = leaf._min + iaVector3d(sizeVoxels, sizeVoxels, sizeVoxels);
+                renderable.push_back(leaf);
+            }
+        }
+
+        const auto leaves = fixture.leaves();
+        const int64 cell = iVoxelBlock::VOXEL_BLOCK_SIZE;
+        const int64 lowestSize = cell << 3;
+        const iaVector3I bounds = fixture._bounds;
+        const int64 nx = (bounds._x * lowestSize) / cell;
+        const int64 ny = (bounds._y * lowestSize) / cell;
+        const int64 nz = (bounds._z * lowestSize) / cell;
+        const size_t totalCells = static_cast<size_t>(nx * ny * nz);
+        result._cellCovered.assign(totalCells, false);
+        result._cellHasSurface.assign(totalCells, false);
+        std::vector<bool> cellInAnyLeaf(totalCells, false);
+
+        auto markLeaves = [&](const std::vector<RingTerrainFixture::Leaf> &list, std::vector<bool> &grid, bool meshOnly) {
+            for (const auto &leaf : list)
+            {
+                if (meshOnly && leaf._mesh == nullptr)
+                {
+                    continue;
+                }
+                const int64 x0 = std::max<int64>(0, static_cast<int64>(std::floor(leaf._min._x / static_cast<float64>(cell))));
+                const int64 y0 = std::max<int64>(0, static_cast<int64>(std::floor(leaf._min._y / static_cast<float64>(cell))));
+                const int64 z0 = std::max<int64>(0, static_cast<int64>(std::floor(leaf._min._z / static_cast<float64>(cell))));
+                const int64 x1 = std::min<int64>(nx, static_cast<int64>(std::ceil(leaf._max._x / static_cast<float64>(cell))));
+                const int64 y1 = std::min<int64>(ny, static_cast<int64>(std::ceil(leaf._max._y / static_cast<float64>(cell))));
+                const int64 z1 = std::min<int64>(nz, static_cast<int64>(std::ceil(leaf._max._z / static_cast<float64>(cell))));
+                for (int64 x = x0; x < x1; ++x)
+                {
+                    for (int64 y = y0; y < y1; ++y)
+                    {
+                        for (int64 z = z0; z < z1; ++z)
+                        {
+                            grid[static_cast<size_t>((x * ny + y) * nz + z)] = true;
+                        }
+                    }
+                }
+            }
+        };
+
+        markLeaves(renderable, result._cellCovered, false);
+        markLeaves(leaves, cellInAnyLeaf, false);
+        markLeaves(leaves, result._cellHasSurface, true);
+
+        for (size_t i = 0; i < totalCells; ++i)
+        {
+            if (!result._cellHasSurface[i])
+            {
+                if (!cellInAnyLeaf[i])
+                {
+                    result._logicalHoles++;
+                }
+                continue;
+            }
+            if (!result._cellCovered[i])
+            {
+                result._renderHoles++;
+            }
+        }
+        return result;
+    }
+
+    /*! simulates a realistic curved flight across LOD boundaries (including non-zero voxel size
+    exponent) and verifies on every frame at render time that every active block has a valid
+    world transform and is queryable in the octree at its real world position, with no dropped
+    terrain coverage during swaps
+    */
+    IAUX_TEST(VoxelTerrainRingTests, LODSwapFlightHasNoOctreeOrTransformHoles)
+    {
+        auto runFlight = [&](int32 voxelSizeExponent, const char *label) {
+            const iaVector3I bounds(6, 2, 6);
+            const float64 voxelSize = std::ldexp(1.0, voxelSizeExponent);
+            RingTerrainFixture fixture;
+            fixture.start(4, 2, bounds, iaVector3d(260.0 * voxelSize, 60.0 * voxelSize, 260.0 * voxelSize));
+            if (voxelSizeExponent != 0)
+            {
+                fixture._terrain->setVoxelSizeExponent(voxelSizeExponent);
+            }
+            fixture.settle();
+
+            int frames = 0;
+            int framesWithRenderHoles = 0;
+            int totalRenderHoles = 0;
+            int worstRenderHoles = 0;
+            int framesWithLogicalHoles = 0;
+            int framesWithStaleTransform = 0;
+            int framesWithMissingFromOctree = 0;
+            int framesWithDroppedCoverage = 0;
+            std::vector<bool> prevCovered;
+
+            auto stepFrame = [&]() {
+                fixture.frame(true);
+                frames++;
+
+                const StrictRenderCoverage coverage = checkStrictRenderCoverage(fixture);
+                if (coverage._renderHoles > 0)
+                {
+                    framesWithRenderHoles++;
+                    totalRenderHoles += coverage._renderHoles;
+                    worstRenderHoles = std::max(worstRenderHoles, coverage._renderHoles);
+                }
+                if (coverage._logicalHoles > 0)
+                {
+                    framesWithLogicalHoles++;
+                }
+                if (coverage._staleTransformBlocks > 0)
+                {
+                    framesWithStaleTransform++;
+                }
+                if (coverage._missingFromOctreeBlocks > 0)
+                {
+                    framesWithMissingFromOctree++;
+                }
+                if (!prevCovered.empty())
+                {
+                    int dropped = 0;
+                    for (size_t i = 0; i < prevCovered.size(); ++i)
+                    {
+                        if (prevCovered[i] && coverage._cellHasSurface[i] && !coverage._cellCovered[i])
+                        {
+                            dropped++;
+                        }
+                    }
+                    if (dropped > 0)
+                    {
+                        framesWithDroppedCoverage++;
+                    }
+                }
+                prevCovered = coverage._cellCovered;
+            };
+
+            // faster forward flight with turns across multiple LOD ring boundaries, then return
+            const int steps = 40;
+            for (int i = 0; i <= steps; ++i)
+            {
+                const float64 t = static_cast<float64>(i) / static_cast<float64>(steps);
+                const float64 vx = 260.0 + t * 900.0;
+                const float64 vz = 260.0 + t * 700.0 + std::sin(t * 3.14159265358979323846 * 2.0) * 180.0;
+                fixture.moveObserver(iaVector3d(vx * voxelSize, 60.0 * voxelSize, vz * voxelSize));
+                for (int s = 0; s < 2; ++s)
+                {
+                    stepFrame();
+                }
+            }
+            for (int i = steps; i >= 0; --i)
+            {
+                const float64 t = static_cast<float64>(i) / static_cast<float64>(steps);
+                const float64 vx = 260.0 + t * 900.0;
+                const float64 vz = 260.0 + t * 700.0 - std::sin(t * 3.14159265358979323846 * 2.0) * 180.0;
+                fixture.moveObserver(iaVector3d(vx * voxelSize, 60.0 * voxelSize, vz * voxelSize));
+                for (int s = 0; s < 2; ++s)
+                {
+                    stepFrame();
+                }
+            }
+
+            con_info("[lod swap flight " << label << "] frames=" << frames
+                                         << " renderHoleFrames=" << framesWithRenderHoles
+                                         << " totalRenderHoles=" << totalRenderHoles
+                                         << " worst=" << worstRenderHoles
+                                         << " staleTransformFrames=" << framesWithStaleTransform
+                                         << " missingOctreeFrames=" << framesWithMissingFromOctree
+                                         << " droppedCoverageFrames=" << framesWithDroppedCoverage
+                                         << " logicalHoleFrames=" << framesWithLogicalHoles);
+
+            IAUX_EXPECT_EQUAL(framesWithRenderHoles, 0);
+            IAUX_EXPECT_EQUAL(framesWithStaleTransform, 0);
+            IAUX_EXPECT_EQUAL(framesWithMissingFromOctree, 0);
+            IAUX_EXPECT_EQUAL(framesWithDroppedCoverage, 0);
+            IAUX_EXPECT_EQUAL(framesWithLogicalHoles, 0);
+
+            fixture.stop();
+        };
+
+        runFlight(0, "exp0");
+        runFlight(-1, "exp-1");
+    }
+
 IAUX_TEST(VoxelTerrainRingTests, RingSelectionRadius1)
 {
     const int failures = runRingSelectionTest(1, "R1");

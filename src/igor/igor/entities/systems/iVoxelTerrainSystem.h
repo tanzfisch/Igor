@@ -103,7 +103,7 @@ namespace igor
 
         \param ancestorsShown true if all ancestors of the block show their children
         */
-        void updateBlockVisibility(iEntityScenePtr scene, iVoxelTerrainComponentPtr terrain, iVoxelBlock *voxelBlock, bool ancestorsShown);
+        bool updateBlockVisibility(iEntityScenePtr scene, iVoxelTerrainComponentPtr terrain, iVoxelBlock *voxelBlock, bool ancestorsShown);
 
         /*! \returns true if showing the children of this block cannot put them next to a visible leaf two LODs coarser
         */
@@ -111,7 +111,7 @@ namespace igor
 
         /*! activates or deactivates the entity of a block if it differs from the requested state
         */
-        void setBlockEntityActive(iEntityScenePtr scene, iVoxelBlock *voxelBlock, bool active);
+        bool setBlockEntityActive(iEntityScenePtr scene, iVoxelBlock *voxelBlock, bool active);
 
         /*! \returns true if the block has an entity whose components are loaded, so it can actually be drawn
         */
