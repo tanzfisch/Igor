@@ -44,6 +44,7 @@ namespace igor
     void iWidgetSplitter::setRatio(float32 ratio)
     {
         _ratio = ratio;
+        _ratioChangedByUser = true;
     }
 
     float32 iWidgetSplitter::getRatio() const
@@ -121,92 +122,48 @@ namespace igor
             return;
         }
 
-        if (_orientation == iSplitterOrientation::Vertical)
+        const bool vertical = _orientation == iSplitterOrientation::Vertical;
+        const int32 size = vertical ? rect._width : rect._height;
+        const bool firstSticky = children[0]->isStickySize();
+        const bool secondSticky = children[1]->isStickySize();
+
+        int32 firstSize = 0;
+        int32 secondSize = 0;
+        calcSplitSizes(children[0], children[1], vertical, size, _ratio, _ratioChangedByUser, firstSize, secondSize);
+        _ratioChangedByUser = false;
+
+        iaRectanglef firstRect = rect;
+        iaRectanglef secondRect = rect;
+
+        if (vertical)
         {
-            bool updateRatio = false;
-
-            int32 left = rect._width * _ratio;
-            left -= std::ceil(s_splitterWidth * 0.5f);
-
-            int32 right = rect._width * (1.0f - _ratio);
-            right -= std::floor(s_splitterWidth * 0.5f);
-
-            if (left < children[0]->getMinWidth())
-            {
-                left = children[0]->getMinWidth();
-                right = rect._width - left - s_splitterWidth;
-                updateRatio = true;
-            }
-            else
-            {
-                if (right < children[1]->getMinWidth())
-                {
-                    right = children[1]->getMinWidth();
-                    left = rect._width - right - s_splitterWidth;
-                    updateRatio = true;
-                }
-                else
-                {
-                    right = rect._width - left - s_splitterWidth;
-                }
-            }
-
-            iaRectanglef leftRect = rect;
-            leftRect._width = left;
-            offsets.push_back(leftRect);
-
-            iaRectanglef rightRect = rect;
-            rightRect._width = right;
-            rightRect._x = rect._width - right;
-            offsets.push_back(rightRect);
-
-            if (updateRatio)
-            {
-                _ratio = (float32)left / (rect._width - s_splitterWidth);
-            }
+            firstRect._width = firstSize;
+            secondRect._width = secondSize;
+            secondRect._x = rect._width - secondSize;
         }
         else
         {
-            bool updateRatio = false;
+            firstRect._height = firstSize;
+            secondRect._height = secondSize;
+            secondRect._y = rect._height - secondSize;
+        }
 
-            int32 top = rect._height * _ratio;
-            top -= std::ceil(s_splitterWidth * 0.5f);
+        offsets.push_back(firstRect);
+        offsets.push_back(secondRect);
 
-            int32 bottom = rect._height * (1.0f - _ratio);
-            bottom -= std::floor(s_splitterWidth * 0.5f);
+        if ((firstSticky || secondSticky) && size > 0)
+        {
+            _ratio = (float32)(firstSize + std::ceil(s_splitterWidth * 0.5f)) / (float32)size;
+        }
+        else
+        {
+            const int32 firstMin = vertical ? children[0]->getMinWidth() : children[0]->getMinHeight();
+            const int32 secondMin = vertical ? children[1]->getMinWidth() : children[1]->getMinHeight();
 
-            if (top < children[0]->getMinHeight())
+            if ((firstSize == firstMin || secondSize == secondMin) &&
+                firstSize != (int32)(size * _ratio) - (int32)std::ceil(s_splitterWidth * 0.5f))
             {
-                top = children[0]->getMinHeight();
-                bottom = rect._height - top - s_splitterWidth;
-                updateRatio = true;
-            }
-            else
-            {
-                if (bottom < children[1]->getMinHeight())
-                {
-                    bottom = children[1]->getMinHeight();
-                    top = rect._height - bottom - s_splitterWidth;
-                    updateRatio = true;
-                }
-                else
-                {
-                    bottom = rect._height - top - s_splitterWidth;
-                }
-            }
-
-            iaRectanglef topRect = rect;
-            topRect._height = top;
-            offsets.push_back(topRect);
-
-            iaRectanglef bottomRect = rect;
-            bottomRect._height = bottom;
-            bottomRect._y = rect._height - bottom;
-            offsets.push_back(bottomRect);
-
-            if (updateRatio)
-            {
-                _ratio = (float32)top / (rect._height - s_splitterWidth);
+                _ratio = (float32)firstSize / (size - s_splitterWidth);
             }
         }
     }
@@ -349,7 +306,8 @@ namespace igor
                     iWidget::removeWidget(child);
                     splitter->addWidget(child);
                     splitter->setOrientation(getOrientation());
-                    splitter->setRatio(getRatio());
+                    splitter->_ratio = _ratio;
+                    splitter->_ratioChangedByUser = _ratioChangedByUser;
                 }
 
                 if (_dockSectionLeftEdge)
@@ -357,14 +315,16 @@ namespace igor
                     addWidget(widget);
                     addWidget(splitter);
                     setOrientation(iSplitterOrientation::Vertical);
-                    setRatio(s_edgeSubdivideRatio);
+                    _ratio = s_edgeSubdivideRatio;
+                    widget->setStickySize();
                 }
                 else if (_dockSectionRightEdge)
                 {
                     addWidget(splitter);
                     addWidget(widget);
                     setOrientation(iSplitterOrientation::Vertical);
-                    setRatio(1.0f - s_edgeSubdivideRatio);
+                    _ratio = 1.0f - s_edgeSubdivideRatio;
+                    widget->setStickySize();
                 }
 
                 else if (_dockSectionTopEdge)
@@ -372,7 +332,8 @@ namespace igor
                     addWidget(widget);
                     addWidget(splitter);
                     setOrientation(iSplitterOrientation::Horizontal);
-                    setRatio(s_edgeSubdivideRatio);
+                    _ratio = s_edgeSubdivideRatio;
+                    widget->setStickySize();
                 }
 
                 else if (_dockSectionBottomEdge)
@@ -380,7 +341,8 @@ namespace igor
                     addWidget(splitter);
                     addWidget(widget);
                     setOrientation(iSplitterOrientation::Horizontal);
-                    setRatio(1.0f - s_edgeSubdivideRatio);
+                    _ratio = 1.0f - s_edgeSubdivideRatio;
+                    widget->setStickySize();
                 }
 
                 _dockSectionLeftEdge = false;
@@ -432,6 +394,12 @@ namespace igor
             if (_dockSectionTop || _dockSectionBottom)
             {
                 addToSplitter->setOrientation(iSplitterOrientation::Horizontal);
+            }
+
+            if (_dockSectionLeft || _dockSectionRight ||
+                _dockSectionTop || _dockSectionBottom)
+            {
+                widget->setStickySize();
             }
         }
 
@@ -521,6 +489,7 @@ namespace igor
                 maxRatio = 1.0f - ((float32)children[1]->getMinHeight() / (float32)getActualHeight());
             }
             _ratio = std::clamp(newRatio, minRatio, maxRatio);
+            _ratioChangedByUser = true;
         }
     }
 
@@ -627,7 +596,8 @@ namespace igor
             }
 
             splitter->setOrientation(child->getOrientation());
-            splitter->setRatio(child->getRatio());
+            splitter->_ratio = child->_ratio;
+            splitter->_ratioChangedByUser = child->_ratioChangedByUser;
 
             iWidgetManager::getInstance().deleteWidget(child);
             return;
@@ -893,7 +863,6 @@ namespace igor
         if (_draggedWidgetID != iWidget::INVALID_WIDGET_ID &&
             !iMouse::getInstance().getLeftButton())
         {
-            // simulate drop
             simulateDrop(_draggedWidgetID);
             iWidgetManager::getInstance().endDrag();
 
@@ -919,6 +888,348 @@ namespace igor
         _selectorRightEdgeTexture = iResourceManager::getInstance().loadResource<iTexture>("igor_icon_dock_right_edge");
         _selectorTopEdgeTexture = iResourceManager::getInstance().loadResource<iTexture>("igor_icon_dock_top_edge");
         _selectorBottomEdgeTexture = iResourceManager::getInstance().loadResource<iTexture>("igor_icon_dock_bottom_edge");
+    }
+
+    bool iWidgetSplitter::needsStickySize(iWidgetPtr widget, bool horizontal)
+    {
+        if (horizontal ? !widget->_hasStickyWidthSize : !widget->_hasStickyHeightSize)
+        {
+            return true;
+        }
+
+        if (widget->getWidgetType() != iWidgetType::iWidgetSplitter)
+        {
+            return false;
+        }
+
+        iWidgetSplitterPtr splitter = static_cast<iWidgetSplitterPtr>(widget);
+        if (widget->getChildren().size() == 2 &&
+            (splitter->getOrientation() == iSplitterOrientation::Vertical) != horizontal)
+        {
+            return false;
+        }
+
+        for (const auto child : widget->getChildren())
+        {
+            if (child->isStickySize() &&
+                needsStickySize(child, horizontal))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }    
+
+    int32 iWidgetSplitter::getStickySize(iWidgetPtr widget, bool horizontal)
+    {
+        if (horizontal ? widget->_hasStickyWidthSize : widget->_hasStickyHeightSize)
+        {
+            return horizontal ? widget->_stickyWidthSize : widget->_stickyHeightSize;
+        }
+
+        if (widget->getWidgetType() == iWidgetType::iWidgetSplitter)
+        {
+            iWidgetSplitterPtr splitter = static_cast<iWidgetSplitterPtr>(widget);
+            const auto &children = splitter->getChildren();
+
+            if (children.size() == 1)
+            {
+                return getStickySize(children[0], horizontal);
+            }
+
+            if (children.size() == 2)
+            {
+                const bool splitAlongAxis = (splitter->getOrientation() == iSplitterOrientation::Vertical) == horizontal;
+                if (splitAlongAxis)
+                {
+                    return getStickySize(children[0], horizontal) + getStickySize(children[1], horizontal) + (int32)s_splitterWidth;
+                }
+
+                return std::max(getStickySize(children[0], horizontal), getStickySize(children[1], horizontal));
+            }
+        }
+
+        return horizontal ? widget->getActualWidth() : widget->getActualHeight();
+    }    
+
+    void iWidgetSplitter::rememberStickySize(iWidgetPtr widget, bool horizontal, int32 size)
+    {
+        if (horizontal)
+        {
+            widget->_stickyWidthSize = size;
+            widget->_hasStickyWidthSize = true;
+        }
+        else
+        {
+            widget->_stickyHeightSize = size;
+            widget->_hasStickyHeightSize = true;
+        }
+
+        if (widget->getWidgetType() != iWidgetType::iWidgetSplitter)
+        {
+            return;
+        }
+
+        iWidgetSplitterPtr splitter = static_cast<iWidgetSplitterPtr>(widget);
+        const auto &children = splitter->getChildren();
+
+        if (children.size() == 1)
+        {
+            rememberStickySize(children[0], horizontal, size);
+            return;
+        }
+
+        if (children.size() != 2)
+        {
+            return;
+        }
+
+        const bool splitAlongAxis = (splitter->getOrientation() == iSplitterOrientation::Vertical) == horizontal;
+        if (!splitAlongAxis)
+        {
+            // the children keep their size along the other axis, the group remembers this one
+            return;
+        }
+
+        const bool firstSticky = children[0]->isStickySize();
+        const bool secondSticky = children[1]->isStickySize();
+        const int32 available = std::max(0, size - (int32)s_splitterWidth);
+
+        int32 first = 0;
+        int32 second = 0;
+
+        if (firstSticky && secondSticky)
+        {
+            const int32 firstSize = getStickySize(children[0], horizontal);
+            const int32 secondSize = getStickySize(children[1], horizontal);
+            const int32 total = firstSize + secondSize;
+
+            first = total > 0 ? (int32)std::round((float64)available * (float64)firstSize / (float64)total) : available / 2;
+            second = available - first;
+        }
+        else if (firstSticky)
+        {
+            first = std::min(getStickySize(children[0], horizontal), available);
+            second = available - first;
+        }
+        else if (secondSticky)
+        {
+            second = std::min(getStickySize(children[1], horizontal), available);
+            first = available - second;
+        }
+        else
+        {
+            first = (int32)std::round((float64)available * splitter->getRatio());
+            second = available - first;
+        }
+
+        if (firstSticky)
+        {
+            rememberStickySize(children[0], horizontal, first);
+        }
+
+        if (secondSticky)
+        {
+            rememberStickySize(children[1], horizontal, second);
+        }
+    }
+
+    iWidgetSplitter::iStickyMetrics iWidgetSplitter::getStickyMetrics(iWidgetPtr widget, bool horizontal, bool stickyApplies)
+    {
+        iStickyMetrics result;
+
+        if (stickyApplies && widget->isStickySize())
+        {
+            result._dock = getStickySize(widget, horizontal);
+            return result;
+        }
+
+        if (widget->getWidgetType() == iWidgetType::iWidgetSplitter)
+        {
+            iWidgetSplitterPtr splitter = static_cast<iWidgetSplitterPtr>(widget);
+            const auto &children = splitter->getChildren();
+            const bool splitAlongAxis = (splitter->getOrientation() == iSplitterOrientation::Vertical) == horizontal;
+
+            if (children.size() == 1)
+            {
+                return getStickyMetrics(children[0], horizontal, splitAlongAxis);
+            }
+
+            if (children.size() == 2)
+            {
+                const iStickyMetrics first = getStickyMetrics(children[0], horizontal, splitAlongAxis);
+                const iStickyMetrics second = getStickyMetrics(children[1], horizontal, splitAlongAxis);
+
+                if (splitAlongAxis)
+                {
+                    result._dock = first._dock + second._dock;
+                    result._flexMin = first._flexMin + second._flexMin + (int32)s_splitterWidth;
+                }
+                else
+                {
+                    result._dock = std::max(first._dock, second._dock);
+                    result._flexMin = std::max(first._flexMin, second._flexMin);
+                }
+
+                return result;
+            }
+        }
+
+        result._flexMin = horizontal ? widget->getMinWidth() : widget->getMinHeight();
+        return result;
+    }    
+
+    void iWidgetSplitter::calcSplitSizes(iWidgetPtr first, iWidgetPtr second, bool horizontal, int32 size, float32 ratio, bool ratioChangedByUser, int32 &firstSize, int32 &secondSize)
+    {
+        const bool firstSticky = first->isStickySize();
+        const bool secondSticky = second->isStickySize();
+        const int32 firstMin = horizontal ? first->getMinWidth() : first->getMinHeight();
+        const int32 secondMin = horizontal ? second->getMinWidth() : second->getMinHeight();
+        const int32 available = size - (int32)s_splitterWidth;
+
+        const bool capture = ratioChangedByUser ||
+                             (firstSticky && needsStickySize(first, horizontal)) ||
+                             (secondSticky && needsStickySize(second, horizontal));
+
+        if ((!firstSticky && !secondSticky) || capture)
+        {
+            firstSize = (int32)(size * ratio);
+            firstSize -= (int32)std::ceil(s_splitterWidth * 0.5f);
+
+            secondSize = (int32)(size * (1.0f - ratio));
+            secondSize -= (int32)std::floor(s_splitterWidth * 0.5f);
+
+            if (firstSize < firstMin)
+            {
+                firstSize = firstMin;
+                secondSize = size - firstSize - (int32)s_splitterWidth;
+            }
+            else
+            {
+                if (secondSize < secondMin)
+                {
+                    secondSize = secondMin;
+                    firstSize = size - secondSize - (int32)s_splitterWidth;
+                }
+                else
+                {
+                    secondSize = size - firstSize - (int32)s_splitterWidth;
+                }
+            }
+
+            if (capture)
+            {
+                if (firstSticky)
+                {
+                    rememberStickySize(first, horizontal, firstSize);
+                }
+
+                if (secondSticky)
+                {
+                    rememberStickySize(second, horizontal, secondSize);
+                }
+            }
+
+            return;
+        }
+
+        const iStickyMetrics firstMetrics = getStickyMetrics(first, horizontal, true);
+        const iStickyMetrics secondMetrics = getStickyMetrics(second, horizontal, true);
+        const int32 firstPreferred = firstSticky ? getStickySize(first, horizontal) : firstMetrics._dock + firstMetrics._flexMin;
+        const int32 secondPreferred = secondSticky ? getStickySize(second, horizontal) : secondMetrics._dock + secondMetrics._flexMin;
+
+        if (firstSticky && !secondSticky)
+        {
+            firstSize = firstPreferred;
+
+            if (available < firstPreferred + secondPreferred)
+            {
+                // not enough room for all sticky sections, squeeze them proportionally but keep the flexible sections at their minimum
+                const int32 dockTotal = firstPreferred + secondMetrics._dock;
+                const int32 spaceForDocks = std::max(0, available - secondMetrics._flexMin);
+                if (dockTotal > 0)
+                {
+                    firstSize = (int32)std::round((float64)spaceForDocks * (float64)firstPreferred / (float64)dockTotal);
+                }
+            }
+
+            secondSize = available - firstSize;
+        }
+        else if (!firstSticky && secondSticky)
+        {
+            secondSize = secondPreferred;
+
+            if (available < secondPreferred + firstPreferred)
+            {
+                // not enough room for all sticky sections, squeeze them proportionally but keep the flexible sections at their minimum
+                const int32 dockTotal = secondPreferred + firstMetrics._dock;
+                const int32 spaceForDocks = std::max(0, available - firstMetrics._flexMin);
+                if (dockTotal > 0)
+                {
+                    secondSize = (int32)std::round((float64)spaceForDocks * (float64)secondPreferred / (float64)dockTotal);
+                }
+            }
+
+            firstSize = available - secondSize;
+        }
+        else
+        {
+            const int32 firstRemembered = getStickySize(first, horizontal);
+            const int32 secondRemembered = getStickySize(second, horizontal);
+            const int32 total = firstRemembered + secondRemembered;
+
+            if (available >= total || total <= 0)
+            {
+                firstSize = firstRemembered;
+                secondSize = available - firstSize;
+            }
+            else
+            {
+                firstSize = (int32)std::round((float64)available * (float64)firstRemembered / (float64)total);
+                secondSize = available - firstSize;
+            }
+        }
+
+        // keep the minimum sizes if there is enough room
+        if (firstSize < firstMin && available - firstMin >= secondMin)
+        {
+            firstSize = firstMin;
+            secondSize = available - firstSize;
+        }
+
+        if (secondSize < secondMin && available - secondMin >= firstMin)
+        {
+            secondSize = secondMin;
+            firstSize = available - secondSize;
+        }
+
+        firstSize = std::max(firstSize, 0);
+        secondSize = std::max(secondSize, 0);
+    }    
+
+    bool iWidgetSplitter::isStickySize() const
+    {
+        if (_stickySize)
+        {
+            return true;
+        }
+
+        const auto &children = getChildren();
+        if (children.empty())
+        {
+            return false;
+        }
+
+        for (const auto child : children)
+        {
+            if (!child->isStickySize())
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
 } // namespace igor

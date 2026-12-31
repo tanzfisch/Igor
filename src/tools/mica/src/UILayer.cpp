@@ -65,6 +65,12 @@ void UILayer::onInit()
     splitter1->setRatio(0.7f);
     splitter1->addWidget(_viewport);
     splitter1->addWidget(_assetBrowser);
+
+    // docked sections keep their size when the window is resized, the viewport takes the change
+    _outliner->setStickySize();
+    _propertiesDialog->setStickySize();
+    _assetBrowser->setStickySize();
+
 }
 
 void UILayer::onDeinit()

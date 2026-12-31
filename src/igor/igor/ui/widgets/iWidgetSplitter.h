@@ -97,10 +97,33 @@ namespace igor
         */
         void addWidget(iWidgetPtr widget) override;
 
+        /*! \returns true if this splitter keeps its size along the axis its parent splitter divides
+
+        A splitter keeps its size if it is sticky itself or if both of its children keep their size.
+         */
+        bool isStickySize() const override;
+
     private:
+        /*! sizes of a widget along one axis, split into the part kept by sticky sections and the minimum of the flexible sections
+        */
+        struct iStickyMetrics
+        {
+            /*! remembered size of the sticky sections
+            */
+            int32 _dock = 0;
+
+            /*! minimum size of the flexible sections
+            */
+            int32 _flexMin = 0;
+        };
+
         /*! splitter ration
          */
         float32 _ratio = 0.5f;
+
+        /*! if true the ratio was changed by the user and sticky sizes are captured from it on the next layout
+         */
+        bool _ratioChangedByUser = false;
 
         /*! splitter orientation
          */
@@ -331,6 +354,50 @@ namespace igor
         \param splitterState the given splitter state
         */
         void updateCursor(iSplitterState splitterState);
+
+        /*! \returns true if the sticky size of this widget or one of its sticky children was not captured yet
+
+        \param widget the widget to check
+        \param horizontal if true check the width, otherwise the height
+        */
+        bool needsStickySize(iWidgetPtr widget, bool horizontal);
+
+        /*! \returns the remembered sticky size of the given widget
+
+        \param widget the widget
+        \param horizontal if true return the width, otherwise the height
+        */
+        int32 getStickySize(iWidgetPtr widget, bool horizontal);
+
+        /*! remembers the given sticky size for the widget and its sticky children
+
+        \param widget the widget
+        \param horizontal if true remember the width, otherwise the height
+        \param size the size to remember
+        */
+        void rememberStickySize(iWidgetPtr widget, bool horizontal, int32 size);
+
+        /*! calculates the sizes of the sticky sections and the minimum sizes of the flexible sections of a widget
+
+        \param widget the widget
+        \param horizontal if true along the width, otherwise along the height
+        \param stickyApplies if true the parent of the widget divides along this axis
+        \returns the metrics
+        */
+        iStickyMetrics getStickyMetrics(iWidgetPtr widget, bool horizontal, bool stickyApplies);
+
+        /*! calculates the sizes of both children of a splitter
+
+        \param first the first child
+        \param second the second child
+        \param horizontal if true split the width, otherwise the height
+        \param size the size of the splitter along the split axis
+        \param ratio the split ratio
+        \param ratioChangedByUser if true the ratio was changed by the user
+        \param[out] firstSize the size of the first child
+        \param[out] secondSize the size of the second child
+        */
+        void calcSplitSizes(iWidgetPtr first, iWidgetPtr second, bool horizontal, int32 size, float32 ratio, bool ratioChangedByUser, int32 &firstSize, int32 &secondSize);
     };
 
     /*! widget button pointer definition

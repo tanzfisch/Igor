@@ -402,6 +402,16 @@ namespace igor
         */
         void setMinSize(int32 width, int32 height);
 
+        /*! sets if this widget keeps its size when a parent splitter is resized
+
+        \param sticky if true the size is kept
+        */
+        virtual void setStickySize(bool sticky = true);
+
+        /*! \returns true if this widget keeps its size along the axis its parent splitter divides
+         */
+        virtual bool isStickySize() const;
+
         /*! sets if the widget accepts mouse clicks outside of the widget's area
 
         \param acceptOutOfBoundsClick if true mouse clicks outside will result in iMouseOffClickEvent
@@ -964,6 +974,26 @@ namespace igor
         virtual void onRefresh();
 
     private:
+        /*! if true this widget keeps its size along the axis its parent splitter divides
+         */
+        bool _stickySize = false;
+
+        /*! if true the sticky width was captured already
+         */
+        bool _hasStickyWidthSize = false;
+
+        /*! if true the sticky height was captured already
+         */
+        bool _hasStickyHeightSize = false;
+
+        /*! the remembered sticky width
+         */
+        int32 _stickyWidthSize = 0;
+
+        /*! the remembered sticky height
+         */
+        int32 _stickyHeightSize = 0;
+
         /*! the next node id
          */
         static iaIDGenerator64 _idGenerator;
