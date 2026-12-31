@@ -12,6 +12,7 @@ Changelog                           {#changelog}
 - #463 fixed dirty hierarchy issue
 - #455 clenaed up license information
 - #465 improved widget splitter with sticky flag
+- #452 drop scene graph support
 
 0.46.0
 ------
