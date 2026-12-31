@@ -11,6 +11,7 @@ Changelog                           {#changelog}
 - #462 more unit tests
 - #463 fixed dirty hierarchy issue
 - #455 clenaed up license information
+- #465 improved widget splitter with sticky flag
 
 0.46.0
 ------
