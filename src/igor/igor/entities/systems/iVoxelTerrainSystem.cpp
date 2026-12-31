@@ -358,7 +358,7 @@ namespace igor
         result->_positionInLOD += s_childOffsetPosition[childAddress];
 
         result->_lod = lod;
-        result->_size = static_cast<uint16>(iVoxelBlock::VOXEL_BLOCK_SIZE * (1u << lod));
+        result->_size = iVoxelBlock::VOXEL_BLOCK_SIZE * (1u << lod);
         result->_childAddress = childAddress;
         result->_id = terrain->_nextVoxelBlockID++;
 
@@ -455,6 +455,9 @@ namespace igor
 
     void iVoxelTerrainSystem::collectBlocksToDelete(iVoxelTerrainComponentPtr terrain, iVoxelBlock *currentBlock, std::vector<iVoxelBlock *> &dst)
     {
+        // surviving neighbours have to recompute their neighbour LOD mask, otherwise they keep
+        // stitching towards a block that no longer exists (or miss a transition that is now needed)
+        setNeighboursDirty(terrain, currentBlock);
         detachNeighbours(terrain, currentBlock);
 
         auto foundBlock = terrain->_voxelBlocks[currentBlock->_lod].find(currentBlock->_positionInLOD);
@@ -850,6 +853,41 @@ namespace igor
         }
     }
 
+    bool iVoxelTerrainSystem::isBlockDrawable(iEntityScenePtr scene, const iVoxelBlock *voxelBlock)
+    {
+        if (!voxelBlock->_entityID.isValid())
+        {
+            return false;
+        }
+
+        iEntityPtr blockEntity = scene->getEntity(voxelBlock->_entityID);
+        if (blockEntity == nullptr)
+        {
+            return false;
+        }
+
+        // components of a newly created entity are loaded later, when the scene flushes its queues in the
+        // System stage. Until then the block is not in the octree and the mesh render system cannot draw it.
+        auto meshRender = blockEntity->getComponent<iMeshRenderComponent>();
+        if (meshRender == nullptr ||
+            (meshRender->getState() != iEntityComponentState::Active && meshRender->getState() != iEntityComponentState::Inactive))
+        {
+            return false;
+        }
+
+        if (scene->hasOctree())
+        {
+            auto octree = blockEntity->getComponent<iOctreeComponent>();
+            if (octree == nullptr ||
+                (octree->getState() != iEntityComponentState::Active && octree->getState() != iEntityComponentState::Inactive))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     bool iVoxelTerrainSystem::canShowChildren(iVoxelTerrainComponentPtr terrain, iVoxelBlock *voxelBlock)
     {
         // A block B at LOD k shows children of LOD k-1. Those children touch a leaf two LODs coarser (LOD k+1)
@@ -985,7 +1023,9 @@ namespace igor
 
         const bool isTopLevel = voxelBlock->_lod == terrain->_lowestLOD;
         const bool hasMesh = voxelBlock->_entityID.isValid() && scene->getEntity(voxelBlock->_entityID) != nullptr;
-        const bool isFinished = voxelBlock->_state == iVoxelBlockState::Ready || voxelBlock->_state == iVoxelBlockState::Empty;
+        // finished for display: generated, and if it has a mesh, that mesh can actually be drawn
+        const bool isFinished = (voxelBlock->_state == iVoxelBlockState::Ready || voxelBlock->_state == iVoxelBlockState::Empty) &&
+                                (!hasMesh || isBlockDrawable(scene, voxelBlock));
 
         bool allChildrenFinished = voxelBlock->_children[0] != iVoxelBlock::INVALID_VOXELBLOCKID;
         bool anyChildDrawn = false;
@@ -999,10 +1039,15 @@ namespace igor
             }
 
             const iVoxelBlock *child = childIter->second.get();
-            const bool childFinished =
+            bool childFinished =
                 child->_state == iVoxelBlockState::Ready ||
                 child->_state == iVoxelBlockState::Empty ||
                 (child->_state == iVoxelBlockState::GeneratingMesh && child->_entityID.isValid());
+            // a child whose entity was created in this update is not drawable until its components are loaded
+            if (childFinished && child->_entityID.isValid() && !isBlockDrawable(scene, child))
+            {
+                childFinished = false;
+            }
             if (!childFinished)
             {
                 allChildrenFinished = false;
@@ -1044,7 +1089,12 @@ namespace igor
 
             if (showChildren && !canShowChildren(terrain, voxelBlock))
             {
-                showChildren = false;
+                // the balance check falls back to this block, but if this block cannot be drawn yet and its
+                // children are, keep the children until it can, rather than leaving a gap
+                if (!hasMesh || isBlockDrawable(scene, voxelBlock) || !anyChildDrawn)
+                {
+                    showChildren = false;
+                }
             }
 
             // top-level blocks have no mesh, so they always pass visibility on to their children once possible
@@ -1114,7 +1164,7 @@ namespace igor
                     voxelBlock->_mutationCounter++;
 
                     iaVector3I voxelOffsetToNextLOD(s_childOffsetPosition[voxelBlock->_childAddress]);
-                    voxelOffsetToNextLOD *= 16;
+                    voxelOffsetToNextLOD *= iVoxelBlock::VOXEL_BLOCK_SIZE / 2;
 
                     auto taskData = std::make_shared<iVoxelMeshTaskData>();
                     taskData->_voxelData = new iVoxelData();

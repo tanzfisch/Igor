@@ -145,7 +145,7 @@ void VoxelExample::onGenerateVoxelData(iVoxelBlockInfo *voxelBlockInfo)
                 {
                     density = 1.0;
                 }
-                else if (diff > -2.0)
+                else if (diff > -2.0 * _voxelSize)
                 {
                     density = (diff + 2.0 * _voxelSize) / (4.0 * _voxelSize);
                 }

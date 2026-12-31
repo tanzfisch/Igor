@@ -152,7 +152,7 @@ namespace igor
 
         /*! world size of block
         */
-        uint16 _size = 0;
+        uint32 _size = 0;
 
         /*! current state of the block
         */

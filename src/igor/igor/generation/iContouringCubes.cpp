@@ -131,16 +131,11 @@ namespace igor
         return result;
     }
 
-    void iContouringCubes::addCheckedTriangle(uint32 a, uint32 b, uint32 c, bool keep)
+    void iContouringCubes::addCheckedTriangle(uint32 a, uint32 b, uint32 c)
     {
         if (a != b && b != c && c != a)
         {
-            uint32 triangleIndex = _meshBuilder.addTriangle(a, b, c);
-
-            if (keep)
-            {
-                _trianglesToKeep[0].push_back(triangleIndex);
-            }
+            _meshBuilder.addTriangle(a, b, c);
         }
     }
 
@@ -525,7 +520,7 @@ namespace igor
         }
     }
 
-    void iContouringCubes::generateGeometry(bool keepTriangles, uint32 neighborLODs)
+    void iContouringCubes::generateGeometry(uint32 neighborLODs)
     {
         iaVector3I geometryPosition(_cubePosition._x, _cubePosition._y - 2, _cubePosition._z);
         geometryPosition -= _cubeStartPosition;
@@ -558,11 +553,6 @@ namespace igor
         iaVector3f ad;
         uint32 a, b, c, d;
 
-        uint8 mata;
-        uint8 matb;
-        uint8 matc;
-        uint8 matd;
-        uint32 matKey = 0;
 
         memcpy(_mixedDensity, _density, 27);
 
@@ -689,7 +679,6 @@ namespace igor
 
                 _mixedDensity[24] = _nextLODDensity[22];
                 _mixedDensity[25] = _nextLODDensity[22];
-                _mixedDensity[16] = _nextLODDensity[22];
             }
 
             if ((neighborLODs & HIGHER_NEIGHBOR_LOD_YNEGATIVE) != 0)
@@ -1279,8 +1268,8 @@ namespace igor
                 _meshBuilder.accumulateNormal(c, normalB);
                 _meshBuilder.accumulateNormal(d, normalB);
 
-                addCheckedTriangle(c, b, a, keepTriangles);
-                addCheckedTriangle(d, c, a, keepTriangles);
+                addCheckedTriangle(c, b, a);
+                addCheckedTriangle(d, c, a);
             }
 
             if (!isInside(_mixedDensity[16], _isoLevel))
@@ -1667,8 +1656,8 @@ namespace igor
                 _meshBuilder.accumulateNormal(c, normalB);
                 _meshBuilder.accumulateNormal(a, normalB);
 
-                addCheckedTriangle(c, b, a, keepTriangles);
-                addCheckedTriangle(d, c, a, keepTriangles);
+                addCheckedTriangle(c, b, a);
+                addCheckedTriangle(d, c, a);
             }
 
             if (!isInside(_mixedDensity[22], _isoLevel))
@@ -2055,8 +2044,8 @@ namespace igor
                 _meshBuilder.accumulateNormal(c, normalB);
                 _meshBuilder.accumulateNormal(a, normalB);
 
-                addCheckedTriangle(c, b, a, keepTriangles);
-                addCheckedTriangle(d, c, a, keepTriangles);
+                addCheckedTriangle(c, b, a);
+                addCheckedTriangle(d, c, a);
             }
         }
         else
@@ -2445,8 +2434,8 @@ namespace igor
                 _meshBuilder.accumulateNormal(c, normalB);
                 _meshBuilder.accumulateNormal(a, normalB);
 
-                addCheckedTriangle(a, b, c, keepTriangles);
-                addCheckedTriangle(a, c, d, keepTriangles);
+                addCheckedTriangle(a, b, c);
+                addCheckedTriangle(a, c, d);
             }
 
             if (isInside(_mixedDensity[16], _isoLevel))
@@ -2853,8 +2842,8 @@ namespace igor
                 _meshBuilder.accumulateNormal(c, normalB);
                 _meshBuilder.accumulateNormal(a, normalB);
 
-                addCheckedTriangle(a, b, c, keepTriangles);
-                addCheckedTriangle(a, c, d, keepTriangles);
+                addCheckedTriangle(a, b, c);
+                addCheckedTriangle(a, c, d);
             }
 
             if (isInside(_mixedDensity[22], _isoLevel))
@@ -3241,8 +3230,8 @@ namespace igor
                 _meshBuilder.accumulateNormal(c, normalB);
                 _meshBuilder.accumulateNormal(a, normalB);
 
-                addCheckedTriangle(a, b, c, keepTriangles);
-                addCheckedTriangle(a, c, d, keepTriangles);
+                addCheckedTriangle(a, b, c);
+                addCheckedTriangle(a, c, d);
             }
         }
     }
@@ -3422,10 +3411,7 @@ namespace igor
         iaVector3I currentPosition;
         currentPosition._y = _cubeStartPosition._y;
 
-        bool keepTriangles = false;
-        uint32 nextTriangleIndex = 0;
 
-        _trianglesToKeep.clear();
 
         uint32 LODs = 0;
 
@@ -3502,7 +3488,7 @@ namespace igor
                         LODs &= ~HIGHER_NEIGHBOR_LOD_YPOSITIVE;
                     }
 
-                    generateGeometry(true, LODs);
+                    generateGeometry(LODs);
 
                     y++;
                 } while (y < marchingVolume._y);
@@ -3518,11 +3504,7 @@ namespace igor
 
             _meshBuilder.normalizeNormals();
 
-            for (auto iter : _trianglesToKeep)
-            {
-                result = _meshBuilder.createMesh(iter.second);
-                break;
-            }
+            result = _meshBuilder.createMesh();
         }
 
         return result;

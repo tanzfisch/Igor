@@ -1,0 +1,1433 @@
+// Igor game engine
+// (c) Copyright 2012-2026 by Martin A. Loga
+// see copyright notice in corresponding header file
+
+#include <iaux/test/iaTest.h>
+
+#include <igor/entities/components/iMeshRenderComponent.h>
+#include <igor/entities/components/iOctreeComponent.h>
+#include <igor/entities/components/iSphereComponent.h>
+#include <igor/entities/components/iTransformComponent.h>
+#include <igor/entities/components/iVoxelTerrainComponent.h>
+#include <igor/entities/iEntitySystemModule.h>
+#include <igor/entities/systems/iTransformSystem.h>
+#include <igor/entities/systems/iVoxelTerrainSystem.h>
+#include <igor/resources/config/iConfig.h>
+#include <igor/resources/script/iScriptEngine.h>
+#include <igor/system/iTimer.h>
+#include <igor/threading/iTaskManager.h>
+
+#include <atomic>
+#include <chrono>
+#include <thread>
+
+#include "../common/TestVoxelGenerator.h"
+#include "SystemTestFixture.h"
+
+using namespace igor;
+
+IAUX_TEST(VoxelTerrainTests, HeadlessBlockLifecycle)
+{
+    SystemTestFixture fixture;
+    fixture.start("vt_lifecycle_test", 10000.0);
+    iEntityScenePtr scene = fixture._scene;
+
+    // Create observer entity
+    iEntityPtr observer = scene->createEntity("observer");
+    observer->addComponent(new iTransformComponent(iaVector3d(16.0, 16.0, 16.0)));
+
+    // Create terrain entity
+    TestVoxelGenerator gen;
+    iEntityPtr terrainEntity = scene->createEntity("terrain");
+    terrainEntity->addComponent(new iTransformComponent(iaVector3d(0.0, 0.0, 0.0)));
+    auto terrainComp = terrainEntity->addComponent(new iVoxelTerrainComponent(
+        iVoxelTerrainGenerateDelegate(&gen, &TestVoxelGenerator::generateFlatPlane),
+        iVoxelTerrainPlacePropsDelegate(&gen, &TestVoxelGenerator::onPlaceProps),
+        2,
+        2,
+        iaVector3I(2, 2, 2)));
+    terrainComp->setObserver(observer->getID());
+
+    fixture.createSystem<iTransformSystem>();
+    iVoxelTerrainSystem &terrainSystem = *fixture.createSystem<iVoxelTerrainSystem>();
+
+    // Register entities with systems via scene->addSystem
+    scene->addSystem(iTransformSystem::getTypeName());
+    scene->addSystem(iVoxelTerrainSystem::getTypeName());
+
+    iEntitySceneUpdateContext updCtx{iaTime::getNow(), iEntitySystemStage::Update, scene, nullptr};
+
+    // Wait for background voxel + mesh generation tasks to finish and create block entities
+    bool hasBlockWithMesh = false;
+    for (int i = 0; i < 200; ++i)
+    {
+        fixture.frame();
+
+        for (auto child : terrainEntity->getChildren())
+        {
+            auto meshRender = child->getComponent<iMeshRenderComponent>();
+            if (meshRender != nullptr && !meshRender->getMeshReferences().empty())
+            {
+                hasBlockWithMesh = true;
+                IAUX_EXPECT_TRUE(child->getComponent<iTransformComponent>() != nullptr);
+                IAUX_EXPECT_TRUE(child->getComponent<iSphereComponent>() != nullptr);
+                IAUX_EXPECT_TRUE(child->getComponent<iOctreeComponent>() != nullptr);
+                break;
+            }
+        }
+
+        if (hasBlockWithMesh && gen._propsCount.load() > 0)
+        {
+            break;
+        }
+
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    }
+
+    IAUX_EXPECT_TRUE(gen._generateCount.load() > 0);
+    IAUX_EXPECT_TRUE(hasBlockWithMesh);
+    IAUX_EXPECT_TRUE(gen._propsCount.load() > 0);
+    IAUX_EXPECT_TRUE(gen._lastPropsTerrainID == terrainEntity->getID());
+    IAUX_EXPECT_TRUE(gen._lastPropsSceneID == scene->getID());
+
+    // Check voxel density queries
+    IAUX_EXPECT_EQUAL(terrainComp->getVoxelDensity(iaVector3I(16, 4, 16)), 255);
+    IAUX_EXPECT_EQUAL(terrainComp->getVoxelDensity(iaVector3I(16, 20, 16)), 0);
+
+    // Check raycast hits the flat plane around y=9
+    iaVector3I outside, inside;
+    const bool hit = terrainComp->castRay(iaVector3I(16, 25, 16), iaVector3I(16, 2, 16), outside, inside);
+    IAUX_EXPECT_TRUE(hit);
+    IAUX_EXPECT_TRUE(inside._y < 10);
+    IAUX_EXPECT_TRUE(outside._y >= 10);
+
+    // Check voxel modification (carve a sphere at (16, 5, 16) with radius 4 to density 0)
+    terrainComp->modify(iaSphereI(iaVector3I(16, 5, 16), 4), 0);
+    for (int i = 0; i < 20; ++i)
+    {
+        fixture.flush();
+        terrainSystem.updateScene(updCtx);
+        if (terrainComp->getVoxelDensity(iaVector3I(16, 5, 16)) == 0)
+        {
+            break;
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(5));
+    }
+    IAUX_EXPECT_EQUAL(terrainComp->getVoxelDensity(iaVector3I(16, 5, 16)), 0);
+
+    // Clean up
+    fixture.stop();
+}
+
+// ---------------------------------------------------------------------------
+// clipmap ring LOD tests
+// ---------------------------------------------------------------------------
+
+#include <igor/resources/mesh/iMesh.h>
+
+#include <map>
+#include <set>
+
+namespace
+{
+
+    struct VoxelBlocksMapTag
+    {
+        typedef std::unordered_map<uint64, std::unique_ptr<iVoxelBlock>> iVoxelTerrainComponent::*type;
+        friend type get(VoxelBlocksMapTag);
+    };
+
+    template struct SystemTestAccess<VoxelBlocksMapTag, &iVoxelTerrainComponent::_voxelBlocksMap>;
+
+    /*! rolling heightfield generator similar to 05_Voxels (without caves)
+    */
+    struct RingHeightfieldGenerator
+    {
+        std::atomic<int32> _generateCount{0};
+
+        static float64 height(float64 x, float64 z)
+        {
+            return 40.0 + 18.0 * std::sin(x * 0.021) * std::cos(z * 0.017) + 7.0 * std::sin(z * 0.05 + x * 0.013);
+        }
+
+        void generate(iVoxelBlockInfo *voxelBlockInfo)
+        {
+            _generateCount++;
+
+            const uint32 lodFactor = 1u << voxelBlockInfo->_lod;
+            iVoxelData *voxelData = voxelBlockInfo->_voxelData;
+            const iaVector3I offset = voxelBlockInfo->_positionInLOD * (iVoxelBlock::VOXEL_BLOCK_SIZE * static_cast<int64>(lodFactor));
+            const iaVector3f &lodOffset = voxelBlockInfo->_lodOffset;
+            const uint64 size = voxelBlockInfo->_size;
+
+            voxelData->setClearValue(0);
+            voxelData->initData(size, size, size);
+
+            bool hasSolid = false;
+            bool hasAir = false;
+
+            for (int64 x = 0; x < static_cast<int64>(size); ++x)
+            {
+                for (int64 z = 0; z < static_cast<int64>(size); ++z)
+                {
+                    const float64 worldX = x * static_cast<float64>(lodFactor) + offset._x + lodOffset._x;
+                    const float64 worldZ = z * static_cast<float64>(lodFactor) + offset._z + lodOffset._z;
+                    const float64 terrainHeight = height(worldX, worldZ);
+
+                    for (int64 y = 0; y < static_cast<int64>(size); ++y)
+                    {
+                        const float64 worldY = y * static_cast<float64>(lodFactor) + offset._y + lodOffset._y;
+                        const float64 diff = terrainHeight - worldY;
+                        float64 density = 0.0;
+                        if (diff > 2.0)
+                        {
+                            density = 1.0;
+                        }
+                        else if (diff > -2.0)
+                        {
+                            density = (diff + 2.0) * 0.25;
+                        }
+
+                        if (density > 0.0)
+                        {
+                            voxelData->setVoxelDensity(iaVector3I(x, y, z), static_cast<uint8>(std::min(density, 1.0) * 254.0) + 1);
+                            hasSolid = true;
+                        }
+                        else
+                        {
+                            hasAir = true;
+                        }
+                    }
+                }
+            }
+
+            voxelBlockInfo->_transition = hasSolid && hasAir;
+        }
+    };
+
+    /*! headless terrain fixture for ring LOD tests
+    */
+    struct RingTerrainFixture : SystemTestFixture
+    {
+        iEntityPtr _observer = nullptr;
+        iEntityPtr _terrainEntity = nullptr;
+        iVoxelTerrainComponentPtr _terrain = nullptr;
+        RingHeightfieldGenerator _generator;
+        iTransformSystem *_transformSystem = nullptr;
+        iVoxelTerrainSystem *_terrainSystem = nullptr;
+        iaVector3I _bounds;
+
+        void start(uint32 lodCount, uint32 ringOrSetup, const iaVector3I &bounds, const iaVector3d &observerPosition)
+        {
+            _bounds = bounds;
+            SystemTestFixture::start("vt_ring_test", 100000.0);
+            _transformSystem = createSystem<iTransformSystem>();
+            _terrainSystem = createSystem<iVoxelTerrainSystem>();
+
+            _observer = _scene->createEntity("observer");
+            _observer->addComponent(new iTransformComponent(observerPosition));
+
+            _terrainEntity = _scene->createEntity("terrain");
+            _terrainEntity->addComponent(new iTransformComponent(iaVector3d(0.0, 0.0, 0.0)));
+            _terrain = _terrainEntity->addComponent(new iVoxelTerrainComponent(
+                iVoxelTerrainGenerateDelegate(&_generator, &RingHeightfieldGenerator::generate),
+                iVoxelTerrainPlacePropsDelegate(),
+                lodCount,
+                ringOrSetup,
+                bounds));
+            _terrain->setObserver(_observer->getID());
+
+            _scene->addSystem(iTransformSystem::getTypeName());
+            _scene->addSystem(iVoxelTerrainSystem::getTypeName());
+        }
+
+        void moveObserver(const iaVector3d &position)
+        {
+            _observer->getComponent<iTransformComponent>()->setPosition(position);
+        }
+
+        void stop()
+        {
+            SystemTestFixture::stop();
+            _terrainSystem = nullptr;
+            _transformSystem = nullptr;
+        }
+
+        const std::unordered_map<uint64, std::unique_ptr<iVoxelBlock>> &blocks() const
+        {
+            return _terrain->*get(VoxelBlocksMapTag());
+        }
+
+        /*! a leaf of the currently displayed LOD selection
+        */
+        struct Leaf
+        {
+            const iVoxelBlock *_block = nullptr;
+            iaVector3d _min;
+            iaVector3d _max;
+            iMeshPtr _mesh;
+        };
+
+        static bool isDrawn(iEntityScenePtr scene, const iVoxelBlock *block)
+        {
+            if (!block->_entityID.isValid())
+            {
+                return false;
+            }
+            iEntityPtr entity = scene->getEntity(block->_entityID);
+            return entity != nullptr && entity->isLocallyActive();
+        }
+
+        static iMeshPtr meshOf(iEntityScenePtr scene, const iVoxelBlock *block)
+        {
+            if (!block->_entityID.isValid())
+            {
+                return nullptr;
+            }
+            iEntityPtr entity = scene->getEntity(block->_entityID);
+            if (entity == nullptr)
+            {
+                return nullptr;
+            }
+            auto meshRender = entity->getComponent<iMeshRenderComponent>();
+            if (meshRender == nullptr || meshRender->getMeshReferences().empty())
+            {
+                return nullptr;
+            }
+            return meshRender->getMeshReferences()[0]._mesh;
+        }
+
+        bool subtreeHasDrawn(const iVoxelBlock *block) const
+        {
+            if (isDrawn(_scene, block))
+            {
+                return true;
+            }
+            const auto &map = blocks();
+            for (int i = 0; i < 8; ++i)
+            {
+                auto child = map.find(block->_children[i]);
+                if (child != map.end() && subtreeHasDrawn(child->second.get()))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        void collectLeaves(const iVoxelBlock *block, std::vector<Leaf> &leaves) const
+        {
+            const auto &map = blocks();
+            bool childDrawn = false;
+            for (int i = 0; i < 8; ++i)
+            {
+                auto child = map.find(block->_children[i]);
+                if (child != map.end() && subtreeHasDrawn(child->second.get()))
+                {
+                    childDrawn = true;
+                }
+            }
+
+            if (block->_childrenShown || childDrawn)
+            {
+                for (int i = 0; i < 8; ++i)
+                {
+                    auto child = map.find(block->_children[i]);
+                    if (child != map.end())
+                    {
+                        collectLeaves(child->second.get(), leaves);
+                    }
+                }
+                return;
+            }
+
+            const bool isTopLevel = block->_parent == iVoxelBlock::INVALID_VOXELBLOCKID;
+            if (isDrawn(_scene, block) || block->_state == iVoxelBlockState::Empty ||
+                (!isTopLevel && block->_state == iVoxelBlockState::Ready && !block->_entityID.isValid()))
+            {
+                Leaf leaf;
+                leaf._block = block;
+                const float64 size = static_cast<float64>(block->_size);
+                leaf._min.set(block->_positionInLOD._x * size, block->_positionInLOD._y * size, block->_positionInLOD._z * size);
+                leaf._max = leaf._min + iaVector3d(size, size, size);
+                leaf._mesh = meshOf(_scene, block);
+                leaves.push_back(leaf);
+                return;
+            }
+
+            // nothing drawn here: descend into existing children so partially loaded subtrees are still inspected
+            bool hasChildren = false;
+            for (int i = 0; i < 8; ++i)
+            {
+                auto child = map.find(block->_children[i]);
+                if (child != map.end())
+                {
+                    hasChildren = true;
+                    collectLeaves(child->second.get(), leaves);
+                }
+            }
+            (void)hasChildren;
+        }
+
+        std::vector<Leaf> leaves() const
+        {
+            std::vector<Leaf> result;
+            const auto &map = blocks();
+            for (const auto &pair : map)
+            {
+                if (pair.second->_parent == iVoxelBlock::INVALID_VOXELBLOCKID)
+                {
+                    collectLeaves(pair.second.get(), result);
+                }
+            }
+            return result;
+        }
+
+        /*! runs updates until the leaf selection and generation count stay unchanged for a while
+        */
+        void settle()
+        {
+            std::string last;
+            int stable = 0;
+            for (int i = 0; i < 3000 && stable < 40; ++i)
+            {
+                frame(true);
+                std::string signature = std::to_string(_generator._generateCount.load()) + ":" + std::to_string(blocks().size());
+                for (const auto &leaf : leaves())
+                {
+                    signature += "|" + std::to_string(leaf._block->_id) + (leaf._mesh ? "m" : "-");
+                }
+                for (const auto &pair : blocks())
+                {
+                    signature += "," + std::to_string(static_cast<int>(pair.second->_state)) + std::to_string(pair.second->_neighboursLOD);
+                }
+                if (signature == last)
+                {
+                    stable++;
+                }
+                else
+                {
+                    stable = 0;
+                    last = signature;
+                }
+            }
+        }
+    };
+
+    bool boxesTouch(const RingTerrainFixture::Leaf &a, const RingTerrainFixture::Leaf &b)
+    {
+        const float64 eps = 1e-6;
+        return a._min._x <= b._max._x + eps && b._min._x <= a._max._x + eps &&
+               a._min._y <= b._max._y + eps && b._min._y <= a._max._y + eps &&
+               a._min._z <= b._max._z + eps && b._min._z <= a._max._z + eps;
+    }
+
+    int lodDifference(const RingTerrainFixture::Leaf &a, const RingTerrainFixture::Leaf &b)
+    {
+        return std::abs(static_cast<int>(a._block->_lod) - static_cast<int>(b._block->_lod));
+    }
+
+    /*! counts touching leaf pairs more than one LOD apart
+    */
+    int countTwoLevelAdjacencies(const std::vector<RingTerrainFixture::Leaf> &leaves)
+    {
+        int count = 0;
+        for (size_t i = 0; i < leaves.size(); ++i)
+        {
+            for (size_t j = i + 1; j < leaves.size(); ++j)
+            {
+                if (leaves[i]._block->_state == iVoxelBlockState::Empty ||
+                    leaves[j]._block->_state == iVoxelBlockState::Empty)
+                {
+                    continue;
+                }
+                if (lodDifference(leaves[i], leaves[j]) > 1 && boxesTouch(leaves[i], leaves[j]))
+                {
+                    count++;
+                }
+            }
+        }
+        return count;
+    }
+
+    struct CoverageResult
+    {
+        int _holes = 0;
+        int _overlaps = 0;
+        int _cells = 0;
+    };
+
+    /*! checks that the leaves tile the bounded region by enumerating LOD 0 block cells
+    */
+    CoverageResult checkCoverage(const std::vector<RingTerrainFixture::Leaf> &leaves, uint32 lowestLOD, const iaVector3I &bounds)
+    {
+        CoverageResult result;
+        const int64 lowestSize = static_cast<int64>(iVoxelBlock::VOXEL_BLOCK_SIZE) << lowestLOD;
+        const int64 cell = iVoxelBlock::VOXEL_BLOCK_SIZE;
+        for (int64 x = 0; x < bounds._x * lowestSize; x += cell)
+        {
+            for (int64 y = 0; y < bounds._y * lowestSize; y += cell)
+            {
+                for (int64 z = 0; z < bounds._z * lowestSize; z += cell)
+                {
+                    const iaVector3d center(x + cell * 0.5, y + cell * 0.5, z + cell * 0.5);
+                    int hits = 0;
+                    for (const auto &leaf : leaves)
+                    {
+                        if (center._x > leaf._min._x && center._x < leaf._max._x &&
+                            center._y > leaf._min._y && center._y < leaf._max._y &&
+                            center._z > leaf._min._z && center._z < leaf._max._z)
+                        {
+                            hits++;
+                        }
+                    }
+                    result._cells++;
+                    if (hits == 0)
+                    {
+                        result._holes++;
+                    }
+                    else if (hits > 1)
+                    {
+                        result._overlaps++;
+                    }
+                }
+            }
+        }
+        return result;
+    }
+
+    struct Tri
+    {
+        iaVector3d _a, _b, _c;
+    };
+
+    std::vector<Tri> worldTriangles(const RingTerrainFixture::Leaf &leaf)
+    {
+        std::vector<Tri> result;
+        if (leaf._mesh == nullptr || !leaf._mesh->hasRawData())
+        {
+            return result;
+        }
+        void *indexData = nullptr;
+        void *vertexData = nullptr;
+        uint32 indexSize = 0;
+        uint32 vertexSize = 0;
+        leaf._mesh->getRawData(indexData, indexSize, vertexData, vertexSize);
+        const uint32 stride = leaf._mesh->getLayout().getStride() / sizeof(float32);
+        const float32 *vertices = static_cast<const float32 *>(vertexData);
+        const uint32 *indices = static_cast<const uint32 *>(indexData);
+        const uint32 indexCount = leaf._mesh->getIndexCount();
+        auto vertex = [&](uint32 i) {
+            return iaVector3d(vertices[i * stride] + leaf._min._x, vertices[i * stride + 1] + leaf._min._y, vertices[i * stride + 2] + leaf._min._z);
+        };
+        for (uint32 i = 0; i + 2 < indexCount; i += 3)
+        {
+            result.push_back({vertex(indices[i]), vertex(indices[i + 1]), vertex(indices[i + 2])});
+        }
+        return result;
+    }
+
+    std::vector<iaVector3d> worldVertices(const RingTerrainFixture::Leaf &leaf)
+    {
+        std::vector<iaVector3d> result;
+        if (leaf._mesh == nullptr || !leaf._mesh->hasRawData())
+        {
+            return result;
+        }
+        void *indexData = nullptr;
+        void *vertexData = nullptr;
+        uint32 indexSize = 0;
+        uint32 vertexSize = 0;
+        leaf._mesh->getRawData(indexData, indexSize, vertexData, vertexSize);
+        const uint32 stride = leaf._mesh->getLayout().getStride() / sizeof(float32);
+        const float32 *vertices = static_cast<const float32 *>(vertexData);
+        for (uint32 i = 0; i < leaf._mesh->getVertexCount(); ++i)
+        {
+            result.push_back(iaVector3d(vertices[i * stride] + leaf._min._x, vertices[i * stride + 1] + leaf._min._y, vertices[i * stride + 2] + leaf._min._z));
+        }
+        return result;
+    }
+
+    float64 pointTriangleDistance(const iaVector3d &p, const Tri &t)
+    {
+        // Christer Ericson, Real-Time Collision Detection, closest point on triangle
+        const iaVector3d ab = t._b - t._a;
+        const iaVector3d ac = t._c - t._a;
+        const iaVector3d ap = p - t._a;
+        const float64 d1 = ab.dot(ap);
+        const float64 d2 = ac.dot(ap);
+        if (d1 <= 0.0 && d2 <= 0.0)
+        {
+            return p.distance(t._a);
+        }
+        const iaVector3d bp = p - t._b;
+        const float64 d3 = ab.dot(bp);
+        const float64 d4 = ac.dot(bp);
+        if (d3 >= 0.0 && d4 <= d3)
+        {
+            return p.distance(t._b);
+        }
+        const float64 vc = d1 * d4 - d3 * d2;
+        if (vc <= 0.0 && d1 >= 0.0 && d3 <= 0.0)
+        {
+            const float64 v = d1 / (d1 - d3);
+            return p.distance(t._a + ab * v);
+        }
+        const iaVector3d cp = p - t._c;
+        const float64 d5 = ab.dot(cp);
+        const float64 d6 = ac.dot(cp);
+        if (d6 >= 0.0 && d5 <= d6)
+        {
+            return p.distance(t._c);
+        }
+        const float64 vb = d5 * d2 - d1 * d6;
+        if (vb <= 0.0 && d2 >= 0.0 && d6 <= 0.0)
+        {
+            const float64 w = d2 / (d2 - d6);
+            return p.distance(t._a + ac * w);
+        }
+        const float64 va = d3 * d6 - d5 * d4;
+        if (va <= 0.0 && (d4 - d3) >= 0.0 && (d5 - d6) >= 0.0)
+        {
+            const float64 w = (d4 - d3) / ((d4 - d3) + (d5 - d6));
+            return p.distance(t._b + (t._c - t._b) * w);
+        }
+        const float64 denom = 1.0 / (va + vb + vc);
+        const float64 v = vb * denom;
+        const float64 w = vc * denom;
+        return p.distance(t._a + ab * v + ac * w);
+    }
+
+    float64 distanceToMesh(const iaVector3d &p, const std::vector<Tri> &tris)
+    {
+        float64 best = 1e30;
+        for (const auto &tri : tris)
+        {
+            best = std::min(best, pointTriangleDistance(p, tri));
+        }
+        return best;
+    }
+
+    struct SeamResult
+    {
+        int _pairs = 0;
+        int _missingMaskPairs = 0;
+        int _checkedVertices = 0;
+        int _failingVertices = 0;
+        int _posChecked = 0;
+        int _posFail = 0;
+        int _negChecked = 0;
+        int _negFail = 0;
+        float64 _posMax = 0.0;
+        float64 _negMax = 0.0;
+        float64 _maxDistance = 0.0;
+    };
+
+    /*! returns world-space vertices that lie on open boundary edges (edges used by only one triangle) of a leaf's mesh
+    */
+    std::vector<iaVector3d> worldBoundaryVertices(const RingTerrainFixture::Leaf &leaf)
+    {
+        std::vector<iaVector3d> result;
+        if (leaf._mesh == nullptr || !leaf._mesh->hasRawData())
+        {
+            return result;
+        }
+        void *indexData = nullptr;
+        void *vertexData = nullptr;
+        uint32 indexSize = 0;
+        uint32 vertexSize = 0;
+        leaf._mesh->getRawData(indexData, indexSize, vertexData, vertexSize);
+        const uint32 stride = leaf._mesh->getLayout().getStride() / sizeof(float32);
+        const float32 *vertices = static_cast<const float32 *>(vertexData);
+        const uint32 *indices = static_cast<const uint32 *>(indexData);
+        const uint32 indexCount = leaf._mesh->getIndexCount();
+
+        std::map<std::pair<uint32, uint32>, int> edgeCount;
+        auto addEdge = [&](uint32 i0, uint32 i1) {
+            if (i0 > i1)
+            {
+                std::swap(i0, i1);
+            }
+            edgeCount[{i0, i1}]++;
+        };
+        for (uint32 i = 0; i + 2 < indexCount; i += 3)
+        {
+            addEdge(indices[i], indices[i + 1]);
+            addEdge(indices[i + 1], indices[i + 2]);
+            addEdge(indices[i + 2], indices[i]);
+        }
+
+        std::set<uint32> boundaryVerts;
+        for (const auto &pair : edgeCount)
+        {
+            if (pair.second == 1)
+            {
+                boundaryVerts.insert(pair.first.first);
+                boundaryVerts.insert(pair.first.second);
+            }
+        }
+
+        result.reserve(boundaryVerts.size());
+        for (uint32 i : boundaryVerts)
+        {
+            result.push_back(iaVector3d(vertices[i * stride] + leaf._min._x,
+                                        vertices[i * stride + 1] + leaf._min._y,
+                                        vertices[i * stride + 2] + leaf._min._z));
+        }
+        return result;
+    }
+
+    /*! checks every pair of visible leaves of different LOD sharing a face:
+    - verifies that the fine block has the matching HIGHER_NEIGHBOR_LOD_* transition bit set
+    - verifies that coarse open-boundary vertices on the shared face lie on the fine mesh
+    */
+    SeamResult checkSeams(const std::vector<RingTerrainFixture::Leaf> &leaves)
+    {
+        SeamResult result;
+        const float64 tolerance = 0.05;
+        // bit masks matching iContouringCubes: X+ 0x20, X- 0x10, Y+ 0x08, Y- 0x04, Z+ 0x02, Z- 0x01
+        static const uint8 posMask[3] = {0x20, 0x08, 0x02};
+        static const uint8 negMask[3] = {0x10, 0x04, 0x01};
+
+        for (size_t i = 0; i < leaves.size(); ++i)
+        {
+            for (size_t j = i + 1; j < leaves.size(); ++j)
+            {
+                const auto &a = leaves[i];
+                const auto &b = leaves[j];
+                if (a._block->_lod == b._block->_lod || a._mesh == nullptr || b._mesh == nullptr)
+                {
+                    continue;
+                }
+
+                const auto &fine = a._block->_lod < b._block->_lod ? a : b;
+                const auto &coarse = a._block->_lod < b._block->_lod ? b : a;
+                const float64 coarseScale = static_cast<float64>(1u << coarse._block->_lod);
+                const float64 coarseOffset = coarse._block->_lod > 0 ? -(0.5 * coarseScale - 0.5) : 0.0;
+
+                for (int axis = 0; axis < 3; ++axis)
+                {
+                    float64 plane = 0.0;
+                    bool fineOnNeg = false;
+                    bool shared = false;
+                    if (std::abs(fine._max[axis] - coarse._min[axis]) < 1e-6)
+                    {
+                        plane = fine._max[axis];
+                        fineOnNeg = true;
+                        shared = true;
+                    }
+                    else if (std::abs(coarse._max[axis] - fine._min[axis]) < 1e-6)
+                    {
+                        plane = coarse._max[axis];
+                        fineOnNeg = false;
+                        shared = true;
+                    }
+                    if (!shared)
+                    {
+                        continue;
+                    }
+
+                    const int u = (axis + 1) % 3;
+                    const int v = (axis + 2) % 3;
+                    const float64 u0 = std::max(fine._min[u], coarse._min[u]);
+                    const float64 u1 = std::min(fine._max[u], coarse._max[u]);
+                    const float64 v0 = std::max(fine._min[v], coarse._min[v]);
+                    const float64 v1 = std::min(fine._max[v], coarse._max[v]);
+                    if (u1 - u0 <= 1e-6 || v1 - v0 <= 1e-6)
+                    {
+                        continue;
+                    }
+
+                    result._pairs++;
+                    const uint8 requiredBit = fineOnNeg ? posMask[axis] : negMask[axis];
+                    if ((fine._block->_neighboursLOD & requiredBit) == 0)
+                    {
+                        result._missingMaskPairs++;
+                    }
+
+                    const auto fineTris = worldTriangles(fine);
+                    const float64 inset = coarseScale;
+
+                    for (const auto &p : worldBoundaryVertices(coarse))
+                    {
+                        if (fineOnNeg)
+                        {
+                            if (p[axis] > plane + coarseOffset + coarseScale - 1e-4)
+                            {
+                                continue;
+                            }
+                        }
+                        else
+                        {
+                            if (p[axis] < plane + coarseOffset + 1e-4)
+                            {
+                                continue;
+                            }
+                        }
+                        if (p[u] < u0 + inset || p[u] > u1 - inset || p[v] < v0 + inset || p[v] > v1 - inset)
+                        {
+                            continue;
+                        }
+                        const float64 d = distanceToMesh(p, fineTris);
+                        result._checkedVertices++;
+                        result._maxDistance = std::max(result._maxDistance, d);
+                        if (fineOnNeg)
+                        {
+                            result._posChecked++;
+                            result._posMax = std::max(result._posMax, d);
+                            if (d > tolerance)
+                            {
+                                result._posFail++;
+                                result._failingVertices++;
+                            }
+                        }
+                        else
+                        {
+                            result._negChecked++;
+                            result._negMax = std::max(result._negMax, d);
+                            if (d > tolerance)
+                            {
+                                result._negFail++;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        return result;
+    }
+
+    std::map<uint32, int> countLeavesPerLOD(const std::vector<RingTerrainFixture::Leaf> &leaves)
+    {
+        std::map<uint32, int> result;
+        for (const auto &leaf : leaves)
+        {
+            result[leaf._block->_lod]++;
+        }
+        return result;
+    }
+
+    std::string formatCounts(const std::map<uint32, int> &counts)
+    {
+        std::string result;
+        for (const auto &pair : counts)
+        {
+            result += " lod" + std::to_string(pair.first) + "=" + std::to_string(pair.second);
+        }
+        return result;
+    }
+
+    /*! sorted "lod:x:y:z" keys of the currently displayed leaves
+    */
+    std::vector<std::string> voxelSizeLeafKeys(const RingTerrainFixture &fixture)
+    {
+        std::vector<std::string> keys;
+        for (const auto &leaf : fixture.leaves())
+        {
+            keys.push_back(std::to_string(leaf._block->_lod) + ":" +
+                           std::to_string(leaf._block->_positionInLOD._x) + ":" +
+                           std::to_string(leaf._block->_positionInLOD._y) + ":" +
+                           std::to_string(leaf._block->_positionInLOD._z));
+        }
+        std::sort(keys.begin(), keys.end());
+        return keys;
+    }
+
+    struct VoxelSizeRun
+    {
+        std::vector<std::string> _leafKeys;
+        int _drawnBlocks = 0;
+        int _misplacedBlocks = 0;
+        int _wrongScaleBlocks = 0;
+        int _wrongSphereBlocks = 0;
+        float64 _maxPositionError = 0.0;
+    };
+
+    /*! settles a terrain with the given voxel size and checks the world placement of its drawn block entities
+    */
+    VoxelSizeRun runVoxelSizeTerrain(int32 voxelSizeExponent, const iaVector3d &observerPosition)
+    {
+        VoxelSizeRun result;
+        RingTerrainFixture fixture;
+        fixture.start(4, 1, iaVector3I(6, 2, 6), observerPosition);
+        fixture._terrain->setVoxelSizeExponent(voxelSizeExponent);
+        const float64 voxelSize = std::ldexp(1.0, voxelSizeExponent);
+        fixture.settle();
+
+        result._leafKeys = voxelSizeLeafKeys(fixture);
+
+        for (const auto &pair : fixture.blocks())
+        {
+            const iVoxelBlock *block = pair.second.get();
+            if (!RingTerrainFixture::isDrawn(fixture._scene, block))
+            {
+                continue;
+            }
+
+            iEntityPtr entity = fixture._scene->getEntity(block->_entityID);
+            auto transform = entity->getComponent<iTransformComponent>();
+            auto sphere = entity->getComponent<iSphereComponent>();
+            if (transform == nullptr || sphere == nullptr)
+            {
+                result._misplacedBlocks++;
+                continue;
+            }
+
+            result._drawnBlocks++;
+
+            const float64 blockSize = static_cast<float64>(block->_size);
+            const iaVector3d expectedMin(block->_positionInLOD._x * blockSize * voxelSize,
+                                         block->_positionInLOD._y * blockSize * voxelSize,
+                                         block->_positionInLOD._z * blockSize * voxelSize);
+            const iaVector3d worldMin = transform->getWorldPosition();
+            const float64 positionError = std::max(std::fabs(worldMin._x - expectedMin._x),
+                                                   std::max(std::fabs(worldMin._y - expectedMin._y),
+                                                            std::fabs(worldMin._z - expectedMin._z)));
+            result._maxPositionError = std::max(result._maxPositionError, positionError);
+            if (positionError > 1e-9)
+            {
+                result._misplacedBlocks++;
+            }
+
+            const iaVector3d worldScale = transform->getWorldScale();
+            if (std::fabs(worldScale._x - voxelSize) > 1e-9 ||
+                std::fabs(worldScale._y - voxelSize) > 1e-9 ||
+                std::fabs(worldScale._z - voxelSize) > 1e-9)
+            {
+                result._wrongScaleBlocks++;
+            }
+
+            // the octree stores the sphere in world units: offset and radius must be scaled like the block
+            const iaVector3d offset = sphere->getOffset();
+            const float64 expectedHalf = blockSize * voxelSize * 0.5;
+            if (std::fabs(sphere->getRadius() - blockSize * voxelSize * 0.9) > 1e-9 ||
+                std::fabs(offset._x - expectedHalf) > 1e-9 ||
+                std::fabs(offset._y - expectedHalf) > 1e-9 ||
+                std::fabs(offset._z - expectedHalf) > 1e-9)
+            {
+                result._wrongSphereBlocks++;
+            }
+        }
+
+        fixture.stop();
+        return result;
+    }
+} // namespace
+
+IAUX_TEST(VoxelTerrainTests, VoxelSizeScalesBlocksAndLODSelection)
+{
+    const iaVector3d observer(300.0, 60.0, 300.0);
+    const VoxelSizeRun unit = runVoxelSizeTerrain(0, observer);
+
+    IAUX_EXPECT_TRUE(unit._leafKeys.size() > 0);
+    IAUX_EXPECT_TRUE(unit._drawnBlocks > 0);
+    IAUX_EXPECT_EQUAL(unit._misplacedBlocks, 0);
+    IAUX_EXPECT_EQUAL(unit._wrongScaleBlocks, 0);
+    IAUX_EXPECT_EQUAL(unit._wrongSphereBlocks, 0);
+
+    // exponents 1 (size 2), -1 (size 1/2) and -5 (size 1/32)
+    for (const int32 exponent : {1, -1, -5})
+    {
+        const float64 voxelSize = std::ldexp(1.0, exponent);
+        const VoxelSizeRun scaled = runVoxelSizeTerrain(exponent, observer * voxelSize);
+        const VoxelSizeRun unscaledObserver = runVoxelSizeTerrain(exponent, observer);
+
+        con_info("[voxel size] exponent " << exponent << " (size " << voxelSize << ") unit leaves=" << unit._leafKeys.size()
+                                          << " drawn=" << unit._drawnBlocks
+                                          << " | scaled leaves=" << scaled._leafKeys.size() << " drawn=" << scaled._drawnBlocks
+                                          << " misplaced=" << scaled._misplacedBlocks << " wrongScale=" << scaled._wrongScaleBlocks
+                                          << " wrongSphere=" << scaled._wrongSphereBlocks << " maxPosError=" << scaled._maxPositionError
+                                          << " | same observer leaves=" << unscaledObserver._leafKeys.size());
+
+        // an observer at P * size selects the same blocks as an observer at P with voxel size 1
+        IAUX_EXPECT_TRUE(scaled._leafKeys == unit._leafKeys);
+        // ... while an observer at P with another voxel size sees the terrain from a different distance in voxels
+        IAUX_EXPECT_TRUE(unscaledObserver._leafKeys != unit._leafKeys);
+
+        IAUX_EXPECT_TRUE(scaled._drawnBlocks > 0);
+        IAUX_EXPECT_EQUAL(scaled._misplacedBlocks, 0);
+        IAUX_EXPECT_EQUAL(scaled._wrongScaleBlocks, 0);
+        IAUX_EXPECT_EQUAL(scaled._wrongSphereBlocks, 0);
+    }
+}
+
+/*! checks settled ring selection at several observer positions
+
+\param ringRadius clipmap ring radius
+\param label label for printed summary
+*/
+static int runRingSelectionTest(uint32 ringRadius, const char *label)
+{
+    int failures = 0;
+    const iaVector3I bounds(6, 2, 6);
+    const uint32 lodCount = 4;
+    RingTerrainFixture fixture;
+    fixture.start(lodCount, ringRadius, bounds, iaVector3d(300.0, 60.0, 300.0));
+
+    const std::vector<iaVector3d> positions = {
+        iaVector3d(300.0, 60.0, 300.0),
+        iaVector3d(255.0, 60.0, 300.0),
+        iaVector3d(256.5, 60.0, 257.0),
+        iaVector3d(420.0, 60.0, 130.0),
+        iaVector3d(97.0, 60.0, 640.0),
+        iaVector3d(513.0, 60.0, 512.0),
+        iaVector3d(760.0, 60.0, 760.0)};
+
+    // With hysteresis (+1), at most (2 * (R + 1) + 1) blocks per axis are refined at any LOD k+1,
+    // bounding the number of leaves at LOD k.
+    const int maxRefinedPerAxis = 2 * static_cast<int>(ringRadius + 1) + 1;
+    const int maxLeavesPerLOD = 8 * maxRefinedPerAxis * maxRefinedPerAxis * maxRefinedPerAxis;
+    std::map<uint32, int> pos1Counts;
+
+    for (size_t p = 0; p < positions.size(); ++p)
+    {
+        fixture.moveObserver(positions[p]);
+        fixture.settle();
+
+        const auto leaves = fixture.leaves();
+        const int twoLevel = countTwoLevelAdjacencies(leaves);
+        const CoverageResult coverage = checkCoverage(leaves, lodCount - 1, bounds);
+        const SeamResult seams = checkSeams(leaves);
+        const auto counts = countLeavesPerLOD(leaves);
+
+        con_info("[ring " << label << "] pos " << p << " leaves=" << leaves.size()
+                          << " twoLevel=" << twoLevel << " holes=" << coverage._holes
+                          << " overlaps=" << coverage._overlaps << " seamPairs=" << seams._pairs
+                          << " missMask=" << seams._missingMaskPairs
+                          << " seamFail=" << seams._failingVertices << "/" << seams._posChecked
+                          << " seamMax=" << seams._posMax << formatCounts(counts).c_str());
+
+        if (twoLevel != 0)
+        {
+            failures++;
+        }
+        if (coverage._holes != 0)
+        {
+            failures++;
+        }
+        if (coverage._overlaps != 0)
+        {
+            failures++;
+        }
+        if (seams._pairs <= 0)
+        {
+            failures++;
+        }
+        if (seams._missingMaskPairs != 0)
+        {
+            failures++;
+        }
+        if (seams._posChecked <= 0 || seams._negChecked <= 0)
+        {
+            failures++;
+        }
+        if (seams._failingVertices != 0)
+        {
+            failures++;
+        }
+
+        // Verify all active LODs are present and bounded by the clipmap ring size
+        auto countOf = [&](uint32 lod) {
+            auto it = counts.find(lod);
+            return it != counts.end() ? it->second : 0;
+        };
+        if (countOf(0) <= 0 || countOf(1) <= 0 || countOf(2) <= 0)
+        {
+            failures++;
+        }
+        if (countOf(0) > maxLeavesPerLOD || countOf(1) > maxLeavesPerLOD)
+        {
+            failures++;
+        }
+
+        // pos 1 -> pos 2 crosses the x=256 block border by 1.5 units; hysteresis must keep the selection stable
+        if (p == 1)
+        {
+            pos1Counts = counts;
+        }
+        else if (p == 2)
+        {
+            if (!(counts == pos1Counts))
+            {
+                failures++;
+            }
+        }
+    }
+
+    fixture.stop();
+    return failures;
+}
+
+    /*! a block is renderable if it is active and its octree component is active, i.e. it is in the octree
+    the mesh render system queries. components of a newly created entity are only loaded on the next flush
+    */
+    bool isRenderable(iEntityScenePtr scene, const iVoxelBlock *block)
+    {
+        if (!RingTerrainFixture::isDrawn(scene, block))
+        {
+            return false;
+        }
+        iEntityPtr entity = scene->getEntity(block->_entityID);
+        if (!entity->isActive())
+        {
+            return false;
+        }
+        auto octree = entity->getComponent<iOctreeComponent>();
+        auto meshRender = entity->getComponent<iMeshRenderComponent>();
+        return octree != nullptr && octree->getState() == iEntityComponentState::Active &&
+               meshRender != nullptr && !meshRender->getMeshReferences().empty();
+    }
+
+    struct RenderCoverage
+    {
+        int _logicalHoles = 0;
+        int _renderHoles = 0;
+    };
+
+    /*! for every LOD 0 cell covered by a leaf with a mesh, checks whether a renderable block covers it
+    */
+    RenderCoverage checkRenderCoverage(const RingTerrainFixture &fixture)
+    {
+        RenderCoverage result;
+        std::vector<RingTerrainFixture::Leaf> renderable;
+        for (const auto &pair : fixture.blocks())
+        {
+            const iVoxelBlock *block = pair.second.get();
+            if (isRenderable(fixture._scene, block))
+            {
+                RingTerrainFixture::Leaf leaf;
+                leaf._block = block;
+                const float64 size = static_cast<float64>(block->_size);
+                leaf._min.set(block->_positionInLOD._x * size, block->_positionInLOD._y * size, block->_positionInLOD._z * size);
+                leaf._max = leaf._min + iaVector3d(size, size, size);
+                renderable.push_back(leaf);
+            }
+        }
+
+        auto covered = [](const std::vector<RingTerrainFixture::Leaf> &leaves, const iaVector3d &center) {
+            for (const auto &leaf : leaves)
+            {
+                if (center._x > leaf._min._x && center._x < leaf._max._x &&
+                    center._y > leaf._min._y && center._y < leaf._max._y &&
+                    center._z > leaf._min._z && center._z < leaf._max._z)
+                {
+                    return true;
+                }
+            }
+            return false;
+        };
+
+        const auto leaves = fixture.leaves();
+        const int64 cell = iVoxelBlock::VOXEL_BLOCK_SIZE;
+        const int64 lowestSize = cell << 3;
+        const iaVector3I bounds = fixture._bounds;
+        for (int64 x = 0; x < bounds._x * lowestSize; x += cell)
+        {
+            for (int64 y = 0; y < bounds._y * lowestSize; y += cell)
+            {
+                for (int64 z = 0; z < bounds._z * lowestSize; z += cell)
+                {
+                    const iaVector3d center(x + cell * 0.5, y + cell * 0.5, z + cell * 0.5);
+                    bool surfaceLeaf = false;
+                    for (const auto &leaf : leaves)
+                    {
+                        if (leaf._mesh != nullptr &&
+                            center._x > leaf._min._x && center._x < leaf._max._x &&
+                            center._y > leaf._min._y && center._y < leaf._max._y &&
+                            center._z > leaf._min._z && center._z < leaf._max._z)
+                        {
+                            surfaceLeaf = true;
+                            break;
+                        }
+                    }
+                    if (!surfaceLeaf)
+                    {
+                        // no leaf with surface here according to the LOD logic (empty space or still loading)
+                        if (!covered(leaves, center))
+                        {
+                            result._logicalHoles++;
+                        }
+                        continue;
+                    }
+                    if (!covered(renderable, center))
+                    {
+                        result._renderHoles++;
+                    }
+                }
+            }
+        }
+        return result;
+    }
+
+    /*! moves the observer back and forth across LOD ring boundaries and checks after every update
+    (at the point where the frame would be rendered, before the next component flush) that every
+    region with surface is covered by a block that is actually renderable
+    */
+    IAUX_TEST(VoxelTerrainRingTests, LODSwapHasNoFrameGaps)
+    {
+        const iaVector3I bounds(6, 2, 6);
+        RingTerrainFixture fixture;
+        fixture.start(4, 2, bounds, iaVector3d(300.0, 60.0, 300.0));
+        fixture.settle();
+
+        int frames = 0;
+        int framesWithRenderHoles = 0;
+        int totalRenderHoles = 0;
+        int worstRenderHoles = 0;
+        int framesWithLogicalHoles = 0;
+
+        auto frame = [&]() {
+            // System stage of this frame: load components created during the previous update
+            fixture.flush();
+            fixture.frame(frames % 2 == 0);
+            frames++;
+            // render happens now, before the next flush
+            const RenderCoverage coverage = checkRenderCoverage(fixture);
+            if (coverage._renderHoles > 0)
+            {
+                framesWithRenderHoles++;
+                totalRenderHoles += coverage._renderHoles;
+                worstRenderHoles = std::max(worstRenderHoles, coverage._renderHoles);
+            }
+            if (coverage._logicalHoles > 0)
+            {
+                framesWithLogicalHoles++;
+            }
+        };
+
+        // fly forward and back in small steps, so blocks refine and coarsen repeatedly
+        for (int pass = 0; pass < 3; ++pass)
+        {
+            for (int i = 0; i < 60; ++i)
+            {
+                fixture.moveObserver(iaVector3d(300.0 + i * 6.0, 60.0, 300.0 + i * 4.0));
+                for (int s = 0; s < 3; ++s)
+                {
+                    frame();
+                }
+            }
+            for (int i = 60; i >= 0; --i)
+            {
+                fixture.moveObserver(iaVector3d(300.0 + i * 6.0, 60.0, 300.0 + i * 4.0));
+                for (int s = 0; s < 3; ++s)
+                {
+                    frame();
+                }
+            }
+        }
+
+        con_info("[lod swap gaps] frames=" << frames << " framesWithRenderHoles=" << framesWithRenderHoles
+                                          << " totalRenderHoles=" << totalRenderHoles << " worst=" << worstRenderHoles
+                                          << " framesWithLogicalHoles=" << framesWithLogicalHoles);
+        IAUX_EXPECT_EQUAL(framesWithRenderHoles, 0);
+        IAUX_EXPECT_EQUAL(framesWithLogicalHoles, 0);
+
+        fixture.stop();
+    }
+
+IAUX_TEST(VoxelTerrainRingTests, RingSelectionRadius1)
+{
+    const int failures = runRingSelectionTest(1, "R1");
+    IAUX_EXPECT_EQUAL(failures, 0);
+}
+
+IAUX_TEST(VoxelTerrainRingTests, RingSelectionRadius2)
+{
+    const int failures = runRingSelectionTest(2, "R2");
+    IAUX_EXPECT_EQUAL(failures, 0);
+}
+
+/*! blocks that survive the deletion of a neighbour must recompute their neighbour LOD mask.
+compares the stored mask of every drawn block with the mask calcLODTransition would compute now
+*/
+IAUX_TEST(VoxelTerrainRingTests, DeletedBlocksLeaveNeighboursWithUpdatedLODMask)
+{
+    const iaVector3I bounds(24, 2, 24);
+    RingTerrainFixture fixture;
+    fixture.start(4, 1, bounds, iaVector3d(300.0, 60.0, 300.0));
+
+    static const uint8 masks[6] = {0x20, 0x10, 0x08, 0x04, 0x02, 0x01};
+    int totalStale = 0;
+    int totalDeleted = 0;
+
+    const std::vector<iaVector3d> positions = {
+        iaVector3d(300.0, 60.0, 300.0),
+        iaVector3d(4800.0, 60.0, 4800.0),
+        iaVector3d(97.0, 60.0, 640.0),
+        iaVector3d(420.0, 60.0, 130.0),
+        iaVector3d(300.0, 60.0, 300.0)};
+
+    std::set<uint64> previousIDs;
+    for (size_t p = 0; p < positions.size(); ++p)
+    {
+        fixture.moveObserver(positions[p]);
+        fixture.settle();
+
+        const auto &blocks = fixture.blocks();
+        std::set<uint64> ids;
+        for (const auto &pair : blocks)
+        {
+            ids.insert(pair.first);
+        }
+        for (uint64 id : previousIDs)
+        {
+            if (ids.find(id) == ids.end())
+            {
+                totalDeleted++;
+            }
+        }
+        previousIDs = ids;
+
+        int stale = 0;
+        for (const auto &pair : blocks)
+        {
+            const iVoxelBlock *block = pair.second.get();
+            if (!RingTerrainFixture::isDrawn(fixture._scene, block))
+            {
+                continue;
+            }
+            uint8 expected = 0;
+            if (block->_lod < 3)
+            {
+                for (int i = 0; i < 6; ++i)
+                {
+                    auto neighbour = blocks.find(block->_neighbours[i]);
+                    if (neighbour == blocks.end() || !neighbour->second->_inRange)
+                    {
+                        expected |= masks[i];
+                    }
+                }
+            }
+            if (expected != block->_neighboursLOD)
+            {
+                stale++;
+            }
+        }
+        con_info("[deleted neighbours] pos " << p << " blocks=" << blocks.size() << " deletedSinceLast=" << totalDeleted << " staleMasks=" << stale);
+        totalStale += stale;
+    }
+
+    IAUX_EXPECT_GREATER_THEN(totalDeleted, 0);
+    IAUX_EXPECT_EQUAL(totalStale, 0);
+
+    fixture.stop();
+}
+
+IAUX_TEST(VoxelTerrainRingTests, NoTwoLevelStepWhileLoadingAndMoving)
+{
+    const iaVector3I bounds(6, 2, 6);
+    RingTerrainFixture fixture;
+    fixture.start(4, 1, bounds, iaVector3d(300.0, 60.0, 300.0));
+
+    int worstTwoLevel = 0;
+    int stepsWithTwoLevel = 0;
+    auto run = [&](int steps) {
+        for (int i = 0; i < steps; ++i)
+        {
+            fixture.frame(i % 3 == 0);
+            const int twoLevel = countTwoLevelAdjacencies(fixture.leaves());
+            if (twoLevel > 0)
+            {
+                stepsWithTwoLevel++;
+                worstTwoLevel = std::max(worstTwoLevel, twoLevel);
+            }
+        }
+    };
+
+    run(400);
+    // move across block borders in small steps and in big jumps
+    for (int i = 0; i < 30; ++i)
+    {
+        fixture.moveObserver(iaVector3d(300.0 + i * 7.0, 60.0, 300.0 + i * 3.0));
+        run(6);
+    }
+    fixture.moveObserver(iaVector3d(700.0, 60.0, 120.0));
+    run(300);
+    fixture.moveObserver(iaVector3d(120.0, 60.0, 700.0));
+    run(300);
+    fixture.moveObserver(iaVector3d(330.0, 60.0, 330.0));
+    run(300);
+
+    con_info("[ring loading] stepsWithTwoLevel=" << stepsWithTwoLevel << " worst=" << worstTwoLevel);
+    IAUX_EXPECT_EQUAL(stepsWithTwoLevel, 0);
+
+    fixture.stop();
+}
+
+IAUX_TEST(VoxelTerrainTests, VoxelSizeWorldToVoxelRaycastAndEdit)
+{
+    SystemTestFixture fixture;
+    fixture.start("vt_voxel_size_edit_test", 10000.0);
+    iEntityScenePtr scene = fixture._scene;
+
+    iEntityPtr observer = scene->createEntity("observer");
+    observer->addComponent(new iTransformComponent(iaVector3d(0.5, 0.5, 0.5)));
+
+    TestVoxelGenerator gen;
+    iEntityPtr terrainEntity = scene->createEntity("terrain");
+    terrainEntity->addComponent(new iTransformComponent(iaVector3d(0.0, 0.0, 0.0)));
+    auto terrainComp = terrainEntity->addComponent(new iVoxelTerrainComponent(
+        iVoxelTerrainGenerateDelegate(&gen, &TestVoxelGenerator::generateFlatPlane),
+        iVoxelTerrainPlacePropsDelegate(),
+        2,
+        2,
+        iaVector3I(2, 2, 2)));
+    // exponent -5: one voxel is 1/32 of a world unit, so a 32^3 block is one unit wide
+    const int32 voxelSizeExponent = -5;
+    terrainComp->setVoxelSizeExponent(voxelSizeExponent);
+    const float64 voxelSize = terrainComp->getVoxelSize();
+    IAUX_EXPECT_EQUAL(voxelSize, 1.0 / 32.0);
+    terrainComp->setObserver(observer->getID());
+
+    fixture.createSystem<iTransformSystem>();
+    iVoxelTerrainSystem &terrainSystem = *fixture.createSystem<iVoxelTerrainSystem>();
+
+    scene->addSystem(iTransformSystem::getTypeName());
+    scene->addSystem(iVoxelTerrainSystem::getTypeName());
+
+    iEntitySceneUpdateContext updCtx{iaTime::getNow(), iEntitySystemStage::Update, scene, nullptr};
+
+    // the flat plane is solid below voxel y=10
+    for (int i = 0; i < 200; ++i)
+    {
+        fixture.frame();
+        if (terrainComp->getVoxelDensity(iaVector3I(16, 4, 16)) == 255)
+        {
+            break;
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    }
+    IAUX_EXPECT_EQUAL(terrainComp->getVoxelDensity(iaVector3I(16, 4, 16)), 255);
+
+    // world positions converted to voxel coordinates by dividing by the voxel size
+    const iaVector3d worldFrom(0.5, 50.0 / 32.0, 0.5);
+    const iaVector3d worldTo(0.5, 4.0 / 32.0, 0.5);
+    iaVector3I outside, inside;
+    const bool hit = terrainComp->castRay((worldFrom / voxelSize).convert<int64>(), (worldTo / voxelSize).convert<int64>(), outside, inside);
+    IAUX_EXPECT_TRUE(hit);
+    IAUX_EXPECT_EQUAL(inside._x, 16);
+    IAUX_EXPECT_EQUAL(inside._z, 16);
+    IAUX_EXPECT_TRUE(inside._y < 10);
+    IAUX_EXPECT_TRUE(outside._y >= 10);
+
+    // edit at a world position: world (0.5, 5/32, 0.5) is voxel (16, 5, 16)
+    const iaVector3d worldEdit(0.5, 5.0 / 32.0, 0.5);
+    const iaVector3I editVoxel = (worldEdit / voxelSize).convert<int64>();
+    IAUX_EXPECT_EQUAL(editVoxel._y, 5);
+    terrainComp->modify(iaSphereI(editVoxel, 4), 0);
+    for (int i = 0; i < 40; ++i)
+    {
+        terrainSystem.updateScene(updCtx);
+        if (terrainComp->getVoxelDensity(iaVector3I(16, 5, 16)) == 0)
+        {
+            break;
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(5));
+    }
+    IAUX_EXPECT_EQUAL(terrainComp->getVoxelDensity(iaVector3I(16, 5, 16)), 0);
+    // the carved sphere has a radius of 4 voxels = 1/8 world unit, voxels outside it stay solid
+    IAUX_EXPECT_EQUAL(terrainComp->getVoxelDensity(iaVector3I(16, 0, 16)), 255);
+    IAUX_EXPECT_EQUAL(terrainComp->getVoxelDensity(iaVector3I(24, 5, 16)), 255);
+
+    fixture.stop();
+}

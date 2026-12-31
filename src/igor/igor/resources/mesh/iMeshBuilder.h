@@ -45,6 +45,7 @@ using namespace iaux;
 #include <memory>
 #include <vector>
 #include <unordered_map>
+#include <cstring>
 
 namespace igor
 {
@@ -80,7 +81,16 @@ namespace igor
         public:
             size_t operator()(iaVector3f const &key) const
             {
-                return ((*(uint64 *)&key._x) << 1) ^ ((*(uint64 *)&key._y) << 2) ^ ((*(uint64 *)&key._y) << 3);
+                // hash the bit patterns of the three components (copied, no type punning)
+                uint32 bits[3];
+                memcpy(&bits[0], &key._x, sizeof(uint32));
+                memcpy(&bits[1], &key._y, sizeof(uint32));
+                memcpy(&bits[2], &key._z, sizeof(uint32));
+
+                size_t result = bits[0];
+                result ^= static_cast<size_t>(bits[1]) * 0x9E3779B1u + 0x9E3779B9u + (result << 6) + (result >> 2);
+                result ^= static_cast<size_t>(bits[2]) * 0x85EBCA6Bu + 0xC2B2AE35u + (result << 6) + (result >> 2);
+                return result;
             }
         };
 

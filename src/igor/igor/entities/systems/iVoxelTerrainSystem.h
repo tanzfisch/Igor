@@ -113,6 +113,10 @@ namespace igor
         */
         void setBlockEntityActive(iEntityScenePtr scene, iVoxelBlock *voxelBlock, bool active);
 
+        /*! \returns true if the block has an entity whose components are loaded, so it can actually be drawn
+        */
+        bool isBlockDrawable(iEntityScenePtr scene, const iVoxelBlock *voxelBlock);
+
         /*! starts or finalizes background mesh generation for a block
         */
         void updateMesh(iEntityScenePtr scene, iEntityPtr terrainEntity, iVoxelTerrainComponentPtr terrain, iVoxelBlock *voxelBlock, const iaVector3I &observerPosition);

@@ -334,3 +334,24 @@ endif()
 target_include_directories(igorTest PRIVATE ${IGOR_TEST_HEADERS_DIR} ${IGOR_HEADERS_DIR})
 target_link_libraries(igorTest PRIVATE igor)
 set_property(TARGET igorTest PROPERTY FOLDER ${TESTING_FOLDER})
+
+# Igor system tests
+message(STATUS "igorSystemTest")
+set(IGOR_SYSTEM_TEST_SRC_DIR "${CMAKE_CURRENT_SOURCE_DIR}/src/tests/system/")
+set(IGOR_SYSTEM_TEST_HEADERS_DIR ${IGOR_SYSTEM_TEST_SRC_DIR})
+file(GLOB_RECURSE IGOR_SYSTEM_TEST_SOURCES LIST_DIRECTORIES false "${IGOR_SYSTEM_TEST_SRC_DIR}*.c*") #TODO
+file(GLOB_RECURSE IGOR_SYSTEM_TEST_HEADERS LIST_DIRECTORIES false "${IGOR_SYSTEM_TEST_HEADERS_DIR}*.h*" "${IGOR_SYSTEM_TEST_HEADERS_DIR}*.inl") #TODO
+list(APPEND IGOR_SYSTEM_TEST_SOURCES ${IGOR_SYSTEM_TEST_HEADERS})
+add_executable(igorSystemTest ${IGOR_SYSTEM_TEST_SOURCES})
+
+if(IS_GNU)
+    target_compile_definitions(igorSystemTest PRIVATE -D_cplusplus=201703L ${IGOR_GNU_BUILD_TYPE})
+    target_compile_options(igorSystemTest PRIVATE -std=c++20)
+elseif(IS_MSVC)
+    target_compile_definitions(igorSystemTest PRIVATE -DNOMINMAX -D_UNICODE -DUNICODE)
+    target_compile_options(igorSystemTest PRIVATE "/std:c++20" "/MP" "/FS")
+endif()
+
+target_include_directories(igorSystemTest PRIVATE ${IGOR_SYSTEM_TEST_HEADERS_DIR} ${IGOR_HEADERS_DIR})
+target_link_libraries(igorSystemTest PRIVATE igor)
+set_property(TARGET igorSystemTest PROPERTY FOLDER ${TESTING_FOLDER})

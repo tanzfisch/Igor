@@ -4,6 +4,8 @@
 
 #include <igor/resources/config/iConfig.h>
 
+#include <thread>
+
 #include <iaux/system/iaConsole.h>
 using namespace iaux;
 
@@ -19,8 +21,10 @@ namespace igor
         setValue("igor.maxRenderContextThreads", "Max");
         setValue("igor.minPhysicsThreads", "1");
         setValue("igor.maxPhysicsThreads", "Max");
+        // by default use about a quarter of the available CPUs for regular worker threads
+        const int64 defaultThreads = std::max<int64>(1, std::thread::hardware_concurrency() / 4);
         setValue("igor.minThreads", "0");
-        setValue("igor.maxThreads", "0");
+        setValue("igor.maxThreads", iaString::toString(defaultThreads));
         setValue("igor.loadMode", "App");
         setValue("igor.searchPaths", {"../../../data", "../../data", "../data", "data"}); // TODO finish #396
     }

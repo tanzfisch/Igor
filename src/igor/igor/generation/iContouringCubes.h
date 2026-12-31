@@ -172,10 +172,6 @@ namespace igor
         */
         iaVector3I _cubeStartPosition;
 
-        /*! keeps a list of all triangles to the corresponding material id
-        */
-        std::map<uint32, std::vector<uint32>> _trianglesToKeep;
-
         /*! meshbuilder to work with
         */
         iMeshBuilder _meshBuilder;
@@ -212,9 +208,8 @@ namespace igor
         \param a first index of triangle
         \param b second index of triangle
         \param c third index of triangle
-        \param keep 
         */
-        void addCheckedTriangle(uint32 a, uint32 b, uint32 c, bool keep);
+        void addCheckedTriangle(uint32 a, uint32 b, uint32 c);
 
         void calculateNextLOD();
 
@@ -222,10 +217,8 @@ namespace igor
         iaVector3f _offsetNextLOD;
 
         /*! creates triangles for the resulting mesh
-
-        \param keepTriangles if the triangles created are to keep
         */
-        void generateGeometry(bool keepTriangles, uint32 neighborLODs);
+        void generateGeometry(uint32 neighborLODs);
 
         /*! replaces normals of vertices along borders to coarser neighbours with the
         density gradient, so the steep faces created by LOD stitching are not visible
