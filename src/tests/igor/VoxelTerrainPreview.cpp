@@ -142,7 +142,6 @@ IAUX_TEST(VoxelTerrainPreviewTests, DensityModeShowsOverhangsAndIsDeterministic)
 #include "../../../vendor/Glad/include/glad/glad.h"
 #endif
 
-// the terrain editor lives in mica, which is an executable, so compile it into this test directly
 #include "../../tools/mica/src/voxel_terrain_editor/VoxelTerrainEditor.cpp"
 
 using namespace igor;
