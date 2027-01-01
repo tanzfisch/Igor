@@ -59,10 +59,6 @@ public:
     void onUpdateComponent() override;
 
 private:
-    /*! infinite / unbounded terrain checkbox
-     */
-    iWidgetCheckBoxPtr _infinite = nullptr;
-
     /*! discovery boundaries in lowest-LOD blocks (X, Y, Z)
      */
     iUserControlVectorPtr _size = nullptr;
@@ -86,16 +82,6 @@ private:
     /*! iso level used by contouring cubes (0.0-1.0)
      */
     iWidgetLineTextEditPtr _isoLevel = nullptr;
-
-    /*! last finite discovery boundaries remembered when toggling infinite mode
-     */
-    iaVector3I _lastFiniteBoundaries = iaVector3I(4, 2, 4);
-
-    /*! called when infinite mode checkbox changes
-
-    \param source the source widget
-    */
-    void onInfiniteChanged(iWidgetPtr source);
 
     /*! opens the voxel terrain editor dialog
      */

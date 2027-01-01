@@ -22,21 +22,6 @@ void UserControlComponentVoxelTerrain::onInit()
 
     setHorizontalAlignment(iHorizontalAlignment::Stretch);
 
-    iWidgetBoxLayoutPtr infiniteLayout = new iWidgetBoxLayout(iWidgetBoxLayoutType::Horizontal, _layout);
-    infiniteLayout->setHorizontalAlignment(iHorizontalAlignment::Stretch);
-    infiniteLayout->setStretchIndex(1);
-    iWidgetLabelPtr labelInfinite = new iWidgetLabel(infiniteLayout);
-    labelInfinite->setText("Infinite");
-    labelInfinite->setMinWidth(MICA_REGULAR_LABEL_SIZE);
-    labelInfinite->setHorizontalAlignment(iHorizontalAlignment::Left);
-
-    _infinite = new iWidgetCheckBox(infiniteLayout);
-    _infinite->setHorizontalAlignment(iHorizontalAlignment::Left);
-    const iaString infiniteTip("If checked, the terrain extends to the maximum discovery boundary of 100000 lowest-LOD blocks per axis. The size fields are ignored.");
-    _infinite->setTooltip(infiniteTip);
-    labelInfinite->setTooltip(infiniteTip);
-    _infinite->getChangeEvent().add(iChangeDelegate(this, &UserControlComponentVoxelTerrain::onInfiniteChanged));
-
     iWidgetBoxLayoutPtr sizeLayout = new iWidgetBoxLayout(iWidgetBoxLayoutType::Horizontal, _layout);
     sizeLayout->setHorizontalAlignment(iHorizontalAlignment::Stretch);
     sizeLayout->setStretchIndex(1);
@@ -47,7 +32,7 @@ void UserControlComponentVoxelTerrain::onInit()
 
     _size = new iUserControlVector(3, sizeLayout);
     _size->setHorizontalAlignment(iHorizontalAlignment::Stretch);
-    const iaString sizeTip("Terrain size in lowest-LOD blocks along positive X, Y and Z. Raising a value lets the terrain extend farther along that axis. Ignored when Infinite is checked.");
+    const iaString sizeTip("Terrain size in lowest-LOD blocks along positive X, Y and Z. Raising a value lets the terrain extend farther along that axis.");
     _size->setTooltip(sizeTip);
     labelSize->setTooltip(sizeTip);
     _size->getChangeEvent().add(iChangeDelegate(this, &UserControlComponentVoxelTerrain::onValueChanged));
@@ -129,28 +114,6 @@ void UserControlComponentVoxelTerrain::onInit()
     editButton->getClickEvent().add(iClickDelegate(this, &UserControlComponentVoxelTerrain::onEditTerrain));
 }
 
-void UserControlComponentVoxelTerrain::onInfiniteChanged(iWidgetPtr source)
-{
-    if (_ignoreUpdate)
-    {
-        return;
-    }
-
-    const bool isInfinite = _infinite->isChecked();
-    _size->setEnabled(!isInfinite);
-
-    if (!isInfinite)
-    {
-        _ignoreUpdate = true;
-        _size->setValue(0, static_cast<float64>(_lastFiniteBoundaries._x));
-        _size->setValue(1, static_cast<float64>(_lastFiniteBoundaries._y));
-        _size->setValue(2, static_cast<float64>(_lastFiniteBoundaries._z));
-        _ignoreUpdate = false;
-    }
-
-    onUpdateComponent();
-}
-
 void UserControlComponentVoxelTerrain::onValueChanged(iWidgetPtr source)
 {
     onUpdateComponent();
@@ -179,16 +142,6 @@ void UserControlComponentVoxelTerrain::onUpdateUI()
     _ignoreUpdate = true;
 
     const iaVector3I &bounds = component->getMaxDiscoveryBoundaries();
-    const bool isInfinite = bounds._x >= iVoxelTerrainComponent::INFINITE_DISCOVERY_BOUNDARY &&
-                            bounds._y >= iVoxelTerrainComponent::INFINITE_DISCOVERY_BOUNDARY &&
-                            bounds._z >= iVoxelTerrainComponent::INFINITE_DISCOVERY_BOUNDARY;
-    if (!isInfinite)
-    {
-        _lastFiniteBoundaries = bounds;
-    }
-
-    _infinite->setChecked(isInfinite);
-    _size->setEnabled(!isInfinite);
     _size->setValue(0, static_cast<float64>(bounds._x));
     _size->setValue(1, static_cast<float64>(bounds._y));
     _size->setValue(2, static_cast<float64>(bounds._z));
@@ -230,24 +183,17 @@ void UserControlComponentVoxelTerrain::onUpdateComponent()
         return;
     }
 
-    if (_infinite->isChecked())
+    const auto clampAxis = [](float64 v) -> int64
     {
-        component->setMaxDiscoveryBoundaries(iaVector3I(
-            iVoxelTerrainComponent::INFINITE_DISCOVERY_BOUNDARY,
-            iVoxelTerrainComponent::INFINITE_DISCOVERY_BOUNDARY,
-            iVoxelTerrainComponent::INFINITE_DISCOVERY_BOUNDARY));
-    }
-    else
+        const int64 rounded = static_cast<int64>(std::llround(v));
+        return std::clamp<int64>(rounded, 1, iVoxelTerrainComponent::INFINITE_DISCOVERY_BOUNDARY);
+    };
+    const iaVector3I newBounds(clampAxis(_size->getValue(0)),
+                               clampAxis(_size->getValue(1)),
+                               clampAxis(_size->getValue(2)));
+    const iaVector3I &currentBounds = component->getMaxDiscoveryBoundaries();
+    if (newBounds._x != currentBounds._x || newBounds._y != currentBounds._y || newBounds._z != currentBounds._z)
     {
-        const auto clampAxis = [](float64 v) -> int64
-        {
-            const int64 rounded = static_cast<int64>(std::llround(v));
-            return std::clamp<int64>(rounded, 1, iVoxelTerrainComponent::INFINITE_DISCOVERY_BOUNDARY);
-        };
-        const iaVector3I newBounds(clampAxis(_size->getValue(0)),
-                                   clampAxis(_size->getValue(1)),
-                                   clampAxis(_size->getValue(2)));
-        _lastFiniteBoundaries = newBounds;
         component->setMaxDiscoveryBoundaries(newBounds);
     }
 
