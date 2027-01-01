@@ -674,9 +674,9 @@ namespace igor
     {
         _dirtyHierarchy = true;
 
-        if (hasParent())
+        if (_parent != nullptr)
         {
-            getParent()->setDirtyHierarchyUp();
+            _parent->setDirtyHierarchyUp();
         }
 
         for (uint32 i = 0; i < _children.size(); ++i)
@@ -694,9 +694,9 @@ namespace igor
 
         _dirtyHierarchy = true;
 
-        if (hasParent())
+        if (_parent != nullptr)
         {
-            getParent()->setDirtyHierarchyUp();
+            _parent->setDirtyHierarchyUp();
         }
     }
 

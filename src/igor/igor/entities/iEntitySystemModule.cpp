@@ -13,6 +13,9 @@
 #include <igor/entities/systems/iMeshRenderSystem.h>
 #include <igor/entities/systems/iLightSystem.h>
 #include <igor/entities/systems/iVoxelTerrainSystem.h>
+#include <igor/entities/systems/iSkyBoxSystem.h>
+#include <igor/entities/systems/iLODSystem.h>
+#include <igor/entities/systems/iAudioSystem.h>
 
 #include <igor/entities/components/iQuadtreeComponent.h>
 #include <igor/entities/components/iOctreeComponent.h>
@@ -30,6 +33,11 @@
 #include <igor/entities/components/iAnimationComponent.h>
 #include <igor/entities/components/iUserDataComponent.h>
 #include <igor/entities/components/iVoxelTerrainComponent.h>
+#include <igor/entities/components/iSkyBoxComponent.h>
+#include <igor/entities/components/iLODSwitchComponent.h>
+#include <igor/entities/components/iLODTriggerComponent.h>
+#include <igor/entities/components/iAudioSourceComponent.h>
+#include <igor/entities/components/iAudioListenerComponent.h>
 
 #include <igor/entities/traversal/iEntityCopyTraverser.h>
 
@@ -59,6 +67,11 @@ namespace igor
         registerComponentType<iMeshReferenceComponent>(iMeshReferenceComponent::createInstance, iMeshReferenceComponent::getTypeName());
         registerComponentType<iPrefabComponent>(iPrefabComponent::createInstance, iPrefabComponent::getTypeName());
         registerComponentType<iVoxelTerrainComponent>(iVoxelTerrainComponent::createInstance, iVoxelTerrainComponent::getTypeName());
+        registerComponentType<iSkyBoxComponent>(iSkyBoxComponent::createInstance, iSkyBoxComponent::getTypeName());
+        registerComponentType<iLODSwitchComponent>(iLODSwitchComponent::createInstance, iLODSwitchComponent::getTypeName());
+        registerComponentType<iLODTriggerComponent>(iLODTriggerComponent::createInstance, iLODTriggerComponent::getTypeName());
+        registerComponentType<iAudioSourceComponent>(iAudioSourceComponent::createInstance, iAudioSourceComponent::getTypeName());
+        registerComponentType<iAudioListenerComponent>(iAudioListenerComponent::createInstance, iAudioListenerComponent::getTypeName());
 
         registerSystemType(iAnimationSystem::createInstance, iAnimationSystem::getTypeName());
         registerSystemType(iScriptSystem::createInstance, iScriptSystem::getTypeName());
@@ -69,6 +82,9 @@ namespace igor
         registerSystemType(iTransformSystem::createInstance, iTransformSystem::getTypeName());
         registerSystemType(iVelocitySystem::createInstance, iVelocitySystem::getTypeName());
         registerSystemType(iVoxelTerrainSystem::createInstance, iVoxelTerrainSystem::getTypeName());
+        registerSystemType(iSkyBoxSystem::createInstance, iSkyBoxSystem::getTypeName());
+        registerSystemType(iLODSystem::createInstance, iLODSystem::getTypeName());
+        registerSystemType(iAudioSystem::createInstance, iAudioSystem::getTypeName());
 
         _simulationFrameTime = iTimer::getInstance().getTime();
     }
@@ -123,8 +139,11 @@ namespace igor
         scene->addSystem(iVoxelTerrainSystem::getTypeName()); // system
 
         scene->addSystem(iTransformSystem::getTypeName()); // system
+        scene->addSystem(iLODSystem::getTypeName());
+        scene->addSystem(iAudioSystem::getTypeName());
 
         scene->addSystem(iCameraSystem::getTypeName()); // pre render
+        scene->addSystem(iSkyBoxSystem::getTypeName());
         scene->addSystem(iMeshRenderSystem::getTypeName()); // pre render
         
         scene->addSystem(iLightSystem::getTypeName()); // render       

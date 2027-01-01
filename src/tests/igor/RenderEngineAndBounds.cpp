@@ -13,8 +13,55 @@
 #include <igor/resources/mesh/iMeshBuilder.h>
 #include <igor/resources/material/iMaterial.h>
 #include <igor/resources/iResourceManager.h>
+#include <igor/system/iTimer.h>
+#include <thread>
+#include <chrono>
 
 using namespace igor;
+
+namespace
+{
+    struct TestTimerTag
+    {
+        typedef iaTime igor::iTimer::*type;
+        friend type getTestTimer(TestTimerTag);
+    };
+
+    template <typename Tag, typename Tag::type Member>
+    struct TestTimerAccess
+    {
+        friend typename Tag::type getTestTimer(Tag)
+        {
+            return Member;
+        }
+    };
+
+    template struct TestTimerAccess<TestTimerTag, &igor::iTimer::_gameTime>;
+
+    struct TestRenderEngineTag
+    {
+        typedef iRenderEnginePtr igor::iEntityScene::*type;
+        friend type getTestRenderEngine(TestRenderEngineTag);
+    };
+
+    template <typename Tag, typename Tag::type Member>
+    struct TestRenderEngineAccess
+    {
+        friend typename Tag::type getTestRenderEngine(Tag)
+        {
+            return Member;
+        }
+    };
+
+    template struct TestRenderEngineAccess<TestRenderEngineTag, &igor::iEntityScene::_renderEngine>;
+
+    static void tickScene()
+    {
+        auto gameTime = getTestTimer(TestTimerTag());
+        iTimer::getInstance().*gameTime += iaTime::fromSeconds(1.0 / 30.0);
+        iEntitySystemModule::getInstance().onUpdate(true);
+    }
+}
 
 IAUX_TEST(RenderEngineAndBoundsTests, TransformSetMatrix)
 {
@@ -44,10 +91,12 @@ IAUX_TEST(RenderEngineAndBoundsTests, MeshRenderBoundingBoxAndOctreeAutoBounds)
     iMeshPtr mesh = builder.createMesh();
     IAUX_EXPECT_TRUE(mesh != nullptr);
 
-    iMaterialPtr mat1 = iResourceManager::getInstance().createResource<iMaterial>();
-    iMaterialPtr mat2 = iResourceManager::getInstance().createResource<iMaterial>();
+    iMaterialPtr mat1 = nullptr;
+    iMaterialPtr mat2 = nullptr;
 
+    iRenderEngine renderEngine;
     iEntityScenePtr scene = iEntitySystemModule::getInstance().createScene("octree_auto_bounds_test");
+    scene->*getTestRenderEngine(TestRenderEngineTag()) = &renderEngine;
     iEntitySystemModule::getInstance().activateScene(scene);
     scene->initializeOctree(iAACubed(iaVector3d(0.0, 0.0, 0.0), 1000.0));
     scene->addSystem(iTransformSystem::getTypeName());
@@ -67,19 +116,20 @@ IAUX_TEST(RenderEngineAndBoundsTests, MeshRenderBoundingBoxAndOctreeAutoBounds)
     meshComp->setMaterial(mat2);
     IAUX_EXPECT_TRUE(meshComp->getMeshReferences()[0]._material == mat2);
 
-    iEntitySystemModule::getInstance().onUpdate(true);
+    tickScene();
 
     iOctreed::Objects hits;
     scene->getOctree().query(iaSphered(iaVector3d(114.0, 0.0, 0.0), 2.0), hits);
     IAUX_EXPECT_EQUAL(hits.size(), 1u);
 
     transform->setPosition(iaVector3d(-100.0, 0.0, 0.0));
-    iEntitySystemModule::getInstance().onUpdate(true);
+    tickScene();
 
     hits.clear();
     scene->getOctree().query(iaSphered(iaVector3d(-86.0, 0.0, 0.0), 2.0), hits);
     IAUX_EXPECT_EQUAL(hits.size(), 1u);
 
+    scene->*getTestRenderEngine(TestRenderEngineTag()) = nullptr;
     iEntitySystemModule::getInstance().destroyScene(scene);
 }
 

@@ -23,6 +23,11 @@
 #include <igor/entities/components/iUserDataComponent.h>
 #include <igor/entities/components/iVelocityComponent.h>
 #include <igor/entities/components/iVoxelTerrainComponent.h>
+#include <igor/entities/components/iSkyBoxComponent.h>
+#include <igor/entities/components/iLODSwitchComponent.h>
+#include <igor/entities/components/iLODTriggerComponent.h>
+#include <igor/entities/components/iAudioSourceComponent.h>
+#include <igor/entities/components/iAudioListenerComponent.h>
 
 #include <fstream>
 
@@ -878,6 +883,130 @@ namespace igor
         }
     }
 
+    static void readSkyBox(iEntityPtr entity, const json &componentJson)
+    {
+        auto component = new iSkyBoxComponent();
+        if (componentJson.contains("boxSize"))
+        {
+            component->setBoxSize(componentJson["boxSize"].get<float64>());
+        }
+        if (componentJson.contains("texture"))
+        {
+            const iResourceID texID = componentJson["texture"].get<iResourceID>();
+            if (texID.isValid())
+            {
+                component->setTexture(iResourceManager::getInstance().loadResource<iTexture>(texID));
+            }
+        }
+        entity->addComponent(component);
+    }
+
+    static void writeSkyBox(json &componentJson, iSkyBoxComponentPtr component)
+    {
+        componentJson["boxSize"] = component->getBoxSize();
+        if (component->getTexture() != nullptr && component->getTexture()->getID().isValid())
+        {
+            componentJson["texture"] = component->getTexture()->getID();
+        }
+    }
+
+    static void readLODSwitch(iEntityPtr entity, const json &componentJson)
+    {
+        auto component = new iLODSwitchComponent();
+        if (componentJson.contains("thresholds") && componentJson["thresholds"].is_array())
+        {
+            for (const auto &entry : componentJson["thresholds"])
+            {
+                const iEntityID childID = entry["entity"].get<iaUUID>();
+                const float64 minDist = entry["min"].get<float64>();
+                const float64 maxDist = entry["max"].get<float64>();
+                component->setThresholds(childID, minDist, maxDist);
+            }
+        }
+        if (componentJson.contains("triggers") && componentJson["triggers"].is_array())
+        {
+            for (const auto &trig : componentJson["triggers"])
+            {
+                component->addTrigger(trig.get<iaUUID>());
+            }
+        }
+        entity->addComponent(component);
+    }
+
+    static void writeLODSwitch(json &componentJson, iLODSwitchComponentPtr component)
+    {
+        json thresholds = json::array();
+        for (const auto &pair : component->getThresholds())
+        {
+            thresholds.push_back({{"entity", pair.first}, {"min", pair.second._min}, {"max", pair.second._max}});
+        }
+        componentJson["thresholds"] = thresholds;
+
+        json triggers = json::array();
+        for (const auto &trigID : component->getTriggers())
+        {
+            triggers.push_back(trigID);
+        }
+        componentJson["triggers"] = triggers;
+    }
+
+    static void readLODTrigger(iEntityPtr entity, const json &componentJson)
+    {
+        entity->addComponent(new iLODTriggerComponent());
+    }
+
+    static void readAudioSource(iEntityPtr entity, const json &componentJson)
+    {
+        auto component = new iAudioSourceComponent();
+        if (componentJson.contains("pitch"))
+        {
+            component->setPitch(componentJson["pitch"].get<float32>());
+        }
+        if (componentJson.contains("gain"))
+        {
+            component->setGain(componentJson["gain"].get<float32>());
+        }
+        if (componentJson.contains("loop"))
+        {
+            component->setLoop(componentJson["loop"].get<bool>());
+        }
+        if (componentJson.contains("sound"))
+        {
+            const iResourceID soundID = componentJson["sound"].get<iResourceID>();
+            if (soundID.isValid())
+            {
+                component->setSound(iResourceManager::getInstance().loadResource<iSound>(soundID));
+            }
+        }
+        entity->addComponent(component);
+    }
+
+    static void writeAudioSource(json &componentJson, iAudioSourceComponentPtr component)
+    {
+        componentJson["pitch"] = component->getPitch();
+        componentJson["gain"] = component->getGain();
+        componentJson["loop"] = component->isLooped();
+        if (component->getSound() != nullptr && component->getSound()->getID().isValid())
+        {
+            componentJson["sound"] = component->getSound()->getID();
+        }
+    }
+
+    static void readAudioListener(iEntityPtr entity, const json &componentJson)
+    {
+        auto component = new iAudioListenerComponent();
+        if (componentJson.contains("activeListener"))
+        {
+            component->setActiveListener(componentJson["activeListener"].get<bool>());
+        }
+        entity->addComponent(component);
+    }
+
+    static void writeAudioListener(json &componentJson, iAudioListenerComponentPtr component)
+    {
+        componentJson["activeListener"] = component->isActiveListener();
+    }
+
     void iPrefabIO::connectEntity(iEntityScenePtr scene, const json &entityJson)
     {
         if (!entityJson.contains("parent"))
@@ -907,7 +1036,12 @@ namespace igor
             {"velocity", readVelocity},
             {"userData", readUserData},
             {"meshReference", readMeshReference},
-            {"voxelTerrain", readVoxelTerrain}};
+            {"voxelTerrain", readVoxelTerrain},
+            {"skyBox", readSkyBox},
+            {"lodSwitch", readLODSwitch},
+            {"lodTrigger", readLODTrigger},
+            {"audioSource", readAudioSource},
+            {"audioListener", readAudioListener}};
 
         const iaString entityName = entityJson["name"].get<iaString>();
         const iEntityID entityID = entityJson["id"].get<iaUUID>();
@@ -1056,6 +1190,55 @@ namespace igor
                 json componentJson;
                 componentJson["componentType"] = "meshReference";
                 writeMeshReference(componentJson, meshReference);
+                componentsJson.push_back(componentJson);
+                continue;
+            }
+
+            iSkyBoxComponentPtr skyBox = dynamic_cast<iSkyBoxComponentPtr>(component);
+            if (skyBox != nullptr)
+            {
+                json componentJson;
+                componentJson["componentType"] = "skyBox";
+                writeSkyBox(componentJson, skyBox);
+                componentsJson.push_back(componentJson);
+                continue;
+            }
+
+            iLODSwitchComponentPtr lodSwitch = dynamic_cast<iLODSwitchComponentPtr>(component);
+            if (lodSwitch != nullptr)
+            {
+                json componentJson;
+                componentJson["componentType"] = "lodSwitch";
+                writeLODSwitch(componentJson, lodSwitch);
+                componentsJson.push_back(componentJson);
+                continue;
+            }
+
+            iLODTriggerComponentPtr lodTrigger = dynamic_cast<iLODTriggerComponentPtr>(component);
+            if (lodTrigger != nullptr)
+            {
+                json componentJson;
+                componentJson["componentType"] = "lodTrigger";
+                componentsJson.push_back(componentJson);
+                continue;
+            }
+
+            iAudioSourceComponentPtr audioSource = dynamic_cast<iAudioSourceComponentPtr>(component);
+            if (audioSource != nullptr)
+            {
+                json componentJson;
+                componentJson["componentType"] = "audioSource";
+                writeAudioSource(componentJson, audioSource);
+                componentsJson.push_back(componentJson);
+                continue;
+            }
+
+            iAudioListenerComponentPtr audioListener = dynamic_cast<iAudioListenerComponentPtr>(component);
+            if (audioListener != nullptr)
+            {
+                json componentJson;
+                componentJson["componentType"] = "audioListener";
+                writeAudioListener(componentJson, audioListener);
                 componentsJson.push_back(componentJson);
                 continue;
             }
