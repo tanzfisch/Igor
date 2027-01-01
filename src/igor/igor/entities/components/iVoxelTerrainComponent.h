@@ -33,6 +33,7 @@
 #include <igor/entities/iEntity.h>
 #include <igor/resources/material/iMaterial.h>
 #include <igor/terrain/data/iVoxelBlock.h>
+#include <igor/terrain/iVoxelTerrainGenerator.h>
 #include <igor/terrain/operations/iVoxelOperation.h>
 #include <igor/terrain/tasks/iTaskGenerateVoxels.h>
 #include <igor/terrain/tasks/iTaskPropsOnVoxels.h>
@@ -62,6 +63,11 @@ namespace igor
         class iVectorHasher
         {
         public:
+            /*! calculates the hash of a voxel block address
+
+            \param key the voxel block address
+            \returns hash value of the address
+            */
             size_t operator()(iaVector3I const &key) const
             {
                 return (key._x << 1) ^ (key._y << 2) ^ (key._z << 3);
@@ -73,6 +79,12 @@ namespace igor
         class iVectorEqualFn
         {
         public:
+            /*! compares two voxel block addresses
+
+            \param t1 first voxel block address
+            \param t2 second voxel block address
+            \returns true if both addresses are equal
+            */
             bool operator()(iaVector3I const &t1, iaVector3I const &t2) const
             {
                 return t1 == t2;
@@ -88,7 +100,23 @@ namespace igor
         */
         static constexpr int32 VOXEL_BLOCK_OVERLAP = iVoxelBlock::VOXEL_BLOCK_OVERLAP;
 
-        /*! default ctor
+        /*! minimum supported number of LOD levels
+        */
+        static constexpr uint32 MIN_LOD_COUNT = 2;
+
+        /*! maximum supported number of LOD levels
+        */
+        static constexpr uint32 MAX_LOD_COUNT = 11;
+
+        /*! largest per-axis discovery boundary (in lowest-LOD blocks) used for unbounded/infinite terrain
+
+        In iVoxelTerrainSystem, block coordinates are non-negative [0, maxDiscoveryBoundaries) and
+        multiplied by 2^(lowestLOD - lod) <= 1024 during neighbour checks, so 100000 stays well below
+        int64 overflow while covering ~3.28 billion voxels per axis at MAX_LOD_COUNT.
+        */
+        static constexpr int64 INFINITE_DISCOVERY_BOUNDARY = 100000;
+
+        /*! default ctor (uses built-in Perlin noise terrain generator)
         */
         iVoxelTerrainComponent();
 
@@ -158,6 +186,15 @@ namespace igor
         */
         const iVoxelTerrainGenerateDelegate &getGenerateVoxelsDelegate() const;
 
+        /*! \returns the built-in terrain generator
+
+        The default constructed component generates its terrain with this generator.
+        After changing the generator's settings call reset() to regenerate the terrain.
+        Until then worker threads keep using the previous settings.
+        Use setGenerateVoxelsDelegate() to generate the terrain with a custom delegate instead.
+        */
+        const iVoxelTerrainGeneratorPtr &getTerrainGenerator() const;
+
         /*! sets props placement delegate
 
         \param delegate the delegate called on the main thread when a LOD 0 block is ready
@@ -167,6 +204,12 @@ namespace igor
         /*! \returns props placement delegate
         */
         const iVoxelTerrainPlacePropsDelegate &getPlacePropsDelegate() const;
+
+        /*! sets number of LOD levels and resets generated terrain blocks
+
+        \param lodCount number of LOD levels, allowed range is MIN_LOD_COUNT to MAX_LOD_COUNT (2-11)
+        */
+        void setLODCount(uint32 lodCount);
 
         /*! \returns number of LOD levels
         */
@@ -185,9 +228,21 @@ namespace igor
         */
         uint32 getLODRingRadius() const;
 
+        /*! sets discovery boundaries in lowest-LOD block coordinates and resets generated terrain blocks
+
+        \param maxDiscoveryBoundaries positive per-axis discovery limit in lowest-LOD blocks
+        */
+        void setMaxDiscoveryBoundaries(const iaVector3I &maxDiscoveryBoundaries);
+
         /*! \returns discovery boundaries in lowest-LOD block coordinates
         */
         const iaVector3I &getMaxDiscoveryBoundaries() const;
+
+        /*! \returns true if the given entity ID is a runtime-generated voxel block entity owned by this terrain
+
+        \param entityID the entity ID to check
+        */
+        bool isBlockEntity(const iEntityID &entityID) const;
 
         /*! modifies voxel data by manipulating a box area
 
@@ -310,6 +365,16 @@ namespace igor
         */
         iaMutex _operationsQueueMutex;
 
+        /*! built-in terrain generator
+        */
+        iVoxelTerrainGeneratorPtr _terrainGenerator;
+
+        /*! snapshot of the built-in terrain generator used by worker threads
+
+        This instance is not changed after it was created.
+        */
+        iVoxelTerrainGeneratorPtr _activeTerrainGenerator;
+
         /*! delegate registered by application to generate voxel data
         */
         iVoxelTerrainGenerateDelegate _generateVoxelsDelegate;
@@ -341,6 +406,18 @@ namespace igor
         /*! dirty flag indicating rediscovery is needed
         */
         bool _dirtyDiscovery = true;
+
+        /*! creates the built-in terrain generator and its snapshot
+        */
+        void initTerrainGenerator();
+
+        /*! \returns true if the current voxel generation delegate uses the built-in terrain generator
+        */
+        bool usesBuiltInTerrainGenerator() const;
+
+        /*! takes a new snapshot of the built-in terrain generator and binds it if the built-in generator is in use
+        */
+        void applyTerrainGeneratorChanges();
 
         /*! initializes internal block maps
         */

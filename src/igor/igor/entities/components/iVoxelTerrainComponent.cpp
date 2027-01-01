@@ -21,6 +21,8 @@ namespace igor
 
     iVoxelTerrainComponent::iVoxelTerrainComponent()
     {
+        initTerrainGenerator();
+        _generateVoxelsDelegate = iVoxelTerrainGenerateDelegate(_activeTerrainGenerator.get(), &iVoxelTerrainGenerator::generate);
         initBlocks();
     }
 
@@ -41,6 +43,7 @@ namespace igor
         _maxDiscoveryBoundaries = maxDiscoveryBoundaries;
         _placePropsDelegate = placePropsDelegate;
         _generateVoxelsDelegate = generateVoxelsDelegate;
+        initTerrainGenerator();
         _lowestLOD = lodCount - 1;
         _lodRingRadius = std::max<int64>(1, lodRingRadius);
         // top-level blocks are discovered (and their top drawable children kept) well beyond the outermost ring
@@ -52,6 +55,35 @@ namespace igor
     iVoxelTerrainComponent::~iVoxelTerrainComponent()
     {
         clearBlocks(false);
+    }
+
+    void iVoxelTerrainComponent::initTerrainGenerator()
+    {
+        _terrainGenerator = std::make_shared<iVoxelTerrainGenerator>();
+        _activeTerrainGenerator = std::make_shared<iVoxelTerrainGenerator>(*_terrainGenerator);
+    }
+
+    const iVoxelTerrainGeneratorPtr &iVoxelTerrainComponent::getTerrainGenerator() const
+    {
+        return _terrainGenerator;
+    }
+
+    bool iVoxelTerrainComponent::usesBuiltInTerrainGenerator() const
+    {
+        return _activeTerrainGenerator != nullptr &&
+               _generateVoxelsDelegate.isValid() &&
+               _generateVoxelsDelegate == iVoxelTerrainGenerateDelegate(_activeTerrainGenerator.get(), &iVoxelTerrainGenerator::generate);
+    }
+
+    void iVoxelTerrainComponent::applyTerrainGeneratorChanges()
+    {
+        const bool builtIn = usesBuiltInTerrainGenerator();
+        _activeTerrainGenerator = std::make_shared<iVoxelTerrainGenerator>(*_terrainGenerator);
+
+        if (builtIn)
+        {
+            _generateVoxelsDelegate = iVoxelTerrainGenerateDelegate(_activeTerrainGenerator.get(), &iVoxelTerrainGenerator::generate);
+        }
     }
 
     void iVoxelTerrainComponent::initBlocks()
@@ -111,6 +143,12 @@ namespace igor
         }
 
         _dirtyDiscovery = true;
+
+        // blocks generated from now on use the current generator settings
+        if (destroyEntities)
+        {
+            applyTerrainGeneratorChanges();
+        }
     }
 
     void iVoxelTerrainComponent::reset()
@@ -141,6 +179,7 @@ namespace igor
 
         // existing block entities were placed and scaled with the previous voxel size
         reset();
+        increaseVersion();
     }
 
     int32 iVoxelTerrainComponent::getVoxelSizeExponent() const
@@ -173,6 +212,13 @@ namespace igor
             _lowestLOD + 1,
             static_cast<uint32>(_lodRingRadius),
             _maxDiscoveryBoundaries);
+        component->_terrainGenerator = std::make_shared<iVoxelTerrainGenerator>(*_terrainGenerator);
+        component->_activeTerrainGenerator = std::make_shared<iVoxelTerrainGenerator>(*_activeTerrainGenerator);
+        if (usesBuiltInTerrainGenerator())
+        {
+            component->_generateVoxelsDelegate = iVoxelTerrainGenerateDelegate(component->_activeTerrainGenerator.get(), &iVoxelTerrainGenerator::generate);
+        }
+
         component->_observer = _observer;
         component->_material = _material;
         component->_physicsMaterialID = _physicsMaterialID;
@@ -271,6 +317,20 @@ namespace igor
         return _placePropsDelegate;
     }
 
+    void iVoxelTerrainComponent::setLODCount(uint32 lodCount)
+    {
+        con_assert(lodCount >= MIN_LOD_COUNT && lodCount <= MAX_LOD_COUNT, "lod count out of range");
+        if (lodCount < MIN_LOD_COUNT || lodCount > MAX_LOD_COUNT || lodCount == _lowestLOD + 1)
+        {
+            return;
+        }
+
+        _lowestLOD = lodCount - 1;
+        clearBlocks(true);
+        initBlocks();
+        increaseVersion();
+    }
+
     uint32 iVoxelTerrainComponent::getLODCount() const
     {
         return _lowestLOD + 1;
@@ -279,9 +339,16 @@ namespace igor
     void iVoxelTerrainComponent::setLODRingRadius(uint32 lodRingRadius)
     {
         con_assert(lodRingRadius >= 1, "lod ring radius out of range");
-        _lodRingRadius = std::max<int64>(1, lodRingRadius);
+        const int64 clamped = std::max<int64>(1, lodRingRadius);
+        if (clamped == _lodRingRadius)
+        {
+            return;
+        }
+
+        _lodRingRadius = clamped;
         _voxelBlockDiscoveryDistance = _lodRingRadius + 5;
         _dirtyDiscovery = true;
+        increaseVersion();
     }
 
     uint32 iVoxelTerrainComponent::getLODRingRadius() const
@@ -289,9 +356,42 @@ namespace igor
         return static_cast<uint32>(_lodRingRadius);
     }
 
+    void iVoxelTerrainComponent::setMaxDiscoveryBoundaries(const iaVector3I &maxDiscoveryBoundaries)
+    {
+        con_assert(maxDiscoveryBoundaries._x > 0 && maxDiscoveryBoundaries._y > 0 && maxDiscoveryBoundaries._z > 0,
+                   "discovery boundaries out of range");
+        if (maxDiscoveryBoundaries._x <= 0 || maxDiscoveryBoundaries._y <= 0 || maxDiscoveryBoundaries._z <= 0 ||
+            maxDiscoveryBoundaries == _maxDiscoveryBoundaries)
+        {
+            return;
+        }
+
+        _maxDiscoveryBoundaries = maxDiscoveryBoundaries;
+        reset();
+        increaseVersion();
+    }
+
     const iaVector3I &iVoxelTerrainComponent::getMaxDiscoveryBoundaries() const
     {
         return _maxDiscoveryBoundaries;
+    }
+
+    bool iVoxelTerrainComponent::isBlockEntity(const iEntityID &entityID) const
+    {
+        if (!entityID.isValid())
+        {
+            return false;
+        }
+
+        for (const auto &pair : _voxelBlocksMap)
+        {
+            if (pair.second != nullptr && pair.second->_entityID == entityID)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     void iVoxelTerrainComponent::modify(const iaSphereI &sphere, uint8 density)

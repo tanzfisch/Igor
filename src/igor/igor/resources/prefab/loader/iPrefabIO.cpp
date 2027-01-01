@@ -22,6 +22,7 @@
 #include <igor/entities/components/iScriptComponent.h>
 #include <igor/entities/components/iUserDataComponent.h>
 #include <igor/entities/components/iVelocityComponent.h>
+#include <igor/entities/components/iVoxelTerrainComponent.h>
 
 #include <fstream>
 
@@ -487,6 +488,79 @@ namespace igor
         componentJson["angularVelocity"] = component->getAngularVelocity();
     }
 
+    static void readVoxelTerrain(iEntityPtr entity, const json &componentJson)
+    {
+        iVoxelTerrainComponentPtr component = new iVoxelTerrainComponent();
+
+        if (componentJson.contains("lodCount"))
+        {
+            component->setLODCount(componentJson["lodCount"].get<uint32>());
+        }
+
+        if (componentJson.contains("lodRingRadius"))
+        {
+            component->setLODRingRadius(componentJson["lodRingRadius"].get<uint32>());
+        }
+
+        if (componentJson.contains("maxDiscoveryBoundaries") &&
+            componentJson["maxDiscoveryBoundaries"].is_array() &&
+            componentJson["maxDiscoveryBoundaries"].size() == 3)
+        {
+            const auto &b = componentJson["maxDiscoveryBoundaries"];
+            component->setMaxDiscoveryBoundaries(iaVector3I(b[0].get<int64>(), b[1].get<int64>(), b[2].get<int64>()));
+        }
+
+        if (componentJson.contains("isoLevel"))
+        {
+            component->setIsoLevel(componentJson["isoLevel"].get<float64>());
+        }
+
+        if (componentJson.contains("voxelSizeExponent"))
+        {
+            component->setVoxelSizeExponent(componentJson["voxelSizeExponent"].get<int32>());
+        }
+
+        if (componentJson.contains("physicsMaterialID"))
+        {
+            component->setPhysicsMaterialID(componentJson["physicsMaterialID"].get<uint64>());
+        }
+
+        if (componentJson.contains("observer"))
+        {
+            component->setObserver(componentJson["observer"].get<iaUUID>());
+        }
+
+        if (componentJson.contains("material") && iResourceManager::isInstantiated())
+        {
+            component->setMaterial(iResourceManager::getInstance().requestResource<iMaterial>(componentJson["material"].get<iaUUID>()));
+        }
+
+        entity->addComponent(component);
+    }
+
+    static void writeVoxelTerrain(json &componentJson, iVoxelTerrainComponentPtr component)
+    {
+        componentJson["lodCount"] = component->getLODCount();
+        componentJson["lodRingRadius"] = component->getLODRingRadius();
+
+        const auto &b = component->getMaxDiscoveryBoundaries();
+        componentJson["maxDiscoveryBoundaries"] = json::array({b._x, b._y, b._z});
+
+        componentJson["isoLevel"] = component->getIsoLevel();
+        componentJson["voxelSizeExponent"] = component->getVoxelSizeExponent();
+        componentJson["physicsMaterialID"] = component->getPhysicsMaterialID();
+
+        if (component->getObserver().isValid())
+        {
+            componentJson["observer"] = component->getObserver();
+        }
+
+        if (component->getMaterial() != nullptr && component->getMaterial()->getID().isValid())
+        {
+            componentJson["material"] = component->getMaterial()->getID();
+        }
+    }
+
     void iPrefabIO::connectEntity(iEntityScenePtr scene, const json &entityJson)
     {
         if (!entityJson.contains("parent"))
@@ -515,7 +589,8 @@ namespace igor
             {"script", readScript},
             {"velocity", readVelocity},
             {"userData", readUserData},
-            {"meshReference", readMeshReference}};
+            {"meshReference", readMeshReference},
+            {"voxelTerrain", readVoxelTerrain}};
 
         const iaString entityName = entityJson["name"].get<iaString>();
         const iEntityID entityID = entityJson["id"].get<iaUUID>();
@@ -708,6 +783,16 @@ namespace igor
                 continue;
             }
 
+            iVoxelTerrainComponentPtr voxelTerrain = dynamic_cast<iVoxelTerrainComponentPtr>(component);
+            if (voxelTerrain != nullptr)
+            {
+                json componentJson;
+                componentJson["componentType"] = "voxelTerrain";
+                writeVoxelTerrain(componentJson, voxelTerrain);
+                componentsJson.push_back(componentJson);
+                continue;
+            }
+
             con_err("unknown component type for id: " << component->getID());
         }
 
@@ -732,6 +817,15 @@ namespace igor
             json entitiesJson = json::array();
             for (const auto entity : scene->getEntities())
             {
+                if (entity->hasParent())
+                {
+                    auto parentTerrain = entity->getParent()->getComponent<iVoxelTerrainComponent>();
+                    if (parentTerrain != nullptr && parentTerrain->isBlockEntity(entity->getID()))
+                    {
+                        continue;
+                    }
+                }
+
                 json entityJson;
                 writeEntity(entityJson, entity);
                 entitiesJson.push_back(entityJson);

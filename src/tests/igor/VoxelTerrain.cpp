@@ -495,3 +495,215 @@ IAUX_TEST(VoxelTerrainTests, VoxelSizeDefaultsAndSettings)
     terrain.setVoxelSizeExponent(0);
     IAUX_EXPECT_EQUAL(terrain.getVoxelSize(), 1.0);
 }
+
+#include <igor/resources/config/iConfig.h>
+#include <igor/resources/iResourceManager.h>
+#include <igor/resources/prefab/iPrefab.h>
+#include <igor/resources/prefab/loader/iPrefabIO.h>
+#include <cstdio>
+
+IAUX_TEST(VoxelTerrainTests, SetLODCountAndMaxDiscoveryBoundaries)
+{
+    iVoxelTerrainComponent terrain;
+    IAUX_EXPECT_EQUAL(terrain.getLODCount(), iVoxelTerrainComponent::MAX_LOD_COUNT);
+    IAUX_EXPECT_EQUAL(terrain.getMaxDiscoveryBoundaries()._x, iVoxelTerrainComponent::INFINITE_DISCOVERY_BOUNDARY);
+    IAUX_EXPECT_EQUAL(terrain.getMaxDiscoveryBoundaries()._y, iVoxelTerrainComponent::INFINITE_DISCOVERY_BOUNDARY);
+    IAUX_EXPECT_EQUAL(terrain.getMaxDiscoveryBoundaries()._z, iVoxelTerrainComponent::INFINITE_DISCOVERY_BOUNDARY);
+
+    terrain.setLODCount(5);
+    IAUX_EXPECT_EQUAL(terrain.getLODCount(), 5u);
+
+    terrain.setLODCount(iVoxelTerrainComponent::MIN_LOD_COUNT);
+    IAUX_EXPECT_EQUAL(terrain.getLODCount(), iVoxelTerrainComponent::MIN_LOD_COUNT);
+
+    terrain.setMaxDiscoveryBoundaries(iaVector3I(6, 3, 8));
+    IAUX_EXPECT_EQUAL(terrain.getMaxDiscoveryBoundaries()._x, 6);
+    IAUX_EXPECT_EQUAL(terrain.getMaxDiscoveryBoundaries()._y, 3);
+    IAUX_EXPECT_EQUAL(terrain.getMaxDiscoveryBoundaries()._z, 8);
+
+    terrain.setMaxDiscoveryBoundaries(iaVector3I(
+        iVoxelTerrainComponent::INFINITE_DISCOVERY_BOUNDARY,
+        iVoxelTerrainComponent::INFINITE_DISCOVERY_BOUNDARY,
+        iVoxelTerrainComponent::INFINITE_DISCOVERY_BOUNDARY));
+    IAUX_EXPECT_EQUAL(terrain.getMaxDiscoveryBoundaries()._x, iVoxelTerrainComponent::INFINITE_DISCOVERY_BOUNDARY);
+}
+
+IAUX_TEST(VoxelTerrainTests, DefaultPerlinGenerator)
+{
+    iVoxelTerrainComponent terrain;
+    IAUX_EXPECT_TRUE(terrain.getGenerateVoxelsDelegate().isValid());
+
+    auto runBlock = [&terrain](const iaVector3I &posInLOD, uint32 lod, iVoxelData &data) -> bool
+    {
+        iVoxelBlockInfo info;
+        info._positionInLOD = posInLOD;
+        info._lod = lod;
+        info._lodOffset = iContouringCubes::calcLODOffset(lod);
+        info._size = iVoxelBlock::VOXEL_BLOCK_SIZE + iVoxelBlock::VOXEL_BLOCK_OVERLAP;
+        info._voxelData = &data;
+        terrain.getGenerateVoxelsDelegate()(&info);
+        return info._transition;
+    };
+
+    // high block well above the hills should be pure air with no transition
+    iVoxelData airData;
+    const bool airTransition = runBlock(iaVector3I(0, 4, 0), 0, airData);
+    IAUX_EXPECT_FALSE(airTransition);
+    IAUX_EXPECT_EQUAL(airData.getVoxelDensity(iaVector3I(16, 16, 16)), 0u);
+
+    // ground-level blocks (y = 0 or y = 1) should contain solid voxels and a surface transition
+    iVoxelData groundData0;
+    iVoxelData groundData1;
+    const bool trans0 = runBlock(iaVector3I(0, 0, 0), 0, groundData0);
+    const bool trans1 = runBlock(iaVector3I(0, 1, 0), 0, groundData1);
+    IAUX_EXPECT_TRUE(groundData0.getVoxelDensity(iaVector3I(0, 0, 0)) > 0u);
+    IAUX_EXPECT_TRUE(trans0 || trans1);
+
+    // deterministic: second call yields identical density
+    iVoxelData groundData0Repeat;
+    runBlock(iaVector3I(0, 0, 0), 0, groundData0Repeat);
+    IAUX_EXPECT_EQUAL(
+        groundData0.getVoxelDensity(iaVector3I(10, 12, 14)),
+        groundData0Repeat.getVoxelDensity(iaVector3I(10, 12, 14)));
+
+    // coarser LOD also generates cleanly
+    iVoxelData coarseData;
+    const bool coarseTrans = runBlock(iaVector3I(0, 0, 0), 2, coarseData);
+    IAUX_EXPECT_TRUE(coarseTrans);
+}
+
+IAUX_TEST(VoxelTerrainTests, PrefabSerializationRoundTrip)
+{
+    const bool createdTimer = !iTimer::isInstantiated();
+    if (createdTimer)
+    {
+        iTimer::createInstance();
+    }
+
+    const bool createdModule = !iEntitySystemModule::isInstantiated();
+    if (createdModule)
+    {
+        iEntitySystemModule::createInstance();
+    }
+
+    const bool createdConfig = !iConfig::isInstantiated();
+    if (createdConfig)
+    {
+        iConfig::createInstance();
+    }
+
+    const bool createdResourceManager = !iResourceManager::isInstantiated();
+    if (createdResourceManager)
+    {
+        iResourceManager::createInstance();
+    }
+
+    iPrefabPtr srcPrefab = iResourceManager::getInstance().createResource<iPrefab>();
+    iEntityScenePtr srcScene = iEntitySystemModule::getInstance().getScene(srcPrefab->getSceneID());
+
+    iEntityPtr observer = srcScene->createEntity("observer");
+    iEntityPtr terrainEntity = srcScene->createEntity("terrain");
+    auto srcTerrain = terrainEntity->addComponent(new iVoxelTerrainComponent());
+    srcTerrain->setLODCount(5);
+    srcTerrain->setLODRingRadius(3);
+    srcTerrain->setMaxDiscoveryBoundaries(iaVector3I(8, 3, 12));
+    srcTerrain->setIsoLevel(0.35);
+    srcTerrain->setVoxelSizeExponent(-2);
+    srcTerrain->setPhysicsMaterialID(99);
+    srcTerrain->setObserver(observer->getID());
+
+    const iEntityID observerID = observer->getID();
+    const iEntityID terrainEntityID = terrainEntity->getID();
+    const char *tempPath = "/tmp/igor_test_voxel_terrain_roundtrip.prefab";
+    IAUX_EXPECT_TRUE(iPrefabIO::write(tempPath, srcPrefab));
+
+    // destroy source scene before reading back so entity IDs don't collide in the same scene
+    iEntitySystemModule::getInstance().destroyScene(srcScene->getID());
+    srcPrefab.reset();
+
+    iPrefabPtr dstPrefab = iResourceManager::getInstance().createResource<iPrefab>();
+    IAUX_EXPECT_TRUE(iPrefabIO::read(tempPath, dstPrefab));
+    std::remove(tempPath);
+
+    iEntityScenePtr dstScene = iEntitySystemModule::getInstance().getScene(dstPrefab->getSceneID());
+    iEntityPtr loadedEntity = dstScene->getEntity(terrainEntityID);
+    IAUX_EXPECT_TRUE(loadedEntity != nullptr);
+
+    auto dstTerrain = loadedEntity->getComponent<iVoxelTerrainComponent>();
+    IAUX_EXPECT_TRUE(dstTerrain != nullptr);
+    IAUX_EXPECT_EQUAL(dstTerrain->getLODCount(), 5u);
+    IAUX_EXPECT_EQUAL(dstTerrain->getLODRingRadius(), 3u);
+    IAUX_EXPECT_EQUAL(dstTerrain->getMaxDiscoveryBoundaries()._x, 8);
+    IAUX_EXPECT_EQUAL(dstTerrain->getMaxDiscoveryBoundaries()._y, 3);
+    IAUX_EXPECT_EQUAL(dstTerrain->getMaxDiscoveryBoundaries()._z, 12);
+    IAUX_EXPECT_NEAR(dstTerrain->getIsoLevel(), 0.35, 1e-6);
+    IAUX_EXPECT_EQUAL(dstTerrain->getVoxelSizeExponent(), -2);
+    IAUX_EXPECT_EQUAL(dstTerrain->getPhysicsMaterialID(), 99u);
+    IAUX_EXPECT_TRUE(dstTerrain->getObserver() == observerID);
+    IAUX_EXPECT_TRUE(dstTerrain->getGenerateVoxelsDelegate().isValid());
+
+    iEntitySystemModule::getInstance().destroyScene(dstScene->getID());
+    dstPrefab.reset();
+
+    if (createdResourceManager)
+    {
+        iResourceManager::destroyInstance();
+    }
+
+    if (createdConfig)
+    {
+        iConfig::destroyInstance();
+    }
+
+    if (createdModule)
+    {
+        iEntitySystemModule::destroyInstance();
+    }
+
+    if (createdTimer)
+    {
+        iTimer::destroyInstance();
+    }
+}
+
+IAUX_TEST(VoxelTerrainTests, GetSystemTemplate)
+{
+    const bool createdTimer = !iTimer::isInstantiated();
+    if (createdTimer)
+    {
+        iTimer::createInstance();
+    }
+
+    const bool createdModule = !iEntitySystemModule::isInstantiated();
+    if (createdModule)
+    {
+        iEntitySystemModule::createInstance();
+    }
+
+    iEntityScenePtr scene = iEntitySystemModule::getInstance().createScene("vt_get_system_test", iEntitySceneID::getInvalid(), true);
+    iVoxelTerrainSystem *system = scene->getSystem<iVoxelTerrainSystem>();
+    IAUX_EXPECT_TRUE(system != nullptr);
+    if (system != nullptr)
+    {
+        IAUX_EXPECT_TRUE(system == dynamic_cast<iVoxelTerrainSystem *>(scene->getSystem(iVoxelTerrainSystem::getTypeName())));
+    }
+
+    scene->removeSystem(iVoxelTerrainSystem::getTypeName());
+    IAUX_EXPECT_TRUE(scene->getSystem<iVoxelTerrainSystem>() == nullptr);
+
+    iEntityScenePtr emptyScene = iEntitySystemModule::getInstance().createScene("vt_get_system_empty_test", iEntitySceneID::getInvalid(), false);
+    IAUX_EXPECT_TRUE(emptyScene->getSystem<iVoxelTerrainSystem>() == nullptr);
+
+    iEntitySystemModule::getInstance().destroyScene(scene->getID());
+    iEntitySystemModule::getInstance().destroyScene(emptyScene->getID());
+
+    if (createdModule)
+    {
+        iEntitySystemModule::destroyInstance();
+    }
+
+    if (createdTimer)
+    {
+        iTimer::destroyInstance();
+    }
+}

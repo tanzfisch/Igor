@@ -1,0 +1,29 @@
+{
+    "entityScene": {
+        "entities": [
+            {
+                "active": true,
+                "components": [
+                    {
+                        "componentType": "voxelTerrain",
+                        "isoLevel": 0.5,
+                        "lodCount": 5,
+                        "lodRingRadius": 1,
+                        "material": "1337-afc0-0c09-618e",
+                        "maxDiscoveryBoundaries": [
+                            4,
+                            2,
+                            4
+                        ],
+                        "physicsMaterialID": 0,
+                        "voxelSizeExponent": 0
+                    }
+                ],
+                "id": "97f2-2687-4584-3c81",
+                "name": "entity"
+            }
+        ],
+        "id": "ad9c-306e-735d-21bf",
+        "name": ""
+    }
+}

@@ -19,6 +19,7 @@
 #include "components/UserControlComponentPrefab.h"
 #include "components/UserControlComponentVelocity.h"
 #include "components/UserControlComponentUserData.h"
+#include "components/UserControlComponentVoxelTerrain.h"
 
 #include "../../MicaDefines.h"
 
@@ -305,6 +306,14 @@ void UserControlEntity::update()
     if (octree != nullptr)
     {
         UserControlComponentOctree *userControl = new UserControlComponentOctree(_sceneID, _entityID, _componentsLayout);
+        userControl->onInit();
+        userControl->onUpdateUI();
+    }
+
+    auto voxelTerrain = entity->getComponent<iVoxelTerrainComponent>();
+    if (voxelTerrain != nullptr)
+    {
+        UserControlComponentVoxelTerrain *userControl = new UserControlComponentVoxelTerrain(_sceneID, _entityID, _componentsLayout);
         userControl->onInit();
         userControl->onUpdateUI();
     }

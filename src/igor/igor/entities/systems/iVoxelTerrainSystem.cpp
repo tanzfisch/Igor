@@ -10,6 +10,7 @@
 #include <igor/entities/components/iSphereComponent.h>
 #include <igor/entities/components/iTransformComponent.h>
 #include <igor/entities/iEntityScene.h>
+#include <igor/entities/iEntitySystemModule.h>
 #include <igor/entities/traversal/iEntityTransformTraverser.h>
 #include <igor/generation/iContouringCubes.h>
 #include <igor/terrain/tasks/iTaskGenerateVoxelMesh.h>
@@ -109,14 +110,42 @@ namespace igor
         }
     }
 
+    void iVoxelTerrainSystem::setOverrideObserver(const iEntitySceneID &sceneID, const iEntityID &observerID)
+    {
+        _overrideObserverScene = sceneID;
+        _overrideObserverEntity = observerID;
+    }
+
+    void iVoxelTerrainSystem::clearOverrideObserver()
+    {
+        _overrideObserverScene = iEntitySceneID::getInvalid();
+        _overrideObserverEntity = iEntityID::getInvalid();
+    }
+
     void iVoxelTerrainSystem::updateTerrain(iEntityScenePtr scene, iEntityPtr terrainEntity, iVoxelTerrainComponentPtr terrain)
     {
         deleteBlocks(scene, terrain);
 
+        iEntityPtr observer = nullptr;
         if (terrain->_observer.isValid())
         {
-            iEntityPtr observer = scene->getEntity(terrain->_observer);
-            if (observer != nullptr)
+            observer = scene->getEntity(terrain->_observer);
+        }
+        else if (_overrideObserverEntity.isValid() && iEntitySystemModule::isInstantiated())
+        {
+            iEntityScenePtr overrideScene = iEntitySystemModule::getInstance().getScene(_overrideObserverScene);
+            if (overrideScene != nullptr)
+            {
+                observer = overrideScene->getEntity(_overrideObserverEntity);
+            }
+        }
+        else
+        {
+            observer = scene->getActiveCamera();
+        }
+
+        if (observer != nullptr)
+        {
             {
                 iaVector3d observerWorldPos;
                 auto observerTransform = observer->getComponent<iTransformComponent>();
@@ -587,6 +616,10 @@ namespace igor
                 const uint32 priority = (terrain->_lowestLOD - voxelBlock->_lod) * 100 + static_cast<uint32>(std::min<int64>(chebyshev, 99));
 
                 auto *task = new iTaskGenerateVoxels(voxelBlock->_voxelBlockInfo, voxelBlock->_voxelData, priority, terrain->_generateVoxelsDelegate);
+                if (terrain->usesBuiltInTerrainGenerator())
+                {
+                    task->setTerrainGenerator(terrain->_activeTerrainGenerator);
+                }
                 task->setIsoLevel(terrain->_isoLevel);
                 voxelBlock->_voxelGenerationTaskID = iTaskManager::getInstance().addTask(task);
                 voxelBlock->_state = iVoxelBlockState::GeneratingVoxel;

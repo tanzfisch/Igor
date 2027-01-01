@@ -356,6 +356,31 @@ namespace igor
         }
     }
 
+    iEntitySystemPtr iEntityScene::getSystem(const iaString &systemName)
+    {
+        iEntitySystemPtr result = nullptr;
+
+        _systemsMutex.lock();
+        for (const auto &stage : _systems)
+        {
+            for (const auto &entry : stage)
+            {
+                if (entry.first == systemName)
+                {
+                    result = entry.second;
+                    break;
+                }
+            }
+            if (result != nullptr)
+            {
+                break;
+            }
+        }
+        _systemsMutex.unlock();
+
+        return result;
+    }
+
     const std::vector<iaString> iEntityScene::getSystems()
     {
         std::vector<iaString> result;

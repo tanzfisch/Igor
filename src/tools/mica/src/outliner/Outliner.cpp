@@ -134,8 +134,8 @@ void Outliner::onContextMenuTreeView(const iWidgetPtr source)
         return;
     }
 
-    if (!getUserData().hasValue() ||
-        getUserData().getType() != iAnyType::iItemPath)
+    if (!source->getUserData().hasValue() ||
+        source->getUserData().getType() != iAnyType::iItemPath)
     {
         return;
     }

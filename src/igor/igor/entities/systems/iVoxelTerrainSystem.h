@@ -74,7 +74,27 @@ namespace igor
         */
         iEntitySystemStage getStage() const override;
 
+        /*! sets an override observer entity (possibly from another scene, e.g. editor viewport camera)
+
+        Used when a terrain component has no explicit observer set.
+
+        \param sceneID scene containing the override observer entity
+        \param observerID entity ID of the override observer
+        */
+        void setOverrideObserver(const iEntitySceneID &sceneID, const iEntityID &observerID);
+
+        /*! clears any override observer
+        */
+        void clearOverrideObserver();
+
     private:
+        /*! scene id of optional override observer
+        */
+        iEntitySceneID _overrideObserverScene = iEntitySceneID::getInvalid();
+
+        /*! entity id of optional override observer
+        */
+        iEntityID _overrideObserverEntity = iEntityID::getInvalid();
         /*! view of entities with voxel terrain component
         */
         iEntityViewPtr _view = nullptr;

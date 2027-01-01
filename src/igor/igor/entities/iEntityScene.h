@@ -185,6 +185,17 @@ namespace igor
 		 */
 		const std::vector<iaString> getSystems();
 
+		/*! \returns system for given type or nullptr if the system is not present
+		 */
+		template <typename T>
+		T *getSystem();
+
+		/*! \returns system instance by type name or nullptr if not present
+
+		\param systemName type name of the system to look up
+		*/
+		iEntitySystemPtr getSystem(const iaString &systemName);
+
 		/*! empty out scene
 		 */
 		void clear();
@@ -394,6 +405,12 @@ namespace igor
 		void onActivate();
 
 	};
+
+	template <typename T>
+	T *iEntityScene::getSystem()
+	{
+		return static_cast<T *>(getSystem(T::getTypeName()));
+	}
 
 } // igor
 

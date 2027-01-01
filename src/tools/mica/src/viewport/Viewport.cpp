@@ -141,6 +141,10 @@ void Viewport::onChangeCamera(iWidgetPtr source)
     }
 
     _viewportScene->getView().setOverrideCamera(nullptr);
+    if (auto terrainSystem = viewportScene->getSystem<iVoxelTerrainSystem>())
+    {
+        terrainSystem->clearOverrideObserver();
+    }
 
     auto viewportCameras = viewportScene->getCameras();
     for (const auto &camera : viewportCameras)
@@ -168,6 +172,10 @@ void Viewport::onChangeCamera(iWidgetPtr source)
         {
             camera->setActive(true);
             _viewportScene->getView().setOverrideCamera(camera);
+            if (auto terrainSystem = viewportScene->getSystem<iVoxelTerrainSystem>())
+            {
+                terrainSystem->setOverrideObserver(overlayScene->getID(), camera->getID());
+            }
         }
         else
         {
@@ -239,6 +247,10 @@ void Viewport::onProjectLoaded(const iaString &projectfile)
 
     _cameraArc = std::make_unique<CameraArc>(_viewportOverlay->getView().getSceneID());
     _viewportScene->getView().setOverrideCamera(_cameraArc->getEntitySceneID(), _cameraArc->getCameraID());
+    if (auto terrainSystem = projectScene->getSystem<iVoxelTerrainSystem>())
+    {
+        terrainSystem->setOverrideObserver(_cameraArc->getEntitySceneID(), _cameraArc->getCameraID());
+    }
 
     setOverlayMode(OverlayMode::None);
 }
@@ -259,6 +271,10 @@ void Viewport::onProjectReloaded()
     if (iProject::getInstance().getMode() == iProject::iMode::Runtime)
     {
         _viewportScene->getView().setOverrideCamera(nullptr);
+        if (auto terrainSystem = projectScene->getSystem<iVoxelTerrainSystem>())
+        {
+            terrainSystem->clearOverrideObserver();
+        }
     }
     else
     {
@@ -266,6 +282,10 @@ void Viewport::onProjectReloaded()
 
         _cameraArc = std::make_unique<CameraArc>(_viewportOverlay->getView().getSceneID());
         _viewportScene->getView().setOverrideCamera(_cameraArc->getEntitySceneID(), _cameraArc->getCameraID());
+        if (auto terrainSystem = projectScene->getSystem<iVoxelTerrainSystem>())
+        {
+            terrainSystem->setOverrideObserver(_cameraArc->getEntitySceneID(), _cameraArc->getCameraID());
+        }
     }
 
     setOverlayMode(OverlayMode::None);

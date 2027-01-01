@@ -23,5 +23,9 @@
         "alias": "example_texture_rock",
         "id": "b6ab-30d9-af19-2b74",
         "source": "textures/rock.png"
+    },
+    {
+        "id": "b7fc-8adc-a2cc-7b42",
+        "source": "scenes/scene.scene"
     }
 ]
