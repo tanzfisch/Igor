@@ -19,6 +19,7 @@
 #include <igor/entities/systems/iParticleSimulationSystem.h>
 #include <igor/entities/systems/iParticleRenderSystem.h>
 #include <igor/entities/systems/iPhysicsSystem.h>
+#include <igor/entities/systems/iWaterSystem.h>
 
 #include <igor/entities/components/iQuadtreeComponent.h>
 #include <igor/entities/components/iOctreeComponent.h>
@@ -44,6 +45,7 @@
 #include <igor/entities/components/iParticleEmitterComponent.h>
 #include <igor/entities/components/iParticleSystemComponent.h>
 #include <igor/entities/components/iPhysicsBodyComponent.h>
+#include <igor/entities/components/iWaterComponent.h>
 
 #include <igor/entities/traversal/iEntityCopyTraverser.h>
 
@@ -81,6 +83,7 @@ namespace igor
         registerComponentType<iParticleEmitterComponent>(iParticleEmitterComponent::createInstance, iParticleEmitterComponent::getTypeName());
         registerComponentType<iParticleSystemComponent>(iParticleSystemComponent::createInstance, iParticleSystemComponent::getTypeName());
         registerComponentType<iPhysicsBodyComponent>(iPhysicsBodyComponent::createInstance, iPhysicsBodyComponent::getTypeName());
+        registerComponentType<iWaterComponent>(iWaterComponent::createInstance, iWaterComponent::getTypeName());
 
         registerSystemType(iAnimationSystem::createInstance, iAnimationSystem::getTypeName());
         registerSystemType(iScriptSystem::createInstance, iScriptSystem::getTypeName());
@@ -97,6 +100,7 @@ namespace igor
         registerSystemType(iParticleSimulationSystem::createInstance, iParticleSimulationSystem::getTypeName());
         registerSystemType(iParticleRenderSystem::createInstance, iParticleRenderSystem::getTypeName());
         registerSystemType(iPhysicsSystem::createInstance, iPhysicsSystem::getTypeName());
+        registerSystemType(iWaterSystem::createInstance, iWaterSystem::getTypeName());
 
         _simulationFrameTime = iTimer::getInstance().getTime();
     }
@@ -163,6 +167,7 @@ namespace igor
         scene->addSystem(iLightSystem::getTypeName()); // render       
         scene->addSystem(iSpriteRenderSystem::getTypeName()); // render
         scene->addSystem(iParticleRenderSystem::getTypeName());
+        scene->addSystem(iWaterSystem::getTypeName());
 
         return scene;
     }

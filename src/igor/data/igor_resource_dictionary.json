@@ -546,6 +546,12 @@
         "source": "shaders/skybox.shader"
     },
     {
+        "alias": "igor_shader_material_water",
+        "id": "af25-8bdf-ea4c-0ce4",
+        "internal": true,
+        "source": "shaders/ocean_water.shader"
+    },
+    {
         "alias": "igor_icon_add_light",
         "id": "af93-65f7-59d0-c4c6",
         "internal": true,

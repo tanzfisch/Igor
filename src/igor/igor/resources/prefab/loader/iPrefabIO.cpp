@@ -31,6 +31,7 @@
 #include <igor/entities/components/iParticleEmitterComponent.h>
 #include <igor/entities/components/iParticleSystemComponent.h>
 #include <igor/entities/components/iPhysicsBodyComponent.h>
+#include <igor/entities/components/iWaterComponent.h>
 
 #include <fstream>
 
@@ -1139,6 +1140,44 @@ namespace igor
         componentJson["shapes"] = shapes;
     }
 
+    static void readWater(iEntityPtr entity, const json &componentJson)
+    {
+        auto component = new iWaterComponent();
+        if (componentJson.contains("windSpeed")) component->setWindSpeed(componentJson["windSpeed"].get<float64>());
+        if (componentJson.contains("windDirection")) component->setWindDirection(componentJson["windDirection"].get<float64>());
+        if (componentJson.contains("fetch")) component->setFetch(componentJson["fetch"].get<float64>());
+        if (componentJson.contains("depth")) component->setDepth(componentJson["depth"].get<float64>());
+        if (componentJson.contains("choppiness")) component->setChoppiness(componentJson["choppiness"].get<float64>());
+        if (componentJson.contains("amplitudeScale")) component->setAmplitudeScale(componentJson["amplitudeScale"].get<float64>());
+        if (componentJson.contains("patchSize")) component->setPatchSize(componentJson["patchSize"].get<float64>());
+        if (componentJson.contains("resolution")) component->setResolution(componentJson["resolution"].get<uint32>());
+        if (componentJson.contains("discRadius")) component->setDiscRadius(componentJson["discRadius"].get<float64>());
+        if (componentJson.contains("radialRings")) component->setRadialRings(componentJson["radialRings"].get<uint32>());
+        if (componentJson.contains("angularSegments")) component->setAngularSegments(componentJson["angularSegments"].get<uint32>());
+        if (componentJson.contains("deepColor")) component->setDeepColor(componentJson["deepColor"].get<iaColor3f>());
+        if (componentJson.contains("shallowColor")) component->setShallowColor(componentJson["shallowColor"].get<iaColor3f>());
+        if (componentJson.contains("foamColor")) component->setFoamColor(componentJson["foamColor"].get<iaColor3f>());
+        entity->addComponent(component);
+    }
+
+    static void writeWater(json &componentJson, iWaterComponentPtr component)
+    {
+        componentJson["windSpeed"] = component->getWindSpeed();
+        componentJson["windDirection"] = component->getWindDirection();
+        componentJson["fetch"] = component->getFetch();
+        componentJson["depth"] = component->getDepth();
+        componentJson["choppiness"] = component->getChoppiness();
+        componentJson["amplitudeScale"] = component->getAmplitudeScale();
+        componentJson["patchSize"] = component->getPatchSize();
+        componentJson["resolution"] = component->getResolution();
+        componentJson["discRadius"] = component->getDiscRadius();
+        componentJson["radialRings"] = component->getRadialRings();
+        componentJson["angularSegments"] = component->getAngularSegments();
+        componentJson["deepColor"] = component->getDeepColor();
+        componentJson["shallowColor"] = component->getShallowColor();
+        componentJson["foamColor"] = component->getFoamColor();
+    }
+
     void iPrefabIO::connectEntity(iEntityScenePtr scene, const json &entityJson)
     {
         if (!entityJson.contains("parent"))
@@ -1176,7 +1215,8 @@ namespace igor
             {"audioListener", readAudioListener},
             {"particleEmitter", readParticleEmitter},
             {"particleSystem", readParticleSystem},
-            {"physicsBody", readPhysicsBody}};
+            {"physicsBody", readPhysicsBody},
+            {"water", readWater}};
 
         const iaString entityName = entityJson["name"].get<iaString>();
         const iEntityID entityID = entityJson["id"].get<iaUUID>();
@@ -1404,6 +1444,16 @@ namespace igor
                 json componentJson;
                 componentJson["componentType"] = "physicsBody";
                 writePhysicsBody(componentJson, physicsBody);
+                componentsJson.push_back(componentJson);
+                continue;
+            }
+
+            iWaterComponentPtr water = dynamic_cast<iWaterComponentPtr>(component);
+            if (water != nullptr)
+            {
+                json componentJson;
+                componentJson["componentType"] = "water";
+                writeWater(componentJson, water);
                 componentsJson.push_back(componentJson);
                 continue;
             }
