@@ -8,7 +8,6 @@
 #include <iaux/system/iaConsole.h>
 #include <igor/resources/mesh/iMesh.h>
 #include <igor/resources/material/iMaterial.h>
-#include <igor/scene/nodes/iNode.h>
 #include <igor/entities/components/iMeshRenderComponent.h>
 #include <igor/entities/iEntitySystemModule.h>
 

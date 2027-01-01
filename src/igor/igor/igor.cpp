@@ -38,7 +38,6 @@ const iaString IGOR_RESOURCE_PARAM_ID = "id";
 const iaString IGOR_RESOURCE_PARAM_CACHE_MODE = "cacheMode";
 const iaString IGOR_RESOURCE_PARAM_PIXMAP = "pixmap";
 const iaString IGOR_RESOURCE_PARAM_SOURCE = "source";
-const iaString IGOR_RESOURCE_PARAM_NODE = "node";
     const iaString IGOR_RESOURCE_PARAM_ENTITY = "entity";
 const iaString IGOR_RESOURCE_PARAM_EXPORT_MODE = "exportMode";
 const iaString IGOR_RESOURCE_PARAM_JOIN_VERTICES = "joinVertices";
@@ -224,8 +223,6 @@ namespace igor
         iPhysics::createInstance();
         iRenderer::createInstance();
         iWidgetManager::createInstance();
-        iSceneFactory::createInstance();
-        iNodeManager::createInstance();
         iScriptEngine::createInstance();  // worker threads register with the script engine on startup, so it has to exist first
         iTaskManager::createInstance();
         iEntitySystemModule::createInstance();
@@ -271,15 +268,7 @@ namespace igor
             iWidgetManager::destroyInstance();
         }
 
-        if (iSceneFactory::isInstantiated())
-        {
-            iSceneFactory::destroyInstance();
-        }
 
-        if (iNodeManager::isInstantiated())
-        {
-            iNodeManager::destroyInstance();
-        }
 
         if (iRenderer::isInstantiated())
         {

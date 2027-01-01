@@ -80,28 +80,6 @@
 #include <igor/resources/script/iScriptEngine.h>
 #include <igor/resources/script/iScript.h>
 
-#include <igor/scene/iScene.h>
-#include <igor/scene/iSceneFactory.h>
-#include <igor/scene/nodes/iNode.h>
-#include <igor/scene/nodes/iNodeAudioListener.h>
-#include <igor/scene/nodes/iNodeAudioSource.h>
-#include <igor/scene/nodes/iNodeCamera.h>
-#include <igor/scene/nodes/iNodeEmitter.h>
-#include <igor/scene/nodes/iNodeLight.h>
-#include <igor/scene/nodes/iNodeLODSwitch.h>
-#include <igor/scene/nodes/iNodeLODTrigger.h>
-#include <igor/scene/nodes/iNodeManager.h>
-#include <igor/scene/nodes/iNodeMesh.h>
-#include <igor/scene/nodes/iNodeModel.h>
-#include <igor/scene/nodes/iNodeParticleSystem.h>
-#include <igor/scene/nodes/iNodePhysics.h>
-#include <igor/scene/nodes/iNodeSkyBox.h>
-#include <igor/scene/nodes/iNodeSwitch.h>
-#include <igor/scene/nodes/iNodeTransform.h>
-#include <igor/scene/nodes/iNodeWater.h>
-#include <igor/scene/traversal/iNodeVisitorBoundings.h>
-#include <igor/scene/traversal/iNodeVisitorPrintTree.h>
-#include <igor/scene/traversal/iNodeVisitorRenderColorID.h>
 
 #include <igor/system/iApplication.h>
 #include <igor/system/iClipboard.h>
@@ -115,7 +93,6 @@
 #include <igor/events/iEventKeyboard.h>
 #include <igor/events/iEventMouse.h>
 #include <igor/events/iEventWindow.h>
-#include <igor/events/iEventScene.h>
 #include <igor/events/iEventFilesystem.h>
 
 #include <igor/entities/iEntity.h>

@@ -11,13 +11,11 @@
 #include <iaux/math/iaVector3.h>
 #include <igor/threading/iTaskManager.h>
 #include <igor/physics/iPhysicsBody.h>
-#include <igor/scene/nodes/iNodeManager.h>
 #include <igor/physics/iPhysicsCollision.h>
 #include <igor/physics/iPhysicsJoint.h>
 #include <igor/physics/iPhysicsMaterial.h>
 #include <igor/physics/iPhysicsMaterialCombo.h>
 #include <igor/physics/iPhysicsCollisionConfig.h>
-#include <igor/scene/nodes/iNodeTransform.h>
 #include <igor/entities/iEntityScene.h>
 #include <igor/entities/components/iTransformComponent.h>
 #include <igor/physics/iPhysicsUserMeshCollisionHandler.h>
@@ -750,23 +748,6 @@ namespace igor
         return result;
     }
 
-    void iPhysics::bindTransformNode(iPhysicsBody *body, iNodeTransform *transformNode, bool sync)
-    {
-        con_assert(body != nullptr && transformNode != nullptr, "zero pointer");
-
-        if (body != nullptr && transformNode != nullptr)
-        {
-            if (sync)
-            {
-                iaMatrixd matrix;
-                transformNode->getMatrix(matrix);
-                body->setMatrix(matrix);
-            }
-
-            body->bindTransformNode(transformNode);
-            NewtonBodySetUserData(static_cast<const NewtonBody *>(body->_newtonBody), body);
-        }
-    }
 
     void iPhysics::bindEntity(iPhysicsBody *body, iEntityPtr entity, bool sync)
     {

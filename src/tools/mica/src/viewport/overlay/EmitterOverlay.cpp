@@ -78,57 +78,7 @@ void EmitterOverlay::onInit()
 
 void EmitterOverlay::update()
 {
-    /*iNodePtr node = iNodeManager::getInstance().getNode(getNodeID());
-    if (node == nullptr ||
-        node->getType() != iNodeType::iNodeEmitter)
-    {
-        return;
-    }
-
-    const iNodeEmitterPtr emitter = static_cast<iNodeEmitterPtr>(node);
-    const iEmitterType emitterType = emitter->getEmitterType();
-
-    switch (emitterType)
-    {
-    case iEmitterType::Mesh:
-        _switchNode->setActiveChild(nullptr);
-        // not supported yet
-        break;
-
-    case iEmitterType::Point:
-        // show nothing
-        _switchNode->setActiveChild(nullptr);
-        break;
-
-    case iEmitterType::Disc:
-        _switchNode->setActiveChild(_discMeshNode);
-        break;
-
-    case iEmitterType::Circle:
-        _switchNode->setActiveChild(_circleMeshNode);
-        break;
-
-    case iEmitterType::Sphere:
-        _switchNode->setActiveChild(_sphereMeshNode);
-        break;
-
-    case iEmitterType::Square:
-        _switchNode->setActiveChild(_squareMeshNode);
-        break;
-
-    case iEmitterType::Cube:
-        _switchNode->setActiveChild(_cubeMeshNode);
-        break;
-    }
-
-    // update size
-    _scaleTransform->identity();
-    _scaleTransform->scale(emitter->getSize(), emitter->getSize(), emitter->getSize());
-
-    // update matrix
-    iaMatrixd matrix;
-    node->calcWorldTransformation(matrix);
-    _rootTransform->setMatrix(matrix);*/
+    
 }
 
 void EmitterOverlay::onRender()

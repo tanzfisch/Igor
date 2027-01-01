@@ -142,21 +142,6 @@ void AssetBrowser::updateContentModeButton()
     _showFilesButton->setChecked(_contentMode == ContentMode::Files);
 }
 
-static void findMeshPaths(iNodePtr node, const iaString &meshPath, std::vector<iaString> &paths)
-{
-    const iaString path = meshPath + iaString("/") + node->getName();
-
-    if (node->getType() == iNodeType::iNodeMesh)
-    {
-        paths.push_back(path);
-    }
-
-    const auto &children = node->getChildren();
-    for (const auto child : children)
-    {
-        findMeshPaths(child, path, paths);
-    }
-}
 
 void AssetBrowser::onUpdateGridView()
 {

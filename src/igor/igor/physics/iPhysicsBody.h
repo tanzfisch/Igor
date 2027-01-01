@@ -30,7 +30,6 @@
 #define __IGOR_PHYSICSBODY__
 
 #include <igor/iDefines.h>
-#include <igor/scene/nodes/iNode.h>
 #include <igor/physics/iPhysicsMaterial.h>
 
 #include <igor/entities/iEntityScene.h>
@@ -46,7 +45,6 @@ using namespace iaux;
 namespace igor
 {
 
-    class iNodeTransform;
     class iPhysicsBody;
 
     /*! physics body id defintion
@@ -161,11 +159,6 @@ namespace igor
         */
         const iaVector3d &getOmega() const;
 
-        /*! \returns transform node id
-
-        returns zero if body is not bound to a transform node
-        */
-        uint32 getTransformNodeID() const;
 
         /*! binds this physics body to an entity
 
@@ -263,7 +256,6 @@ namespace igor
 
         /*! bound transform node
         */
-        uint32 _transformNodeID = iNode::INVALID_NODE_ID;
 
         /*! bound entity scene ID
          */
@@ -326,7 +318,6 @@ namespace igor
 
         \param transformNode the transform node to bind to this body
         */
-        void bindTransformNode(iNodeTransform *transformNode);
     };
 
 } // namespace igor

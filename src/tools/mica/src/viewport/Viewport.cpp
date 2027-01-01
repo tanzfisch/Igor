@@ -782,13 +782,13 @@ void Viewport::onDragMove(iDrag &drag, const iaVector2f &mousePos)
 
     if (resourceType == IGOR_RESOURCE_TEXTURE)
     {
-        iNodeID nodeID = _viewportScene->getView().pickEntityID(iaVector2i(mousePos._x - getActualPosX(),
-                                                                           mousePos._y - getActualPosY()));
-        if (nodeID != iNode::INVALID_NODE_ID)
+        iEntityID entityID = _viewportScene->getView().pickEntityID(iaVector2i(mousePos._x - getActualPosX(),
+                                                                               mousePos._y - getActualPosY()));
+        iEntityScenePtr scene = iEntitySystemModule::getInstance().getScene(_viewportScene->getView().getSceneID());
+        if (entityID.isValid() && scene != nullptr)
         {
-            iNodePtr node = iNodeManager::getInstance().getNode(nodeID);
-            if (node != nullptr &&
-                node->getType() == iNodeType::iNodeMesh)
+            iEntityPtr entity = scene->getEntity(entityID);
+            if (entity != nullptr && entity->getComponent<iMeshRenderComponent>() != nullptr)
             {
                 drag.accept();
                 return;
@@ -807,48 +807,4 @@ void Viewport::onDrop(const iDrag &drag, const iaVector2f &mousePos)
         return;
     }
 
-    // TODO
-    /*iResourceID id = mimeData.getResourceID();
-
-    const iaString resourceType = iResourceManager::getInstance().getType(id);
-    if (resourceType == IGOR_RESOURCE_MODEL)
-    {
-        const iaString filename = iResourceManager::getInstance().getFilename(id);
-
-        iParameters parameters({{IGOR_RESOURCE_PARAM_ID, id},
-                                {IGOR_RESOURCE_PARAM_TYPE, IGOR_RESOURCE_MODEL},
-                                {IGOR_RESOURCE_PARAM_CACHE_MODE, iResourceCacheMode::Cache},
-                                {IGOR_RESOURCE_PARAM_JOIN_VERTICES, true},
-                                {IGOR_RESOURCE_PARAM_KEEP_MESH, true}});
-        iNodeModel *model = iNodeManager::getInstance().createNode<iNodeModel>();
-        model->setModel(iResourceManager::getInstance().requestResource<iModel>(parameters));
-
-        // TODO open dialog and ask if this is to be added to root, cam etc.
-        // also add option to add by reference or not
-
-        _workspace->getUserScene()->insertNode(model);
-        return;
-    }
-
-    if (resourceType == IGOR_RESOURCE_TEXTURE)
-    {
-        const auto mousePos = iMouse::getInstance().getPos();
-        iNodeID nodeID = _viewportScene->getView().pickColorID(iaVector2i(mousePos._x - getActualPosX(),
-                                                                          mousePos._y - getActualPosY()));
-        if (nodeID != iNode::INVALID_NODE_ID)
-        {
-            iNodePtr node = iNodeManager::getInstance().getNode(nodeID);
-            if (node->getType() == iNodeType::iNodeMesh)
-            {
-                iNodeMeshPtr mesh = static_cast<iNodeMeshPtr>(node);
-
-                iParameters parameters({{IGOR_RESOURCE_PARAM_ID, id},
-                                        {IGOR_RESOURCE_PARAM_TYPE, IGOR_RESOURCE_TEXTURE},
-                                        {IGOR_RESOURCE_PARAM_CACHE_MODE, iResourceCacheMode::Cache}});
-
-                mesh->getMaterial()->setTexture(iResourceManager::getInstance().requestResource<iTexture>(parameters), 0);
-                return;
-            }
-        }
-    }*/
 }

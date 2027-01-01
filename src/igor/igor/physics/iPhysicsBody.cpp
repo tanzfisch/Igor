@@ -7,8 +7,6 @@
 #include <igor/physics/iPhysics.h>
 #include <igor/entities/iEntitySystemModule.h>
 #include <igor/entities/components/iTransformComponent.h>
-#include <igor/scene/nodes/iNodeTransform.h>
-#include <igor/scene/nodes/iNodeManager.h>
 
 #include <iaux/system/iaConsole.h>
 using namespace iaux;
@@ -48,10 +46,6 @@ namespace igor
         return _materialID;
     }
 
-    uint32 iPhysicsBody::getTransformNodeID() const
-    {
-        return _transformNodeID;
-    }
 
     void iPhysicsBody::bindEntity(const iEntitySceneID &sceneID, const iEntityID &entityID)
     {
@@ -84,15 +78,6 @@ namespace igor
         _applyForceAndTorque(this, timestep);
     }
 
-    void iPhysicsBody::bindTransformNode(iNodeTransform *transformNode)
-    {
-        con_assert(transformNode != nullptr, "zero pointer");
-
-        if (transformNode != nullptr)
-        {
-            _transformNodeID = transformNode->getID();
-        }
-    }
 
     void *iPhysicsBody::getNewtonBody()
     {
@@ -122,13 +107,6 @@ namespace igor
             return;
         }
 
-        iNodeTransform *transformNode = static_cast<iNodeTransform *>(iNodeManager::getInstance().getNode(_transformNodeID));
-        con_assert(transformNode != nullptr, "body " << _id << " is not bound to a node");
-
-        if (transformNode != nullptr)
-        {
-            transformNode->setMatrix(matrix);
-        }
     }
 
     void iPhysicsBody::getTransformNodeMatrix(iaMatrixd &matrix) const
@@ -148,13 +126,6 @@ namespace igor
             return;
         }
 
-        iNodeTransform *transformNode = static_cast<iNodeTransform *>(iNodeManager::getInstance().getNode(_transformNodeID));
-        con_assert(transformNode != nullptr, "body is not bound to a node");
-
-        if (transformNode != nullptr)
-        {
-            transformNode->getMatrix(matrix);
-        }
     }
 
     void iPhysicsBody::getMatrix(iaMatrixd &matrix)

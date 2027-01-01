@@ -35,12 +35,12 @@
 #include <igor/events/iEventKeyboard.h>
 #include <igor/events/iEventMouse.h>
 #include <igor/events/iEventWindow.h>
-#include <igor/events/iEventScene.h>
 #include <igor/resources/module/iModule.h>
 #include <igor/ui/theme/iWidgetTheme.h>
 #include <igor/ui/iDrag.h>
 
 #include <vector>
+#include <set>
 #include <unordered_map>
 #include <deque>
 

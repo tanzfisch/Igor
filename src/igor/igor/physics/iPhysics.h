@@ -46,7 +46,6 @@ using namespace iaux;
 namespace igor
 {
 
-    class iNodeTransform;
     class iPhysicsCollision;
     class iPhysicsJoint;
     class iPhysicsMaterial;
@@ -370,7 +369,6 @@ namespace igor
 
         \todo bind does not work prior to the transform node ist not part of the scene
         */
-        void bindTransformNode(iPhysicsBody *body, iNodeTransform *transformNode, bool sync = true);
 
         /*! binds a physics body to an entity
 

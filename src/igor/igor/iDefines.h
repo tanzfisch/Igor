@@ -89,7 +89,6 @@ extern const iaString IGOR_RESOURCE_PARAM_TYPE;               //! resource param
 extern const iaString IGOR_RESOURCE_PARAM_CACHE_MODE;         //! resource parameter cache mode
 extern const iaString IGOR_RESOURCE_PARAM_SOURCE;             //! resource parameter filename
 extern const iaString IGOR_RESOURCE_PARAM_PIXMAP;             //! resource parameter pixmap
-extern const iaString IGOR_RESOURCE_PARAM_NODE;               //! resource parameter node
 extern const iaString IGOR_RESOURCE_PARAM_ENTITY;             //! resource parameter entity
 extern const iaString IGOR_RESOURCE_PARAM_EXPORT_MODE;        //! resource parameter export mode
 extern const iaString IGOR_RESOURCE_PARAM_TEXTURE_BUILD_MODE; //! resource parameter texture build mode
