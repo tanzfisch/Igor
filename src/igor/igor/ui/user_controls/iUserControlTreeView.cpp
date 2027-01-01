@@ -4,12 +4,54 @@
 
 #include <igor/ui/user_controls/iUserControlTreeView.h>
 
-#include <igor/ui/layouts/iWidgetBoxLayout.h>
-#include <igor/ui/widgets/iWidgetSpacer.h>
+#include <igor/resources/iResourceManager.h>
 #include <igor/system/iKeyboard.h>
+#include <igor/ui/iWidgetManager.h>
+#include <igor/ui/layouts/iWidgetBoxLayout.h>
+#include <igor/ui/theme/iWidgetTheme.h>
+#include <igor/ui/widgets/iWidgetSpacer.h>
+
+#include <algorithm>
 
 namespace igor
 {
+    static const int32 DEFAULT_ROW_HEIGHT = 22;
+    static const int32 DEFAULT_VIEWPORT_HEIGHT = 400;
+    static const int32 OVERSCAN_ROWS = 4;
+    static const int32 INDENT_WIDTH = 16;
+    static const size_t AUTO_EXPAND_MAX_CHILDREN = 32;
+
+    namespace
+    {
+        /*! spacer whose height is given in pixels, independent of the ui scale
+         */
+        class TreeViewPixelSpacer : public iWidgetSpacer
+        {
+        public:
+            /*! sets the height of the spacer
+
+            \param height height in pixels
+            */
+            void setPixelHeight(int32 height)
+            {
+                _pixelHeight = height;
+            }
+
+        protected:
+            /*! updates size to the given height in pixels
+             */
+            void calcMinSize() override
+            {
+                updateMinSize(0, _pixelHeight);
+            }
+
+        private:
+            /*! height in pixels
+             */
+            int32 _pixelHeight = 0;
+        };
+    }
+
     iUserControlTreeView::iUserControlTreeView(const iWidgetPtr parent)
         : iUserControl(iWidgetType::iUserControlTreeView, parent)
     {
@@ -24,13 +66,26 @@ namespace igor
 
     void iUserControlTreeView::initUI()
     {
+        _expandIcon = iResourceManager::getInstance().loadResource<iTexture>("igor_icon_right_small");
+        _collapseIcon = iResourceManager::getInstance().loadResource<iTexture>("igor_icon_down_small");
+
         _scroll = new iWidgetScroll(this);
         _scroll->getClickEvent().add(iClickDelegate(this, &iUserControlTreeView::onClick));
         _scroll->getContextMenuEvent().add(iContextMenuDelegate(this, &iUserControlTreeView::onContextMenu));
+        _scroll->getChangeEvent().add(iChangeDelegate(this, &iUserControlTreeView::onScrollChanged));
 
         _vboxLayout = new iWidgetBoxLayout(iWidgetBoxLayoutType::Vertical);
         _vboxLayout->setSpacing(0);
         _scroll->addWidget(_vboxLayout);
+
+        _topSpacer = new TreeViewPixelSpacer();
+        _rowsLayout = new iWidgetBoxLayout(iWidgetBoxLayoutType::Vertical);
+        _rowsLayout->setSpacing(0);
+        _bottomSpacer = new TreeViewPixelSpacer();
+
+        _vboxLayout->addWidget(_topSpacer);
+        _vboxLayout->addWidget(_rowsLayout);
+        _vboxLayout->addWidget(_bottomSpacer);
     }
 
     iClickTreeViewEvent &iUserControlTreeView::getClickEvent()
@@ -38,180 +93,404 @@ namespace igor
         return _clickEvent;
     }
 
-    void iUserControlTreeView::updateUI(iItem *item, const iItemPath &itemPath, int indentation)
+    bool iUserControlTreeView::matchesFilter(const iItem *item) const
     {
-        bool filter = true;
-
-        iItemPath path = itemPath;
-        path += item->getID();
-
-        if (!_filters.empty())
+        if (_filters.empty())
         {
-            filter = false;
-            for (const auto &pair : _filters)
-            {
-                if (item->hasValue(pair.first))
-                {
-                    std::vector<iaString> matches;
-                    const auto &value = item->getValue<iaString>(pair.first);
-                    for (const auto &filterValue : pair.second)
-                    {
-                        iaString::searchRegex(value, filterValue, matches);
-                        if (!matches.empty())
-                        {
-                            filter = true;
-                            break;
-                        }
-                    }
-                }
+            return true;
+        }
 
-                if (filter)
+        for (const auto &pair : _filters)
+        {
+            if (item->hasValue(pair.first))
+            {
+                std::vector<iaString> matches;
+                const auto &value = item->getValue<iaString>(pair.first);
+                for (const auto &filterValue : pair.second)
                 {
-                    break;
+                    iaString::searchRegex(value, filterValue, matches);
+                    if (!matches.empty())
+                    {
+                        return true;
+                    }
                 }
             }
         }
 
-        if (filter)
+        return false;
+    }
+
+    bool iUserControlTreeView::hasMatchingChildren(const iItem *item) const
+    {
+        const auto children = item->getItems();
+        if (children.empty())
         {
-            iaString displayName = item->getID();
-            if (item->hasValue(IGOR_ITEM_DATA_NAME))
+            return false;
+        }
+
+        if (_filters.empty())
+        {
+            return true;
+        }
+
+        for (const auto child : children)
+        {
+            if (matchesFilter(child) || hasMatchingChildren(child))
             {
-                displayName = item->getValue<iaString>(IGOR_ITEM_DATA_NAME);
+                return true;
             }
+        }
 
-            _buttonLayout = new iWidgetBoxLayout(iWidgetBoxLayoutType::Horizontal);
+        return false;
+    }
 
-            iWidgetButtonPtr button = new iWidgetButton();
-            _allInteractiveWidgets.push_back(button);
-            button->setHorizontalAlignment(iHorizontalAlignment::Left);
-            button->setBackground(iaColor4f::transparent);
-            button->setText(displayName);
-            button->setSelectable(true);
-            button->getClickEvent().add(iClickDelegate(this, &iUserControlTreeView::onClick));
-            button->getContextMenuEvent().add(iContextMenuDelegate(this, &iUserControlTreeView::onContextMenu));
+    bool iUserControlTreeView::resolveExpanded(const iaString &pathKey, int32 indentation, size_t childCount) const
+    {
+        const auto iter = _expandedItems.find(pathKey);
+        if (iter != _expandedItems.end())
+        {
+            return iter->second;
+        }
 
-            const auto iter = std::find_if(_selectedItemPaths.begin(), _selectedItemPaths.end(),
-                                           [path](const iItemPath &selectedPath)
-                                           { return selectedPath == path; });
-            button->setSelect(iter != _selectedItemPaths.end());
+        return indentation == 0 && childCount <= AUTO_EXPAND_MAX_CHILDREN;
+    }
 
-            button->setUserData(path);
+    void iUserControlTreeView::appendFlatRows(iItem *item, const iItemPath &parentPath, int32 indentation)
+    {
+        iItemPath path = parentPath;
+        path += item->getID();
 
+        if (matchesFilter(item))
+        {
+            FlatRow row;
+            row._item = item;
+            row._path = path;
+            row._pathKey = path.toString();
+            row._displayName = item->hasValue(IGOR_ITEM_DATA_NAME)
+                                   ? item->getValue<iaString>(IGOR_ITEM_DATA_NAME)
+                                   : item->getID();
             if (item->hasValue(IGOR_ITEM_DATA_ICON))
             {
-                const iaString icon = item->getValue<iaString>(IGOR_ITEM_DATA_ICON);
-                button->setIcon(icon);
-                button->setHorizontalTextAlignment(iHorizontalAlignment::Right);
+                row._icon = item->getValue<iaString>(IGOR_ITEM_DATA_ICON);
             }
-            else
-            {
-                button->setHorizontalTextAlignment(iHorizontalAlignment::Center);
-            }
-
             if (item->hasValue(IGOR_ITEM_DATA_ENABLED))
             {
-                const bool enabled = item->getValue<bool>(IGOR_ITEM_DATA_ENABLED);
-                button->setEnabled(enabled);
+                row._enabled = item->getValue<bool>(IGOR_ITEM_DATA_ENABLED);
             }
+            row._indentation = indentation;
+            row._hasChildren = hasMatchingChildren(item);
+            row._expanded = row._hasChildren && resolveExpanded(row._pathKey, indentation, item->getItems().size());
 
-            _buttonLayout->addWidget(new iWidgetSpacer(16 * indentation, button->getMinHeight()));
-            _buttonLayout->addWidget(button);
+            _flatRows.push_back(row);
 
-            _vboxLayout->addWidget(_buttonLayout);
+            if (!row._expanded)
+            {
+                return;
+            }
 
             ++indentation;
         }
 
         for (const auto subItem : item->getItems())
         {
-            updateUI(subItem, path, indentation);
+            appendFlatRows(subItem, path, indentation);
         }
+    }
+
+    void iUserControlTreeView::rebuildFlatRows()
+    {
+        _flatRows.clear();
+
+        if (_itemData == nullptr)
+        {
+            return;
+        }
+
+        for (const auto item : _itemData->getItems())
+        {
+            appendFlatRows(item, iItemPath(), 0);
+        }
+    }
+
+    int32 iUserControlTreeView::getRowHeight() const
+    {
+        const auto theme = iWidgetManager::getInstance().getTheme();
+        if (theme != nullptr)
+        {
+            const float32 fontSize = theme->getFontSize();
+            if (fontSize > 0.0f)
+            {
+                return static_cast<int32>(fontSize * 1.5f);
+            }
+        }
+
+        return static_cast<int32>(DEFAULT_ROW_HEIGHT * getScale());
+    }
+
+    iTexturePtr iUserControlTreeView::getIconTexture(const iaString &iconAlias)
+    {
+        if (iconAlias.isEmpty())
+        {
+            return nullptr;
+        }
+
+        const auto iter = _iconCache.find(iconAlias);
+        if (iter != _iconCache.end())
+        {
+            return iter->second;
+        }
+
+        iTexturePtr texture = iResourceManager::getInstance().loadResource<iTexture>(iconAlias);
+        _iconCache[iconAlias] = texture;
+        return texture;
+    }
+
+    void iUserControlTreeView::createRowWidget()
+    {
+        RowWidget rowWidget;
+        rowWidget._layout = new iWidgetBoxLayout(iWidgetBoxLayoutType::Horizontal);
+
+        rowWidget._indentSpacer = new iWidgetSpacer(0, 0);
+
+        rowWidget._toggleButton = new iWidgetButton();
+        rowWidget._toggleButton->setBackground(iaColor4f::transparent);
+        rowWidget._toggleButton->setSelectable(false);
+        rowWidget._toggleButton->setMinSize(0, 0);
+        rowWidget._toggleButton->getClickEvent().add(iClickDelegate(this, &iUserControlTreeView::onToggleClick));
+
+        rowWidget._button = new iWidgetButton();
+        rowWidget._button->setHorizontalAlignment(iHorizontalAlignment::Left);
+        rowWidget._button->setBackground(iaColor4f::transparent);
+        rowWidget._button->setSelectable(true);
+        rowWidget._button->getClickEvent().add(iClickDelegate(this, &iUserControlTreeView::onClick));
+        rowWidget._button->getDoubleClickEvent().add(iDoubleClickDelegate(this, &iUserControlTreeView::onDoubleClick));
+        rowWidget._button->getContextMenuEvent().add(iContextMenuDelegate(this, &iUserControlTreeView::onContextMenu));
+
+        rowWidget._layout->addWidget(rowWidget._indentSpacer);
+        rowWidget._layout->addWidget(rowWidget._toggleButton);
+        rowWidget._layout->addWidget(rowWidget._button);
+
+        _rowsLayout->addWidget(rowWidget._layout);
+        _rowPool.push_back(rowWidget);
+    }
+
+    void iUserControlTreeView::bindRowWidget(RowWidget &rowWidget, size_t rowIndex)
+    {
+        const FlatRow &row = _flatRows[rowIndex];
+        rowWidget._rowIndex = rowIndex;
+
+        rowWidget._layout->setVisible(true);
+
+        rowWidget._indentSpacer->setMinSize(INDENT_WIDTH * row._indentation, 0);
+
+        // keep the icon on hidden toggles as well so leaf items stay aligned with their siblings
+        rowWidget._toggleButton->setVisible(row._hasChildren);
+        rowWidget._toggleButton->setEnabled(row._hasChildren);
+        rowWidget._toggleButton->setIcon(row._hasChildren && row._expanded ? _collapseIcon : _expandIcon);
+
+        rowWidget._button->setText(row._displayName);
+        rowWidget._button->setUserData(row._path);
+        rowWidget._button->setSelect(isPathSelected(row._path));
+        rowWidget._button->setEnabled(row._enabled);
+
+        if (!row._icon.isEmpty())
+        {
+            rowWidget._button->setIcon(getIconTexture(row._icon));
+            rowWidget._button->setHorizontalTextAlignment(iHorizontalAlignment::Right);
+        }
+        else
+        {
+            rowWidget._button->setIcon(iTexturePtr());
+            rowWidget._button->setHorizontalTextAlignment(iHorizontalAlignment::Center);
+        }
+    }
+
+    void iUserControlTreeView::updateVisibleRows(bool force)
+    {
+        if (_updatingVisibleRows)
+        {
+            return;
+        }
+        _updatingVisibleRows = true;
+
+        const int32 rowHeight = getRowHeight();
+        const int32 viewportHeight = _scroll->getActualHeight() > 0 ? _scroll->getActualHeight() : DEFAULT_VIEWPORT_HEIGHT;
+        const size_t totalRows = _flatRows.size();
+        const int32 totalHeight = static_cast<int32>(totalRows) * rowHeight;
+
+        if (totalHeight <= viewportHeight && _scroll->getVerticalScroll() > 0.0f)
+        {
+            _scroll->setVerticalScroll(0.0f);
+        }
+
+        int32 scrollY = 0;
+        if (totalHeight > viewportHeight)
+        {
+            const int32 maxScrollY = std::max(0, totalHeight - viewportHeight + 4);
+            scrollY = static_cast<int32>(_scroll->getVerticalScroll() * static_cast<float32>(maxScrollY));
+        }
+
+        const int32 firstVisibleSigned = std::max(0, scrollY / rowHeight - OVERSCAN_ROWS);
+        const int32 visibleWindow = (viewportHeight + rowHeight - 1) / rowHeight + 1 + 2 * OVERSCAN_ROWS;
+        const size_t firstVisible = std::min(totalRows, static_cast<size_t>(firstVisibleSigned));
+        const size_t lastVisible = std::min(totalRows, firstVisible + static_cast<size_t>(visibleWindow));
+        const size_t activeCount = lastVisible - firstVisible;
+
+        if (!force &&
+            firstVisible == _firstVisibleRow &&
+            activeCount == _activeRowCount &&
+            viewportHeight == _lastViewportHeight &&
+            rowHeight == _lastRowHeight &&
+            totalRows == _lastTotalRows)
+        {
+            _updatingVisibleRows = false;
+            return;
+        }
+
+        _firstVisibleRow = firstVisible;
+        _activeRowCount = activeCount;
+        _lastViewportHeight = viewportHeight;
+        _lastRowHeight = rowHeight;
+        _lastTotalRows = totalRows;
+
+        while (_rowPool.size() < activeCount)
+        {
+            createRowWidget();
+        }
+
+        for (size_t i = 0; i < activeCount; ++i)
+        {
+            bindRowWidget(_rowPool[i], firstVisible + i);
+        }
+
+        for (size_t i = activeCount; i < _rowPool.size(); ++i)
+        {
+            _rowPool[i]._layout->setVisible(false);
+            _rowPool[i]._layout->setMinHeight(0);
+            _rowPool[i]._button->setSelect(false);
+            _rowPool[i]._button->setUserData(iAny());
+        }
+
+        const int32 topHeight = static_cast<int32>(firstVisible) * rowHeight;
+        const int32 bottomHeight = static_cast<int32>(totalRows - lastVisible) * rowHeight;
+        static_cast<TreeViewPixelSpacer *>(_topSpacer)->setPixelHeight(topHeight);
+        static_cast<TreeViewPixelSpacer *>(_bottomSpacer)->setPixelHeight(bottomHeight);
+
+        _updatingVisibleRows = false;
+    }
+
+    void iUserControlTreeView::syncRowSelection()
+    {
+        for (size_t i = 0; i < _activeRowCount; ++i)
+        {
+            const iItemPath &path = _flatRows[_rowPool[i]._rowIndex]._path;
+            _rowPool[i]._button->setSelect(isPathSelected(path));
+        }
+    }
+
+    bool iUserControlTreeView::isPathSelected(const iItemPath &path) const
+    {
+        return std::find(_selectedItemPaths.begin(), _selectedItemPaths.end(), path) != _selectedItemPaths.end();
     }
 
     void iUserControlTreeView::onClick(const iWidgetPtr source)
     {
         const bool lshift = iKeyboard::getInstance().keyPressed(iKeyCode::LShift);
         const bool lctrl = iKeyboard::getInstance().keyPressed(iKeyCode::LControl);
-        const bool isButton = source->getWidgetType() == iWidgetType::iWidgetButton;
+        const bool isItemButton = source != nullptr &&
+                                  source->getWidgetType() == iWidgetType::iWidgetButton &&
+                                  source->getUserData().hasValue() &&
+                                  source->getUserData().getType() == iAnyType::iItemPath;
         const bool multiSelect = isMultiSelectionEnabled();
         const bool previousSelection = !_selectedItemPaths.empty();
 
-        if (previousSelection && multiSelect && lshift && isButton) // shift overrides ctrl
+        if (previousSelection && multiSelect && lshift && isItemButton) // shift overrides ctrl
         {
-            bool select = false;
-            bool sourceFirst = false;
-            bool oldFirst = false;
+            const iItemPath targetPath = source->getUserData().getValue<iItemPath>();
+            size_t anchorIndex = _flatRows.size();
+            size_t targetIndex = _flatRows.size();
 
-            _selectedItemPaths.clear();
-
-            for (auto button : _allInteractiveWidgets)
+            for (size_t i = 0; i < _flatRows.size(); ++i)
             {
-                bool wasSelected = button->isSelected();
-                if (wasSelected && !oldFirst)
+                if (anchorIndex == _flatRows.size() && isPathSelected(_flatRows[i]._path))
                 {
-                    select = !sourceFirst;
-                    oldFirst = true;
+                    anchorIndex = i;
                 }
-                else if (button == source && !sourceFirst)
+                if (_flatRows[i]._path == targetPath)
                 {
-                    button->setSelect(true);
-                    select = !oldFirst;
-                    sourceFirst = true;
-                }
-                else
-                {
-                    button->setSelect(select);
-                }
-
-                if (button->isSelected())
-                {
-                    _selectedItemPaths.push_back(button->getUserData().getValue<iItemPath>());
+                    targetIndex = i;
                 }
             }
 
-            iWidgetButtonPtr button = static_cast<iWidgetButtonPtr>(source);
-        }
-        else if (multiSelect && lctrl && isButton)
-        {
-            const auto iter = std::find(_allInteractiveWidgets.begin(), _allInteractiveWidgets.end(), source);
-            if (iter != _allInteractiveWidgets.end())
+            _selectedItemPaths.clear();
+            if (targetIndex < _flatRows.size())
             {
-                iWidgetButtonPtr button = (*iter);
-
-                bool wasSelected = button->isSelected();
-                button->setSelect(!wasSelected);
-
-                const auto itemPath = button->getUserData().getValue<iItemPath>();
-                if (wasSelected)
+                if (anchorIndex >= _flatRows.size())
                 {
-                    const auto iterItemPath = std::find(_selectedItemPaths.begin(), _selectedItemPaths.end(), itemPath);
-                    if (iterItemPath != _selectedItemPaths.end())
-                    {
-                        _selectedItemPaths.erase(iterItemPath);
-                    }
+                    anchorIndex = targetIndex;
                 }
-                else
+
+                const size_t from = std::min(anchorIndex, targetIndex);
+                const size_t to = std::max(anchorIndex, targetIndex);
+                for (size_t i = from; i <= to; ++i)
                 {
-                    _selectedItemPaths.push_back(itemPath);
+                    _selectedItemPaths.push_back(_flatRows[i]._path);
                 }
+            }
+        }
+        else if (multiSelect && lctrl && isItemButton)
+        {
+            const iItemPath itemPath = source->getUserData().getValue<iItemPath>();
+            const auto iterItemPath = std::find(_selectedItemPaths.begin(), _selectedItemPaths.end(), itemPath);
+            if (iterItemPath != _selectedItemPaths.end())
+            {
+                _selectedItemPaths.erase(iterItemPath);
+            }
+            else
+            {
+                _selectedItemPaths.push_back(itemPath);
             }
         }
         else
         {
             _selectedItemPaths.clear();
-            for (auto button : _allInteractiveWidgets)
+            if (isItemButton)
             {
-                bool select = button == source;
-                button->setSelect(select);
-                if (select)
-                {
-                    _selectedItemPaths.push_back(button->getUserData().getValue<iItemPath>());
-                }
+                _selectedItemPaths.push_back(source->getUserData().getValue<iItemPath>());
             }
         }
 
-        _selectionChanged(this); // TODO for now just always trigger it
+        syncRowSelection();
+        _selectionChanged(this);
+    }
+
+    void iUserControlTreeView::onDoubleClick(const iWidgetPtr source)
+    {
+        if (source == nullptr ||
+            !source->getUserData().hasValue() ||
+            source->getUserData().getType() != iAnyType::iItemPath)
+        {
+            return;
+        }
+
+        const iItemPath path = source->getUserData().getValue<iItemPath>();
+        toggleExpanded(path);
+    }
+
+    void iUserControlTreeView::onToggleClick(const iWidgetPtr source)
+    {
+        for (size_t i = 0; i < _activeRowCount; ++i)
+        {
+            if (_rowPool[i]._toggleButton == source)
+            {
+                const size_t rowIndex = _rowPool[i]._rowIndex;
+                if (rowIndex < _flatRows.size() && _flatRows[rowIndex]._hasChildren)
+                {
+                    toggleExpanded(_flatRows[rowIndex]._path);
+                }
+                return;
+            }
+        }
     }
 
     void iUserControlTreeView::onContextMenu(const iWidgetPtr source)
@@ -220,37 +499,40 @@ namespace igor
         onClick(source);
     }
 
+    void iUserControlTreeView::onScrollChanged(const iWidgetPtr source)
+    {
+        updateVisibleRows(false);
+    }
+
+    void iUserControlTreeView::onUpdate()
+    {
+        if (_scroll != nullptr && (_scroll->getActualHeight() != _lastViewportHeight || getRowHeight() != _lastRowHeight))
+        {
+            updateVisibleRows(false);
+        }
+    }
+
     void iUserControlTreeView::clear()
     {
-        _vboxLayout->clear();
-        _allInteractiveWidgets.clear();
+        _itemData = nullptr;
+        _flatRows.clear();
+        updateVisibleRows(true);
     }
 
     void iUserControlTreeView::setItems(iItemData *itemData)
     {
         con_assert(itemData != nullptr, "zero pointer");
-        _vboxLayout->clear();
-        _allInteractiveWidgets.clear();
-
+        _itemData = itemData;
         _scroll->setUserData(iaString(""));
 
-        for (const auto item : itemData->getItems())
-        {
-            updateUI(item, iItemPath());
-        }
+        rebuildFlatRows();
+        updateVisibleRows(true);
     }
 
     void iUserControlTreeView::setSelectedItemPaths(const std::vector<iItemPath> &itemPaths)
     {
         _selectedItemPaths = itemPaths;
-
-        for (auto button : _allInteractiveWidgets)
-        {
-            const auto buttonItemPath = button->getUserData().getValue<iItemPath>();
-            bool select = std::find(_selectedItemPaths.begin(), _selectedItemPaths.end(), buttonItemPath) != _selectedItemPaths.end();
-            button->setSelect(select);
-        }
-
+        syncRowSelection();
         _selectionChanged(this);
     }
 
@@ -283,6 +565,138 @@ namespace igor
         {
             values.push_back(value);
         }
+    }
+
+    void iUserControlTreeView::setExpanded(const iItemPath &itemPath, bool expanded)
+    {
+        const iaString key = itemPath.toString();
+        const auto iter = _expandedItems.find(key);
+        if (iter != _expandedItems.end() && iter->second == expanded)
+        {
+            return;
+        }
+
+        _expandedItems[key] = expanded;
+        if (_itemData != nullptr)
+        {
+            rebuildFlatRows();
+            updateVisibleRows(true);
+        }
+    }
+
+    bool iUserControlTreeView::isExpanded(const iItemPath &itemPath) const
+    {
+        const iaString key = itemPath.toString();
+        const auto iter = _expandedItems.find(key);
+        if (iter != _expandedItems.end())
+        {
+            return iter->second;
+        }
+
+        for (const auto &row : _flatRows)
+        {
+            if (row._pathKey == key)
+            {
+                return row._expanded;
+            }
+        }
+
+        return false;
+    }
+
+    void iUserControlTreeView::toggleExpanded(const iItemPath &itemPath)
+    {
+        setExpanded(itemPath, !isExpanded(itemPath));
+    }
+
+    void iUserControlTreeView::setExpandedRecursive(iItem *item, const iItemPath &parentPath, bool expanded)
+    {
+        iItemPath path = parentPath;
+        path += item->getID();
+
+        if (!item->getItems().empty())
+        {
+            _expandedItems[path.toString()] = expanded;
+            for (const auto subItem : item->getItems())
+            {
+                setExpandedRecursive(subItem, path, expanded);
+            }
+        }
+    }
+
+    void iUserControlTreeView::expandAll()
+    {
+        if (_itemData == nullptr)
+        {
+            return;
+        }
+
+        for (const auto item : _itemData->getItems())
+        {
+            setExpandedRecursive(item, iItemPath(), true);
+        }
+
+        rebuildFlatRows();
+        updateVisibleRows(true);
+    }
+
+    void iUserControlTreeView::collapseAll()
+    {
+        if (_itemData == nullptr)
+        {
+            return;
+        }
+
+        for (const auto item : _itemData->getItems())
+        {
+            setExpandedRecursive(item, iItemPath(), false);
+        }
+
+        rebuildFlatRows();
+        updateVisibleRows(true);
+    }
+
+    void iUserControlTreeView::clearExpandedState()
+    {
+        _expandedItems.clear();
+        if (_itemData != nullptr)
+        {
+            rebuildFlatRows();
+            updateVisibleRows(true);
+        }
+    }
+
+    void iUserControlTreeView::setVerticalScroll(float32 value)
+    {
+        if (_scroll != nullptr)
+        {
+            _scroll->setVerticalScroll(value);
+        }
+    }
+
+    float32 iUserControlTreeView::getVerticalScroll() const
+    {
+        return _scroll != nullptr ? _scroll->getVerticalScroll() : 0.0f;
+    }
+
+    size_t iUserControlTreeView::getVisibleRowCount() const
+    {
+        return _flatRows.size();
+    }
+
+    size_t iUserControlTreeView::getFirstVisibleRowIndex() const
+    {
+        return _firstVisibleRow;
+    }
+
+    size_t iUserControlTreeView::getRowWidgetPoolSize() const
+    {
+        return _rowPool.size();
+    }
+
+    size_t iUserControlTreeView::getActiveRowWidgetCount() const
+    {
+        return _activeRowCount;
     }
 
 } // namespace igor

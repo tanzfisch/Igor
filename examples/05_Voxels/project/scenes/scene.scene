@@ -9,7 +9,6 @@
                         "isoLevel": 0.5,
                         "lodCount": 5,
                         "lodRingRadius": 1,
-                        "material": "1337-afc0-0c09-618e",
                         "maxDiscoveryBoundaries": [
                             4,
                             2,
@@ -20,7 +19,7 @@
                     }
                 ],
                 "id": "97f2-2687-4584-3c81",
-                "name": "entity"
+                "name": "terrain"
             }
         ],
         "id": "ad9c-306e-735d-21bf",

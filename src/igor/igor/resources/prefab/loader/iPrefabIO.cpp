@@ -557,7 +557,14 @@ namespace igor
 
         if (component->getMaterial() != nullptr && component->getMaterial()->getID().isValid())
         {
-            componentJson["material"] = component->getMaterial()->getID();
+            const iMaterialPtr material = component->getMaterial();
+            const bool persistent = !iResourceManager::getInstance().getFilename(material->getID()).isEmpty() ||
+                                    !iResourceManager::getInstance().getAlias(material->getID()).isEmpty() ||
+                                    !material->getSource().isEmpty();
+            if (persistent)
+            {
+                componentJson["material"] = material->getID();
+            }
         }
     }
 

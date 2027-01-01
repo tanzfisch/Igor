@@ -86,6 +86,19 @@ public:
      */
     iaVector3d getCenterOfInterest() const;
 
+    /*! calculates how many world units one pixel covers at a given distance from the camera
+
+    For a perspective camera this is 2 * distance * tan(fieldOfView / 2) / viewportHeight.
+    For an orthogonal camera the distance does not matter and the result is
+    (top - bottom) / viewportHeight.
+
+    \param camera the camera to use
+    \param distance distance from the camera to the point of interest
+    \param viewportHeight viewport height in pixels
+    \returns world units per pixel, or 0 if the input is invalid
+    */
+    static float64 calcWorldUnitsPerPixel(iEntityPtr camera, float64 distance, float64 viewportHeight);
+
     /*! returns world transformation of camera
 
     \param[out] matrix the returing world matrix of the camera

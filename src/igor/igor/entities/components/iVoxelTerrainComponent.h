@@ -314,6 +314,21 @@ namespace igor
         */
         float64 getVoxelSize() const;
 
+        /*! calculates the world bounding sphere of the terrain
+
+        If the discovery boundaries are finite, the bounds cover the whole discovery area:
+        from the terrain origin to maxDiscoveryBoundaries lowest-LOD blocks along each axis.
+        The lowest-LOD block size is VOXEL_BLOCK_SIZE * 2^lowestLOD voxels, scaled by the voxel size.
+        The terrain origin is the entity position, or the nearest parent transform if the entity has none.
+
+        If the discovery boundaries are infinite (every axis at least INFINITE_DISCOVERY_BOUNDARY),
+        the bounds are the union of the currently existing blocks instead.
+
+        \param[out] sphere the world bounding sphere
+        \returns true if bounds were calculated, false if the terrain has no entity or an infinite terrain has no blocks yet
+        */
+        bool getWorldBounds(iaSphered &sphere) const;
+
         /*! \returns a set of info strings
         */
         std::vector<iaString> getInfo() const override;

@@ -661,7 +661,6 @@ void Viewport::onMouseMove(const iEventMouseMove &event)
     }
 
     const float64 rotateSensitivity = 0.0075;
-    const float64 translateSensitivity = 100.0;
     const auto from = event.getLastPosition();
     const auto to = event.getPosition();
 
@@ -681,14 +680,28 @@ void Viewport::onMouseMove(const iEventMouseMove &event)
         {
             if (iKeyboard::getInstance().keyPressed(iKeyCode::Alt))
             {
-                iaVector3d fromWorld = _viewportScene->getView().unProject(iaVector3d(from._x, from._y, 0));
-                iaVector3d toWorld = _viewportScene->getView().unProject(iaVector3d(to._x, to._y, 0));
+                iView &view = _viewportScene->getView();
+                const iEntityPtr camera = view.getCamera();
+                const float64 viewportHeight = view.getViewport().getHeight();
+                const float64 worldUnitsPerPixel = CameraArc::calcWorldUnitsPerPixel(camera, _cameraArc->getDistance(), viewportHeight);
 
-                float64 translateFactor = _cameraArc->getDistance() * translateSensitivity;
+                if (camera != nullptr && worldUnitsPerPixel > 0.0)
+                {
+                    iaMatrixd cameraMatrix;
+                    _cameraArc->getWorldTransformation(cameraMatrix);
 
-                auto coi = _cameraArc->getCenterOfInterest();
-                coi += (fromWorld - toWorld) * translateFactor;
-                _cameraArc->setCenterOfInterest(coi);
+                    // move the center of interest opposite to the drag so the point under the cursor stays under the cursor
+                    iaVector3d right(cameraMatrix._right._x, cameraMatrix._right._y, cameraMatrix._right._z);
+                    iaVector3d top(cameraMatrix._top._x, cameraMatrix._top._y, cameraMatrix._top._z);
+                    right.normalize();
+                    top.normalize();
+                    const float64 deltaX = static_cast<float64>(from._x - to._x) * worldUnitsPerPixel;
+                    const float64 deltaY = static_cast<float64>(to._y - from._y) * worldUnitsPerPixel;
+
+                    auto coi = _cameraArc->getCenterOfInterest();
+                    coi += right * deltaX + top * deltaY;
+                    _cameraArc->setCenterOfInterest(coi);
+                }
             }
         }
     }

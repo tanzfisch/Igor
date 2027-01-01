@@ -80,6 +80,14 @@ namespace igor
         */
         void setVerticalScroll(float32 value);
 
+        /*! \returns horizontal scroll value (0.0 to 1.0)
+         */
+        float32 getHorizontalScroll() const;
+
+        /*! \returns vertical scroll value (0.0 to 1.0)
+         */
+        float32 getVerticalScroll() const;
+
         /*! adds a child widget to this widget
 
         \param widget the child widget to be added

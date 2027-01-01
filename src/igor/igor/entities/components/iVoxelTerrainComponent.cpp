@@ -5,8 +5,10 @@
 #include <igor/entities/components/iVoxelTerrainComponent.h>
 
 #include <igor/entities/iEntityScene.h>
+#include <igor/entities/components/iTransformComponent.h>
 #include <igor/resources/iResourceManager.h>
 #include <igor/resources/shader/iShader.h>
+#include <igor/resources/texture/iTexture.h>
 #include <igor/terrain/operations/iVoxelOperationBox.h>
 #include <igor/terrain/operations/iVoxelOperationSphere.h>
 #include <igor/threading/iTaskManager.h>
@@ -231,8 +233,20 @@ namespace igor
     {
         asyncLoad = false;
 
-        if (_material == nullptr && iResourceManager::isInstantiated())
+        if (_material != nullptr && iResourceManager::isInstantiated() && !_material->isProcessed())
         {
+            asyncLoad = true;
+            return false;
+        }
+
+        const bool materialUnusable = _material == nullptr ||
+                                      !_material->isValid() ||
+                                      _material->getShader() == nullptr ||
+                                      !_material->getShader()->isValid();
+
+        if (materialUnusable && iResourceManager::isInstantiated())
+        {
+            _material = nullptr;
             const iResourceID shaderID = iResourceManager::getInstance().getResourceID("igor_voxel_terrain_directional_light");
             if (shaderID.isValid())
             {
@@ -247,6 +261,13 @@ namespace igor
                     {IGOR_RESOURCE_PARAM_SHININESS, 100.0f},
                 });
                 _material = iResourceManager::getInstance().loadResource<iMaterial>(param);
+                if (_material != nullptr)
+                {
+                    const iTexturePtr white = iResourceManager::getInstance().requestResource<iTexture>("igor_texture_white");
+                    _material->setTexture(white, 0);
+                    _material->setTexture(white, 1);
+                    _material->setTexture(white, 2);
+                }
             }
         }
 
@@ -519,6 +540,117 @@ namespace igor
         }
 
         return false;
+    }
+
+
+    bool iVoxelTerrainComponent::getWorldBounds(iaSphered &sphere) const
+    {
+        if (getEntity() == nullptr)
+        {
+            return false;
+        }
+
+        iaMatrixd worldMatrix;
+        worldMatrix.identity();
+        for (iEntityPtr current = getEntity(); current != nullptr; current = current->getParent())
+        {
+            auto transform = current->getComponent<iTransformComponent>();
+            if (transform == nullptr)
+            {
+                continue;
+            }
+
+            // compose from local transforms so the bounds do not depend on a pending hierarchy update
+            worldMatrix = transform->getTransform().getMatrix() * worldMatrix;
+        }
+
+        const float64 voxelSize = getVoxelSize();
+        iaVector3d localMin;
+        iaVector3d localMax;
+        bool hasBounds = false;
+
+        const bool infinite = _maxDiscoveryBoundaries._x >= INFINITE_DISCOVERY_BOUNDARY &&
+                              _maxDiscoveryBoundaries._y >= INFINITE_DISCOVERY_BOUNDARY &&
+                              _maxDiscoveryBoundaries._z >= INFINITE_DISCOVERY_BOUNDARY;
+
+        if (!infinite)
+        {
+            const float64 lowestLODBlockSize = static_cast<float64>(iVoxelBlock::VOXEL_BLOCK_SIZE) *
+                                               static_cast<float64>(1u << _lowestLOD) * voxelSize;
+            localMin.set(0.0, 0.0, 0.0);
+            localMax.set(static_cast<float64>(_maxDiscoveryBoundaries._x) * lowestLODBlockSize,
+                         static_cast<float64>(_maxDiscoveryBoundaries._y) * lowestLODBlockSize,
+                         static_cast<float64>(_maxDiscoveryBoundaries._z) * lowestLODBlockSize);
+            hasBounds = true;
+        }
+        else
+        {
+            for (const auto &pair : _voxelBlocksMap)
+            {
+                const iVoxelBlock *block = pair.second.get();
+                if (block == nullptr)
+                {
+                    continue;
+                }
+
+                const float64 blockSize = static_cast<float64>(block->_size) * voxelSize;
+                const iaVector3d blockMin(static_cast<float64>(block->_positionInLOD._x) * blockSize,
+                                          static_cast<float64>(block->_positionInLOD._y) * blockSize,
+                                          static_cast<float64>(block->_positionInLOD._z) * blockSize);
+                const iaVector3d blockMax = blockMin + iaVector3d(blockSize, blockSize, blockSize);
+
+                if (!hasBounds)
+                {
+                    localMin = blockMin;
+                    localMax = blockMax;
+                    hasBounds = true;
+                }
+                else
+                {
+                    localMin._x = std::min(localMin._x, blockMin._x);
+                    localMin._y = std::min(localMin._y, blockMin._y);
+                    localMin._z = std::min(localMin._z, blockMin._z);
+                    localMax._x = std::max(localMax._x, blockMax._x);
+                    localMax._y = std::max(localMax._y, blockMax._y);
+                    localMax._z = std::max(localMax._z, blockMax._z);
+                }
+            }
+        }
+
+        if (!hasBounds)
+        {
+            return false;
+        }
+
+        iaVector3d worldMin;
+        iaVector3d worldMax;
+        bool firstCorner = true;
+        for (int i = 0; i < 8; ++i)
+        {
+            const iaVector3d corner((i & 1) ? localMax._x : localMin._x,
+                                    (i & 2) ? localMax._y : localMin._y,
+                                    (i & 4) ? localMax._z : localMin._z);
+            const iaVector3d worldCorner = worldMatrix * corner;
+            if (firstCorner)
+            {
+                worldMin = worldCorner;
+                worldMax = worldCorner;
+                firstCorner = false;
+            }
+            else
+            {
+                worldMin._x = std::min(worldMin._x, worldCorner._x);
+                worldMin._y = std::min(worldMin._y, worldCorner._y);
+                worldMin._z = std::min(worldMin._z, worldCorner._z);
+                worldMax._x = std::max(worldMax._x, worldCorner._x);
+                worldMax._y = std::max(worldMax._y, worldCorner._y);
+                worldMax._z = std::max(worldMax._z, worldCorner._z);
+            }
+        }
+
+        sphere._center = (worldMin + worldMax) * 0.5;
+        sphere._radius = (worldMax - worldMin).length() * 0.5;
+        return true;
     }
 
     std::vector<iaString> iVoxelTerrainComponent::getInfo() const

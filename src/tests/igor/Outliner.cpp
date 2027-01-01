@@ -187,3 +187,107 @@ IAUX_TEST(OutlinerTests, ContextMenuOnEntityOpensMenu)
     iProject::getInstance().unload();
     std::filesystem::remove_all(projectFolder);
 }
+
+namespace
+{
+    struct OutlinerTestTreeView
+    {
+        typedef iUserControlTreeViewPtr Outliner::*type;
+        friend type getOutlinerTestAccess(OutlinerTestTreeView);
+    };
+
+    template struct OutlinerTestAccess<OutlinerTestTreeView, &Outliner::_treeView>;
+
+    iWidgetPtr findVisibleOutlinerItem(iWidgetPtr widget, const iaString &text)
+    {
+        if (!widget->isVisible())
+        {
+            return nullptr;
+        }
+
+        if (widget->getWidgetType() == iWidgetType::iWidgetButton)
+        {
+            iWidgetButtonPtr button = static_cast<iWidgetButtonPtr>(widget);
+            if (button->getUserData().hasValue() &&
+                button->getUserData().getType() == iAnyType::iItemPath &&
+                button->getText() == text)
+            {
+                return button;
+            }
+        }
+
+        for (const auto child : widget->getChildren())
+        {
+            iWidgetPtr result = findVisibleOutlinerItem(child, text);
+            if (result != nullptr)
+            {
+                return result;
+            }
+        }
+
+        return nullptr;
+    }
+}
+
+IAUX_TEST(OutlinerTests, InactiveEntitiesAreShown)
+{
+    createModules();
+
+    const std::filesystem::path projectFolder = std::filesystem::temp_directory_path() / "igor_outliner_inactive_test_project";
+    std::filesystem::remove_all(projectFolder);
+    std::filesystem::create_directories(projectFolder);
+    {
+        std::ofstream projectFile(projectFolder / "project_config.project");
+        projectFile << "{ \"projectName\": \"Outliner Inactive Test\" }";
+    }
+
+    iProject::getInstance().load(iaString((projectFolder / "project_config.project").string().c_str()), iProject::iMode::Edit);
+
+    auto projectScene = iProject::getInstance().getRootScene();
+    IAUX_EXPECT_TRUE(projectScene != nullptr);
+
+    iEntityPtr scene = projectScene->createEntity("scene");
+    scene->setParent(projectScene->getRootEntity());
+    iEntityPtr inactiveScene = projectScene->createEntity("inactive scene");
+    inactiveScene->setParent(projectScene->getRootEntity());
+    iEntityPtr parent = projectScene->createEntity("parent");
+    parent->setParent(scene);
+    iEntityPtr inactiveChild = projectScene->createEntity("inactive child");
+    inactiveChild->setParent(parent);
+    iEntityPtr inactiveSibling = projectScene->createEntity("inactive sibling");
+    inactiveSibling->setParent(scene);
+    (projectScene->*getOutlinerTestAccess(OutlinerTestFlushQueues()))();
+
+    inactiveScene->setActive(false);
+    inactiveChild->setActive(false);
+    inactiveSibling->setActive(false);
+
+    Outliner *outliner = new Outliner();
+    outliner->open();
+    (outliner->*getOutlinerTestAccess(OutlinerTestRefresh()))();
+
+    iUserControlTreeViewPtr treeView = outliner->*getOutlinerTestAccess(OutlinerTestTreeView());
+
+    IAUX_EXPECT_TRUE(findVisibleOutlinerItem(outliner, "inactive scene") != nullptr);
+
+    IAUX_EXPECT_TRUE(findVisibleOutlinerItem(outliner, "scene") != nullptr);
+    IAUX_EXPECT_TRUE(findVisibleOutlinerItem(outliner, "inactive sibling") != nullptr);
+
+    treeView->setExpanded(iItemPath(parent->getIDPath().toString()), true);
+    IAUX_EXPECT_TRUE(findVisibleOutlinerItem(outliner, "inactive child") != nullptr);
+
+    // deactivating an existing entity must not remove it from the tree
+    inactiveSibling->setActive(true);
+    (outliner->*getOutlinerTestAccess(OutlinerTestRefresh()))();
+    inactiveSibling->setActive(false);
+    (outliner->*getOutlinerTestAccess(OutlinerTestRefresh()))();
+    IAUX_EXPECT_TRUE(findVisibleOutlinerItem(outliner, "inactive sibling") != nullptr);
+
+    IAUX_EXPECT_EQUAL(treeView->getVisibleRowCount(), (size_t)5);
+
+    delete outliner;
+    (iWidgetManager::getInstance().*getOutlinerTestAccess(OutlinerTestFlushDeleteQueue()))();
+
+    iProject::getInstance().unload();
+    std::filesystem::remove_all(projectFolder);
+}

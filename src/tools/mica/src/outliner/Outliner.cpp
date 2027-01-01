@@ -104,9 +104,8 @@ void Outliner::onTreeViewSelectionChanged(const iWidgetPtr source)
     // collect selection changes for each scene
     std::vector<iEntityID> selection;
 
-    for (const auto widget : _treeView->getSelection())
+    for (const auto &itemPath : _treeView->getSelectedItemPaths())
     {
-        iItemPath itemPath = widget->getUserData().getValue<iItemPath>();
         iItemPtr item = _itemData->getItem(itemPath);
         if (item == nullptr)
         {
@@ -356,6 +355,7 @@ void Outliner::populateTree()
     auto &project = iProject::getInstance();
     if (!project.isLoaded())
     {
+        _treeView->clearExpandedState();
         return;
     }
 

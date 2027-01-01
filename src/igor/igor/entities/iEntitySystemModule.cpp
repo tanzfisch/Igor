@@ -120,7 +120,7 @@ namespace igor
         scene->addSystem(iScriptSystem::getTypeName()); // update
         scene->addSystem(iAnimationSystem::getTypeName()); // update
         scene->addSystem(iVelocitySystem::getTypeName()); // update
-        scene->addSystem(iVoxelTerrainSystem::getTypeName()); // update
+        scene->addSystem(iVoxelTerrainSystem::getTypeName()); // system
 
         scene->addSystem(iTransformSystem::getTypeName()); // system
 

@@ -61,7 +61,7 @@ namespace igor
 
     iEntitySystemStage iVoxelTerrainSystem::getStage() const
     {
-        return iEntitySystemStage::Update;
+        return iEntitySystemStage::System;
     }
 
     void iVoxelTerrainSystem::onUpdate(const iEntitySceneUpdateContext &context)

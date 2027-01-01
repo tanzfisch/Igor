@@ -5,6 +5,7 @@
 #include <igor/entities/traversal/iEntityBoundsTraverser.h>
 #include <igor/entities/components/iTransformComponent.h>
 #include <igor/entities/components/iMeshRenderComponent.h>
+#include <igor/entities/components/iVoxelTerrainComponent.h>
 
 #include <iaux/system/iaConsole.h>
 using namespace iaux;
@@ -23,6 +24,24 @@ namespace igor
 
     bool iEntityBoundsTraverser::preOrderVisit(iEntityPtr entity)
     {
+        auto voxelTerrainComponent = entity->getComponent<iVoxelTerrainComponent>();
+        if (voxelTerrainComponent != nullptr)
+        {
+            iaSphered terrainSphere;
+            if (voxelTerrainComponent->getWorldBounds(terrainSphere))
+            {
+                if (_initialSphere)
+                {
+                    _sphere = terrainSphere;
+                    _initialSphere = false;
+                }
+                else
+                {
+                    _sphere.merge(terrainSphere);
+                }
+            }
+        }
+
         auto transformComponent = entity->getComponent<iTransformComponent>();
         if (transformComponent == nullptr)
         {
