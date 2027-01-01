@@ -33,17 +33,18 @@ namespace igor
         iWidgetBoxLayoutPtr layout = new iWidgetBoxLayout(iWidgetBoxLayoutType::Horizontal, this);
         iWidgetBoxLayoutPtr labelLayout = new iWidgetBoxLayout(iWidgetBoxLayoutType::Vertical, layout);
 
+        _picture = new iWidgetPicture(layout);
+
         _labelID = new iWidgetLabel(labelLayout);
         _labelID->setHorizontalAlignment(iHorizontalAlignment::Left);
-        _labelID->setVerticalAlignment(iVerticalAlignment::Top);
-        _labelID->setText("---");
+        _labelID->setVerticalAlignment(iVerticalAlignment::Center);
+        _labelID->setText("None");
 
         _labelAlias = new iWidgetLabel(labelLayout);
         _labelAlias->setHorizontalAlignment(iHorizontalAlignment::Left);
-        _labelAlias->setVerticalAlignment(iVerticalAlignment::Top);
-        _labelAlias->setText("---");
-
-        _picture = new iWidgetPicture(layout);
+        _labelAlias->setVerticalAlignment(iVerticalAlignment::Center);
+        _labelAlias->setText("");
+        _labelAlias->setVisible(false);
         _picture->setMaxSize(64, 64);
         _picture->setMinSize(64, 64);
     }
@@ -55,13 +56,25 @@ namespace igor
         if (!_materialID.isValid())
         {
             _picture->setTexture(iTexturePtr());
-            _labelID->setText("---");
-            _labelAlias->setText("---");
+            _labelID->setText("None");
+            _labelAlias->setText("");
+            _labelAlias->setVisible(false);
             return;
         }
 
-        _labelID->setText(_materialID.toString());
-        _labelAlias->setText(iResourceManager::getInstance().getAlias(_materialID));
+        const iaString alias = iResourceManager::getInstance().getAlias(_materialID);
+        if (alias.isEmpty())
+        {
+            _labelID->setText(_materialID.toString());
+            _labelAlias->setText("");
+            _labelAlias->setVisible(false);
+        }
+        else
+        {
+            _labelID->setText(alias);
+            _labelAlias->setText(_materialID.toString());
+            _labelAlias->setVisible(true);
+        }
 
         _change(this);
     }

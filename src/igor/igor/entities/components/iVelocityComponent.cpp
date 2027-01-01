@@ -23,6 +23,12 @@ namespace igor
         return name;
     }
 
+    const iaString &iVelocityComponent::getDisplayName()
+    {
+        static const iaString name("Velocity");
+        return name;
+    }
+
     void iVelocityComponent::setVelocity(const iaVector3d &velocity)
     {
         _velocity = velocity;

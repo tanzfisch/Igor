@@ -24,6 +24,12 @@ namespace igor
         return name;
     }
 
+    const iaString &iQuadtreeComponent::getDisplayName()
+    {
+        static const iaString name("Quadtree");
+        return name;
+    }
+
     iEntityComponentPtr iQuadtreeComponent::getCopy()
     {
         iQuadtreeComponent *component = new iQuadtreeComponent();

@@ -24,6 +24,12 @@ namespace igor
         return name;
     }
 
+    const iaString &iPrefabComponent::getDisplayName()
+    {
+        static const iaString name("Prefab");
+        return name;
+    }
+
     iEntityComponentPtr iPrefabComponent::getCopy()
     {
         iPrefabComponent *component = new iPrefabComponent();

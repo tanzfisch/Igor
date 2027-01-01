@@ -40,6 +40,43 @@ using namespace iaux;
 
 namespace igor
 {
+    /*! dark neutral background of dialogs and panels
+     */
+    IGOR_API extern const iaColor4f IGOR_THEME_BACKGROUND;
+
+    /*! slightly lighter panel surface
+     */
+    IGOR_API extern const iaColor4f IGOR_THEME_PANEL;
+
+    /*! field and input surface
+     */
+    IGOR_API extern const iaColor4f IGOR_THEME_FIELD;
+
+    /*! button surface in the normal state
+     */
+    IGOR_API extern const iaColor4f IGOR_THEME_BUTTON;
+
+    /*! button surface while hovered
+     */
+    IGOR_API extern const iaColor4f IGOR_THEME_BUTTON_HOVER;
+
+    /*! button surface while pressed
+     */
+    IGOR_API extern const iaColor4f IGOR_THEME_BUTTON_PRESSED;
+
+    /*! button surface while disabled
+     */
+    IGOR_API extern const iaColor4f IGOR_THEME_BUTTON_DISABLED;
+
+    /*! accent colour used for selection, focus, checked state and slider fill
+     */
+    IGOR_API extern const iaColor4f IGOR_THEME_ACCENT;
+
+    /*! body text colour
+     */
+    IGOR_API extern const iaColor4f IGOR_THEME_TEXT;
+
+
 
     /*! default widget theme
      */
@@ -68,6 +105,7 @@ namespace igor
         \param widget the widget to draw
         */
         void draw(iWidgetSpacerPtr widget) override;
+        void draw(iWidgetTabsPtr widget) override;
 
         /*! draw widget button
 
@@ -234,7 +272,13 @@ namespace igor
         void drawRectangleInt(const iaRectanglef &rect);
 
         void drawButtonFrame(const iaRectanglef &rect, iWidgetState state, bool enabled, const std::vector<iaColor4f> &colors);
-        void drawButtonText(const iaRectanglef &rect, const iaString &text);
+        /*! draws button text
+
+        \param rect text position
+        \param text the text
+        \param enabled false draws the disabled text colour
+        */
+        void drawButtonText(const iaRectanglef &rect, const iaString &text, bool enabled = true);
     };
 } // namespace igor
 

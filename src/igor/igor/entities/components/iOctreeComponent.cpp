@@ -26,6 +26,12 @@ namespace igor
         return name;
     }
 
+    const iaString &iOctreeComponent::getDisplayName()
+    {
+        static const iaString name("Octree");
+        return name;
+    }
+
     iOctreeComponent::iOctreeComponent(iOctreed::ObjectPtr object)
         : _object(object)
     {

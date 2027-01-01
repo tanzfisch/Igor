@@ -3,6 +3,7 @@
 // see copyright notice in corresponding header file
 
 #include "Outliner.h"
+#include "WriteProtection.h"
 
 Outliner::Outliner()
 {
@@ -20,6 +21,46 @@ Outliner::Outliner()
     iProject::getInstance().getProjectReloadedEvent().add(iProjectReloadedDelegate(this, &Outliner::onProjectReloaded));
 
     iResourceManager::getInstance().getResourceProcessedEvent().add(iResourceProcessedDelegate(this, &Outliner::onResourceLoaded), false, iaExecuteType::NextFrameMainThread);
+}
+
+Outliner::~Outliner()
+{
+    WriteProtection::getInstance().removeListener(_writeProtectionListener);
+
+    if (_treeView != nullptr)
+    {
+        _treeView->clear();
+    }
+
+    if (iEntitySystemModule::isInstantiated())
+    {
+        iEntitySystemModule::getInstance().getCreatedEntityEvent().remove(iCreatedEntityDelegate(this, &Outliner::onEntityCreated));
+        iEntitySystemModule::getInstance().getDestroyEntityEvent().remove(iDestroyEntityDelegate(this, &Outliner::onEntityDestroyed));
+        iEntitySystemModule::getInstance().getHierarchyChangedEvent().remove(iHierarchyChangedDelegate(this, &Outliner::onHierarchyChanged));
+        iEntitySystemModule::getInstance().getEntityNameChangedEvent().remove(iEntityNameChangedDelegate(this, &Outliner::onEntityNameChanged));
+
+        auto scenes = iEntitySystemModule::getInstance().getActiveScenes();
+        const auto inactiveScenes = iEntitySystemModule::getInstance().getInactiveScenes();
+        scenes.insert(scenes.end(), inactiveScenes.begin(), inactiveScenes.end());
+        for (auto scene : scenes)
+        {
+            scene->getEntitySelectionChangeEvent().remove(iEntitySelectionChangeDelegate(this, &Outliner::onSelectionChanged));
+        }
+    }
+
+    if (iProject::isInstantiated())
+    {
+        iProject::getInstance().getSceneAddedEvent().remove(iSceneAddedDelegate(this, &Outliner::onSceneAdded));
+        iProject::getInstance().getSceneRemovedEvent().remove(iSceneRemovedDelegate(this, &Outliner::onSceneRemoved));
+        iProject::getInstance().getProjectLoadedEvent().remove(iProjectLoadedDelegate(this, &Outliner::onProjectLoaded));
+        iProject::getInstance().getProjectUnloadedEvent().remove(iProjectUnloadedDelegate(this, &Outliner::onProjectUnloaded));
+        iProject::getInstance().getProjectReloadedEvent().remove(iProjectReloadedDelegate(this, &Outliner::onProjectReloaded));
+    }
+
+    if (iResourceManager::isInstantiated())
+    {
+        iResourceManager::getInstance().getResourceProcessedEvent().remove(iResourceProcessedDelegate(this, &Outliner::onResourceLoaded));
+    }
 }
 
 void Outliner::onInitUI()
@@ -44,8 +85,68 @@ void Outliner::onInitUI()
     _treeView->getSelectionChangedEvent().add(iSelectionChangedDelegate(this, &Outliner::onTreeViewSelectionChanged));
     _treeView->getContextMenuTreeViewEvent().add(iContextMenuTreeViewDelegate(this, &Outliner::onContextMenuTreeView));
     _treeView->setMultiSelection(true);
+    _treeView->addTrailingColumn(
+        [this](iItemPtr item, const iItemPath &path)
+        {
+            iTreeViewColumnCell cell;
+            auto entity = getItemEntity(item);
+            if (entity == nullptr)
+            {
+                cell._visible = false;
+                return cell;
+            }
 
+            const auto &protection = WriteProtection::getInstance();
+            if (protection.isAutomaticallyWriteProtected(entity))
+            {
+                cell._icon = "igor_icon_write_protected";
+                cell._tooltip = "Write protected";
+                cell._enabled = false;
+            }
+            else if (protection.isInheritedWriteProtected(entity))
+            {
+                cell._icon = "igor_icon_write_protected_inherited";
+                cell._tooltip = "Write protected by a parent entity";
+                cell._enabled = false;
+            }
+            else if (protection.isDirectlyWriteProtected(entity))
+            {
+                cell._icon = "igor_icon_write_protected";
+                cell._tooltip = "Write protected";
+            }
+            else
+            {
+                cell._icon = "igor_icon_writable";
+                cell._tooltip = "Write protect this entity";
+            }
+
+            return cell;
+        },
+        [this](const iItemPath &path)
+        {
+            if (_itemData != nullptr)
+            {
+                WriteProtection::getInstance().toggle(getItemEntity(_itemData->getItem(path)));
+            }
+        });
+    _writeProtectionListener = WriteProtection::getInstance().addListener([this]()
+        {
+            _treeView->refreshColumns();
+        });
     refresh();
+}
+
+iEntityPtr Outliner::getItemEntity(iItemPtr item) const
+{
+    if (item == nullptr ||
+        !item->hasValue(IGOR_ITEM_DATA_ENTITY_ID) ||
+        !item->hasValue(IGOR_ITEM_DATA_SCENE_ID))
+    {
+        return nullptr;
+    }
+
+    return WriteProtection::findEntity(item->getValue<iEntitySceneID>(IGOR_ITEM_DATA_SCENE_ID),
+                                       item->getValue<iEntityID>(IGOR_ITEM_DATA_ENTITY_ID));
 }
 
 void Outliner::onSelectionChanged(const iEntitySceneID &sceneID, const std::vector<iEntityID> &entities)
@@ -195,6 +296,11 @@ void Outliner::onContextMenuTreeView(const iWidgetPtr source)
         }
     }
 
+    const auto &protection = WriteProtection::getInstance();
+    const bool editable = !protection.isAnyWriteProtected(projectScene->getID(), entities);
+    const bool removable = !protection.isAnyWriteProtected(projectScene->getID(), entities, true);
+    const bool pastable = !entities.empty() && !protection.isPasteWriteProtected(projectScene->getID(), entities[0]);
+
     iActionContextPtr actionContext = std::make_shared<iEntityActionContext>(projectScene->getID(), entities);
 
     _contextMenu.clear();
@@ -208,28 +314,28 @@ void Outliner::onContextMenuTreeView(const iWidgetPtr source)
         }
         else
         {
-            _contextMenu.addAction("igor:create_new_entity", actionContext);
-            _contextMenu.addAction("igor:delete_entity", actionContext);
+            _contextMenu.addAction("igor:create_new_entity", actionContext, editable);
+            _contextMenu.addAction("igor:delete_entity", actionContext, removable);
             _contextMenu.addSeparator();
 
-            _contextMenu.addAction("igor:cut_entity", actionContext);
+            _contextMenu.addAction("igor:cut_entity", actionContext, removable);
             _contextMenu.addAction("igor:copy_entity", actionContext);
 
             if (iClipboard::getInstance().has(iClipboardDataFormat::EntityID))
             {
-                _contextMenu.addAction("igor:paste_entity", actionContext);
+                _contextMenu.addAction("igor:paste_entity", actionContext, pastable);
             }
 
-            _contextMenu.addAction("igor:duplicate_entity", actionContext);
+            _contextMenu.addAction("igor:duplicate_entity", actionContext, editable);
 
             _contextMenu.addSeparator();
             if (inactive)
             {
-                _contextMenu.addAction("igor:set_entity_inactive", actionContext);
+                _contextMenu.addAction("igor:set_entity_inactive", actionContext, editable);
             }
             if (active)
             {
-                _contextMenu.addAction("igor:set_entity_active", actionContext);
+                _contextMenu.addAction("igor:set_entity_active", actionContext, editable);
             }
 
             if (isScene && entities.size() == 1)
@@ -294,6 +400,11 @@ void Outliner::onResourceLoaded(iResourceID resourceID)
 void Outliner::onRefresh()
 {
     populateTree();
+    if (_writeProtectionHierarchyChanged)
+    {
+        _writeProtectionHierarchyChanged = false;
+        WriteProtection::getInstance().notifyChanged();
+    }
 }
 
 void Outliner::onUnloadScene(const iWidgetPtr source)
@@ -429,6 +540,8 @@ void Outliner::onSceneRemoved(const iResourceID &sceneID)
 
 void Outliner::onProjectLoaded(const iaString &projectfile)
 {
+    WriteProtection::getInstance().clear();
+
     auto projectScene = iProject::getInstance().getRootScene();
     if (projectScene == nullptr)
     {
@@ -462,6 +575,8 @@ void Outliner::onProjectLoaded(const iaString &projectfile)
 
 void Outliner::onProjectUnloaded()
 {
+    WriteProtection::getInstance().clear();
+
     refresh();
 }
 
@@ -482,10 +597,14 @@ void Outliner::onEntityCreated(iEntityPtr entity)
 
 void Outliner::onEntityDestroyed(iEntityPtr entity)
 {
+    WriteProtection::getInstance().forget(entity);
+
     refresh();
 }
 
 void Outliner::onHierarchyChanged(iEntityScenePtr scene)
 {
+    _writeProtectionHierarchyChanged = true;
+
     refresh();
 }

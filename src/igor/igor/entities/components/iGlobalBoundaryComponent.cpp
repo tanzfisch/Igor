@@ -22,6 +22,12 @@ namespace igor
         return name;
     }
 
+    const iaString &iGlobalBoundaryComponent::getDisplayName()
+    {
+        static const iaString name("Global Boundary");
+        return name;
+    }
+
     iEntityComponentPtr iGlobalBoundaryComponent::getCopy()
     {
         iGlobalBoundaryComponent *component = new iGlobalBoundaryComponent();

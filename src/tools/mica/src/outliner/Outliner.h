@@ -45,6 +45,10 @@ public:
      */
     Outliner();
 
+    /*! unregisters the outliner from all events
+     */
+    virtual ~Outliner();
+
 private:
     /*! main layout
      */
@@ -69,6 +73,21 @@ private:
     /*! flag to prevent endless loop
     */
     bool _ignoreSelectionChange = false;
+
+    /*! listener for changes of write protection
+     */
+    uint64 _writeProtectionListener = 0;
+
+    /*! true if the hierarchy changed and inherited write protection needs an update
+     */
+    bool _writeProtectionHierarchyChanged = false;
+
+    /*! gets the entity represented by an outliner item
+
+    \param item the outliner item
+    \returns the entity or nullptr
+    */
+    iEntityPtr getItemEntity(iItemPtr item) const;
 
     /*! init user interface
      */

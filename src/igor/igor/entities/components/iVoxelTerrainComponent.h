@@ -49,6 +49,13 @@ using namespace iaux;
 
 namespace igor
 {
+    /*! texturing mode for voxel terrain
+    */
+    enum class iVoxelTerrainTexturingMode
+    {
+        Triplanar //!< triplanar mapping with one texture per projection (top, sides, bottom on units 0-2)
+    };
+
     /*! voxel terrain component
 
     Holds voxel terrain configuration, generator delegates, block hierarchy state,
@@ -108,9 +115,13 @@ namespace igor
         */
         static constexpr uint32 MAX_LOD_COUNT = 11;
 
+        /*! number of texture layers used by the three-textures mode
+        */
+        static constexpr uint32 LAYER_TEXTURE_COUNT = 3;
+
         /*! largest per-axis discovery boundary (in lowest-LOD blocks) used for unbounded/infinite terrain
 
-        In iVoxelTerrainSystem, block coordinates are non-negative [0, maxDiscoveryBoundaries) and
+        In iVoxelTerrainSystem, finite terrains use block coordinates [0, maxDiscoveryBoundaries) and infinite terrains use [-maxDiscoveryBoundaries, maxDiscoveryBoundaries); block coordinates are
         multiplied by 2^(lowestLOD - lod) <= 1024 during neighbour checks, so 100000 stays well below
         int64 overflow while covering ~3.28 billion voxels per axis at MAX_LOD_COUNT.
         */
@@ -146,6 +157,10 @@ namespace igor
         */
         static const iaString &getTypeName();
 
+        /*! \returns display name of component
+        */
+        static const iaString &getDisplayName();
+
         /*! sets observer entity to track for LOD discovery and transitions
 
         \param observerID the observer entity id (e.g. camera or player)
@@ -165,6 +180,35 @@ namespace igor
         /*! \returns terrain material
         */
         iMaterialPtr getMaterial() const;
+
+        /*! sets the texturing mode
+
+        Takes effect after reset() or component load.
+
+        \param mode the texturing mode to use
+        */
+        void setTexturingMode(iVoxelTerrainTexturingMode mode);
+
+        /*! \returns the current texturing mode
+        */
+        iVoxelTerrainTexturingMode getTexturingMode() const;
+
+        /*! sets the texture resource ID for a terrain layer
+
+        In Triplanar mode, layers 0, 1, and 2 map to texture units 0 (top), 1 (sides), and 2 (bottom).
+        Pass an invalid iResourceID to clear the override and fall back to the material's own texture or white.
+        Takes effect after reset() or component load.
+
+        \param layer layer index in [0, LAYER_TEXTURE_COUNT)
+        \param textureID resource ID of the texture, or invalid to clear
+        */
+        void setLayerTexture(uint32 layer, const iResourceID &textureID);
+
+        /*! \returns the texture resource ID for a terrain layer, or invalid if unset or out of range
+
+        \param layer layer index in [0, LAYER_TEXTURE_COUNT)
+        */
+        const iResourceID &getLayerTexture(uint32 layer) const;
 
         /*! sets physics material ID
 
@@ -227,6 +271,23 @@ namespace igor
         /*! \returns radius R of the clipmap rings in blocks of each LOD
         */
         uint32 getLODRingRadius() const;
+
+        /*! sets the per-axis distance around the observer in which terrain blocks are streamed
+
+        The distance is measured in lowest-LOD blocks. A small Y value reduces the amount of streamed terrain
+        for mostly flat worlds; the number of top-level blocks grows with the product of the three axes.
+        Each axis is clamped to the range [1, INFINITE_DISCOVERY_BOUNDARY]. Finite terrains additionally clamp
+        discovery to their boundaries. Takes effect on the next update.
+
+        \param discoveryDistance minimum 1 per axis
+        */
+        void setDiscoveryDistance(const iaVector3I &discoveryDistance);
+
+        /*! \returns the per-axis discovery distance around the observer in lowest-LOD blocks
+
+        Defaults to (6, 6, 6). Until setDiscoveryDistance is called, all axes use the LOD ring radius plus 5.
+        */
+        const iaVector3I &getDiscoveryDistance() const;
 
         /*! sets discovery boundaries in lowest-LOD block coordinates and resets generated terrain blocks
 
@@ -342,9 +403,13 @@ namespace igor
         */
         uint32 _lowestLOD = 10;
 
-        /*! voxel block discovery distance in blocks
+        /*! voxel block discovery distance in lowest-LOD blocks per axis
         */
-        int64 _voxelBlockDiscoveryDistance = 6;
+        iaVector3I _voxelBlockDiscoveryDistance = iaVector3I(6, 6, 6);
+
+        /*! true if the discovery distance was set explicitly and no longer follows the LOD ring radius
+        */
+        bool _customDiscoveryDistance = false;
 
         /*! radius R of the clipmap rings in blocks of each LOD
         */
@@ -357,6 +422,14 @@ namespace igor
         /*! terrain material
         */
         iMaterialPtr _material;
+
+        /*! texturing mode
+        */
+        iVoxelTerrainTexturingMode _texturingMode = iVoxelTerrainTexturingMode::Triplanar;
+
+        /*! per-layer texture resource IDs for texturing modes that assign layer textures
+        */
+        iResourceID _layerTextures[LAYER_TEXTURE_COUNT] = {iResourceID::getInvalid(), iResourceID::getInvalid(), iResourceID::getInvalid()};
 
         /*! iso level used by contouring cubes in rescaled density space (0.0-1.0)
         */
@@ -433,6 +506,14 @@ namespace igor
         /*! takes a new snapshot of the built-in terrain generator and binds it if the built-in generator is in use
         */
         void applyTerrainGeneratorChanges();
+
+        /*! creates the fallback generated terrain material if the terrain shader is available
+        */
+        void createDefaultMaterial();
+
+        /*! applies the current texturing mode and layer textures to the terrain material
+        */
+        void applyTexturing();
 
         /*! initializes internal block maps
         */

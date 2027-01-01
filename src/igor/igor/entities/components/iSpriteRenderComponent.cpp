@@ -22,6 +22,12 @@ namespace igor
         return name;
     }
 
+    const iaString &iSpriteRenderComponent::getDisplayName()
+    {
+        static const iaString name("Sprite Renderer");
+        return name;
+    }
+
     iEntityComponentPtr iSpriteRenderComponent::getCopy()
     {
         iSpriteRenderComponent *component = new iSpriteRenderComponent();

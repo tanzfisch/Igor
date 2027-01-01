@@ -55,6 +55,10 @@ namespace igor
          */
         static const iaString &getTypeName();
 
+        /*! \returns display name of component
+         */
+        static const iaString &getDisplayName();
+
         /*! \returns velocity
          */
         IGOR_INLINE const iaVector3d &getVelocity() const

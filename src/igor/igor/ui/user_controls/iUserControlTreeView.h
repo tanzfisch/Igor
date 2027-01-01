@@ -39,6 +39,8 @@
 #include <igor/ui/widgets/iWidgetSpacer.h>
 
 #include <unordered_map>
+#include <functional>
+#include <vector>
 
 namespace igor
 {
@@ -50,6 +52,31 @@ namespace igor
     /*! context menu event
      */
     IGOR_EVENT_DEFINITION(iContextMenuTreeView, const iWidgetPtr);
+
+    /*! content of a trailing column cell
+     */
+    struct iTreeViewColumnCell
+    {
+        /*! icon alias, empty for no icon
+         */
+        iaString _icon;
+
+        /*! text of the cell
+         */
+        iaString _text;
+
+        /*! tooltip of the cell
+         */
+        iaString _tooltip;
+
+        /*! true if the cell is visible
+         */
+        bool _visible = true;
+
+        /*! true if the cell can be clicked
+         */
+        bool _enabled = true;
+    };
 
     /*! virtualized collapsible tree view widget
      */
@@ -92,6 +119,27 @@ namespace igor
         /*! \returns context menu event
          */
         iContextMenuTreeViewEvent &getContextMenuTreeViewEvent();
+
+        /*! adds an optional column at the end of every row
+
+        clicking the column does not change the selection
+
+        \param provider returns the cell content for an item
+        \param clicked called with the item path when the cell is clicked
+        */
+        void addTrailingColumn(const std::function<iTreeViewColumnCell(iItemPtr, const iItemPath &)> &provider,
+                               const std::function<void(const iItemPath &)> &clicked);
+
+        /*! updates the trailing column cells of the current rows
+         */
+        void refreshColumns();
+
+        /*! \returns the column button of a materialized row, or nullptr if there is none
+
+        \param rowIndex index of the row among the rows that are not collapsed
+        \param column index of the trailing column
+        */
+        iWidgetButtonPtr getColumnButton(size_t rowIndex, size_t column) const;
 
         /*! clears filter
          */
@@ -213,6 +261,17 @@ namespace igor
             bool _expanded = false;
         };
 
+        /*! a trailing column and its callbacks
+         */
+        struct TrailingColumn
+        {
+            /*! provides the content of a cell */
+            std::function<iTreeViewColumnCell(iItemPtr, const iItemPath &)> _provider;
+
+            /*! called when a cell is clicked */
+            std::function<void(const iItemPath &)> _clicked;
+        };
+
         /*! recycled widget group for one materialized row
          */
         struct RowWidget
@@ -232,6 +291,10 @@ namespace igor
             /*! item label/icon button
              */
             iWidgetButtonPtr _button = nullptr;
+
+            /*! buttons of the trailing columns
+             */
+            std::vector<iWidgetButtonPtr> _columnButtons;
 
             /*! index into _flatRows currently bound to this widget
              */
@@ -302,6 +365,10 @@ namespace igor
          */
         iTexturePtr _collapseIcon;
 
+        /*! trailing columns, none by default
+         */
+        std::vector<TrailingColumn> _columns;
+
         /*! index of first row currently bound to _rowPool
          */
         size_t _firstVisibleRow = 0;
@@ -337,6 +404,12 @@ namespace igor
         \param source the widget that was double clicked
         */
         void onDoubleClick(const iWidgetPtr source);
+
+        /*! handles a click on a trailing column cell
+
+        \param source the clicked column button
+        */
+        void onColumnClick(const iWidgetPtr source);
 
         /*! handle click events from expand/collapse toggle buttons
 
@@ -406,6 +479,22 @@ namespace igor
         /*! creates one new row widget group and appends it to _rowPool
          */
         void createRowWidget();
+
+        /*! creates the trailing column buttons of a row
+
+        \param rowWidget the row widget
+        */
+        void createColumnButtons(RowWidget &rowWidget);
+
+        /*! binds the trailing column cells of a row
+
+        \param rowWidget the row widget
+        */
+        void bindColumns(RowWidget &rowWidget);
+
+        /*! adjusts the width of rows with trailing columns to the visible area
+         */
+        void updateColumnLayout();
 
         /*! binds a pooled row widget to a flattened row entry
 

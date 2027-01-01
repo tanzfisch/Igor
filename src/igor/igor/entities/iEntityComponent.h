@@ -109,6 +109,10 @@ namespace igor
          */
         iaString _typeName;
 
+        /*! display name of component for use in UI
+         */
+        iaString _displayName = iaString("");
+
         iEntityComponentTypeInfo()
         {
         }

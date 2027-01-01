@@ -68,6 +68,10 @@ namespace igor
          */
         static const iaString &getTypeName();
 
+        /*! \returns display name of component
+         */
+        static const iaString &getDisplayName();
+
         /*! \returns world matrix
          */
         const iaMatrixd &getWorldMatrix() const;

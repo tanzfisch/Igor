@@ -26,124 +26,750 @@
 //
 // contact: igorgameengine@protonmail.com
 
-#ifndef IGOR_VOXELTERRAINGENERATOR_H
-#define IGOR_VOXELTERRAINGENERATOR_H
+#ifndef IGOR_VOXEL_TERRAIN_GENERATOR_H
+#define IGOR_VOXEL_TERRAIN_GENERATOR_H
 
 #include <igor/generation/iPerlinNoise.h>
 #include <igor/terrain/tasks/iTaskGenerateVoxels.h>
+
+#include <iaux/data/iaString.h>
+#include <iaux/system/iaEvent.h>
 
 #include <memory>
 
 namespace igor
 {
-    /*! generates voxel terrain
 
-    Generates a heightfield of rolling hills from Perlin noise. generate() can be called concurrently
-    on worker threads as it only reads the noise and settings. Settings must not be changed while
-    another thread is generating with the same instance.
+    /*! base noise mode for voxel terrain generation
+     */
+    enum class IGOR_API iVoxelTerrainNoiseMode : uint32
+    {
+        /*! classic multi-octave Perlin heightfield
+         */
+        SimplePerlin = 0,
+
+        /*! gradient-warped ridged multifractal with per-octave rotation and derivative damping
+         */
+        Multifractal = 1
+    };
+
+    /*! generic shape profile for the Voronoi cellular feature layer
+     */
+    enum class IGOR_API iVoxelTerrainCellProfile : uint32
+    {
+        /*! cellular feature layer disabled
+         */
+        None = 0,
+
+        /*! steep flat-topped or dome-topped towers and columns (e.g. karst, mesas)
+         */
+        SteepColumns = 1,
+
+        /*! radial cones with carved valleys, optional summit depression, and outer ring
+         */
+        RadialCones = 2,
+
+        /*! ring-shaped rim enclosing a shallow basin with interior mounds
+         */
+        RingRim = 3
+    };
+
+    /*! built-in named parameter presets for voxel terrain generation
+     */
+    enum class IGOR_API iVoxelTerrainPreset : uint32
+    {
+        RollingHills = 0,
+        Mountains = 1,
+        Archipelago = 2,
+        KarstIslands = 3,
+        VolcanicIslands = 4,
+        RingAtolls = 5,
+        BraidedDelta = 6,
+
+        /*! warped cliffs with deep caverns and tunnels, showcasing warp and cave parameters
+         */
+        CavernousCliffs = 7,
+
+        /*! rolling highlands with spaghetti tunnels and cave openings in the surface
+         */
+        SwissCheeseHighlands = 8,
+
+        /*! strongly warped badlands with terraces and gullies
+         */
+        TwistedCanyons = 9,
+
+        /*! warped alien landscape with overhangs and tall spires
+         */
+        AlienSpires = 10,
+
+        /*! warped coastline with deep channels and steep walls
+         */
+        Fjords = 11,
+
+        /*! low dunes shaped by a warped ridged pattern
+         */
+        DuneSea = 12
+    };
+
+    /*! noise type used for domain warping
+     */
+    enum class IGOR_API iVoxelTerrainWarpType : uint32
+    {
+        /*! smooth gradient noise (default, original behaviour)
+         */
+        Gradient = 0,
+
+        /*! ridged noise, producing sharper creases in the warped domain
+         */
+        Ridged = 1,
+
+        /*! turbulent (absolute value) noise
+         */
+        Turbulent = 2
+    };
+
+    /*! cave carving style of the 3D density stage
+     */
+    enum class IGOR_API iVoxelTerrainCaveStyle : uint32
+    {
+        /*! no caves, regardless of cave strength
+         */
+        None = 0,
+
+        /*! blobby caverns where 3D fBm noise exceeds the cave threshold
+         */
+        Cheese = 1,
+
+        /*! tunnels where two 3D noise fields are both close to zero (default, original behaviour)
+         */
+        Spaghetti = 2,
+
+        /*! cheese caverns and spaghetti tunnels combined
+         */
+        Both = 3
+    };
+
+    /*! composable parameter set for iVoxelTerrainGenerator
+     */
+    struct IGOR_API iVoxelTerrainGeneratorSettings
+    {
+        /*! random seed for deterministic generation
+         */
+        uint32 _seed = 1337;
+
+        /*! base noise algorithm
+         */
+        iVoxelTerrainNoiseMode _noiseMode = iVoxelTerrainNoiseMode::SimplePerlin;
+
+        /*! vertical reference level (sea / water / basin datum in world units)
+         */
+        float64 _seaLevel = 0.0;
+
+        /*! base elevation offset above sea level (or minHeight in SimplePerlin mode)
+         */
+        float64 _baseElevation = 8.0;
+
+        /*! primary vertical relief amplitude (or maxHeight - minHeight in SimplePerlin mode)
+         */
+        float64 _reliefAmplitude = 40.0;
+
+        /*! number of fractal octaves
+         */
+        int64 _octaves = 4;
+
+        /*! base spatial frequency in cycles per world unit
+         */
+        float64 _frequency = 0.008;
+
+        /*! amplitude decay per octave
+         */
+        float64 _persistence = 0.5;
+
+        /*! extra amplitude falloff of higher octaves, as a Hurst style roughness exponent
+
+        Octave amplitude is multiplied by lacunarity^(-detailFalloff * octave). 0 keeps the plain
+        persistence falloff. Higher values reduce fine detail (typical 0..1).
+        */
+        float64 _detailFalloff = 0.0;
+
+        /*! maximum amplitude of octaves above the first, in world units (0 = unlimited)
+
+        Caps the high frequency contribution so fine octaves cannot add tall spikes.
+        */
+        float64 _detailMaxAmplitude = 0.0;
+
+        /*! limit of the accumulated slope used as ridge feedback for the next octave (0 = unlimited)
+
+        Clamps the ridged weight feedback so sharp ridges do not amplify later octaves.
+        */
+        float64 _ridgeFeedbackLimit = 0.0;
+
+        /*! frequency multiplier per octave
+         */
+        float64 _lacunarity = 2.05;
+
+        /*! domain warp strength in world units (Multifractal mode)
+         */
+        float64 _domainWarp = 0.0;
+
+        /*! blend between smooth fBm (0) and ridged multifractal (1)
+         */
+        float64 _ridgeWeight = 0.0;
+
+        /*! exponent shaping ridge crests
+         */
+        float64 _ridgeSharpness = 1.6;
+
+        /*! lateral coordinate warp along accumulated slope gradient
+         */
+        float64 _slopeWarp = 0.0;
+
+        /*! domain warp frequency relative to the base frequency (Multifractal mode)
+         */
+        float64 _warpScale = 0.55;
+
+        /*! number of octaves of the domain warp noise
+         */
+        int64 _warpOctaves = 1;
+
+        /*! amplitude decay per domain warp octave
+         */
+        float64 _warpPersistence = 0.5;
+
+        /*! noise type of the domain warp
+         */
+        iVoxelTerrainWarpType _warpType = iVoxelTerrainWarpType::Gradient;
+
+        /*! amplitude in world units of an optional second warp pass applied to the already warped domain (0 = off)
+         */
+        float64 _warp2Amplitude = 0.0;
+
+        /*! frequency multiplier of the second warp pass relative to the first warp frequency
+         */
+        float64 _warp2Scale = 2.0;
+
+        /*! amplitude in world units of a 3D coordinate warp applied in the density stage (0 = off)
+
+        Displaces the horizontal position at which the column height is evaluated by 3D noise that also
+        depends on height, so cliffs and overhangs lean and twist. Only affects voxel density, not the
+        2D column height returned by sampleColumn.
+        */
+        float64 _verticalWarp = 0.0;
+
+        /*! spatial frequency of the 3D vertical warp noise in cycles per world unit
+         */
+        float64 _verticalWarpScale = 0.015;
+
+        /*! concave height shaping exponent applied to normalized relief
+         */
+        float64 _heightExponent = 1.4;
+
+        /*! derivative damping strength (suppresses high frequencies on steep slopes)
+         */
+        float64 _derivativeDamping = 0.0;
+
+        /*! slope-driven gully / ravine carving strength
+         */
+        float64 _gullyStrength = 0.0;
+
+        /*! spatial frequency of the gully filter
+         */
+        float64 _gullyScale = 0.006;
+
+        /*! higher-frequency detail blend inside the gully filter
+         */
+        float64 _gullyDetail = 0.45;
+
+        /*! elevation terracing / strata blend strength [0..1]
+         */
+        float64 _terraceStrength = 0.0;
+
+        /*! vertical step height between terrace ledges in world units
+         */
+        float64 _terraceStepHeight = 22.0;
+
+        /*! land / basin mask strength [0..1] (0 = continuous land, 1 = full basin/island masking)
+         */
+        float64 _maskStrength = 0.0;
+
+        /*! spatial frequency of the land / basin mask
+         */
+        float64 _maskScale = 0.00095;
+
+        /*! fraction of area above sea level [0.05..0.95]
+         */
+        float64 _maskCoverage = 0.39;
+
+        /*! depth of the basin / seafloor below sea level in world units
+         */
+        float64 _basinDepth = 78.0;
+
+        /*! shallow submerged shelf depth below sea level in world units
+         */
+        float64 _shelfDepth = 2.6;
+
+        /*! normalized mask width of the shallow shelf around shorelines
+         */
+        float64 _shelfWidth = 0.11;
+
+        /*! normalized mask width of the gentle shore apron above sea level
+         */
+        float64 _shoreApronWidth = 0.07;
+
+        /*! shape profile of the Voronoi cellular feature layer
+         */
+        iVoxelTerrainCellProfile _cellProfile = iVoxelTerrainCellProfile::None;
+
+        /*! blend weight of the cellular feature layer [0..1]
+         */
+        float64 _cellWeight = 0.0;
+
+        /*! Voronoi cell size in world units
+         */
+        float64 _cellSize = 165.0;
+
+        /*! vertical height of cellular features in world units
+         */
+        float64 _cellHeight = 118.0;
+
+        /*! probability / coverage fraction of populated cells [0..1]
+         */
+        float64 _cellCoverage = 0.38;
+
+        /*! wall steepness exponent for SteepColumns / RadialCones profiles
+         */
+        float64 _cellWallSteepness = 2.8;
+
+        /*! radial valley carving strength for RadialCones [0..1]
+         */
+        float64 _cellRadialCarve = 0.62;
+
+        /*! normalized ring width for RingRim profile
+         */
+        float64 _cellRimWidth = 0.11;
+
+        /*! interior basin / lagoon depth for RingRim profile in world units
+         */
+        float64 _cellBasinDepth = 15.0;
+
+        /*! blend weight of the braided channel / delta layer [0..1]
+         */
+        float64 _channelWeight = 0.0;
+
+        /*! spatial frequency of braided channels
+         */
+        float64 _channelScale = 0.0024;
+
+        /*! channel incision depth below sea level in world units
+         */
+        float64 _channelDepth = 4.6;
+
+        /*! bank elevation above sea level in world units
+         */
+        float64 _channelBankHeight = 5.2;
+
+        /*! 3D lateral overhang displacement amplitude in world units
+         */
+        float64 _overhangStrength = 0.0;
+
+        /*! spatial frequency of 3D overhang noise
+         */
+        float64 _overhangScale = 0.036;
+
+        /*! horizontal undercut notch depth at sea level in world units
+         */
+        float64 _notchDepth = 0.0;
+
+        /*! vertical half-height (Gaussian sigma) of the undercut notch in world units
+         */
+        float64 _notchHeight = 2.6;
+
+        /*! 3D cave / tunnel carving strength [0..1]
+         */
+        float64 _caveStrength = 0.0;
+
+        /*! spatial frequency of 3D cave noise
+         */
+        float64 _caveScale = 0.030;
+
+        /*! cave carving style
+         */
+        iVoxelTerrainCaveStyle _caveStyle = iVoxelTerrainCaveStyle::Spaghetti;
+
+        /*! number of octaves of the cave noise
+         */
+        int64 _caveOctaves = 2;
+
+        /*! cheese threshold, roughly in [-1, 1]: caverns form where the cheese noise exceeds it (lower = more hollow)
+         */
+        float64 _caveThreshold = 0.45;
+
+        /*! spaghetti tunnel width as noise iso-band half width (larger = wider tunnels)
+         */
+        float64 _caveWidth = 0.24;
+
+        /*! vertical frequency factor of the cave noise (smaller = taller caverns and shafts, larger = flatter caverns)
+         */
+        float64 _caveVerticalStretch = 0.85;
+
+        /*! minimum cave depth below the column surface in world units (negative = caves may reach above the surface)
+         */
+        float64 _caveMinDepth = -2.0;
+
+        /*! maximum cave depth below the column surface in world units (0 = unlimited)
+         */
+        float64 _caveMaxDepth = 0.0;
+
+        /*! soft fade distance of the cave depth band in world units (0 = hard boundary)
+         */
+        float64 _caveDepthFade = 0.0;
+
+        /*! minimum cave height relative to sea level in world units
+         */
+        float64 _caveMinHeightOffset = -6.0;
+
+        /*! maximum cave height relative to sea level in world units (0 = unlimited)
+         */
+        float64 _caveMaxHeightOffset = 0.0;
+
+        /*! strength of cave openings through the surface [0..1] (0 = surface stays intact, 1 = original behaviour)
+         */
+        float64 _caveEntranceStrength = 1.0;
+
+        /*! seed offset added to the seed for cave noise, so caves vary independently of the terrain
+         */
+        uint32 _caveSeedOffset = 0;
+
+        /*! when true, restrict overhang and notch sculpting to cellular feature walls (caves and vertical warp are not affected)
+         */
+        bool _sculptOnlyCells = true;
+    };
+
+    /*! per-column height and feature masks returned by sampleColumn
+     */
+    struct IGOR_API iVoxelTerrainColumnSample
+    {
+        /*! surface elevation in world units
+         */
+        float64 _height = 0.0;
+
+        /*! approximate partial derivative dHeight/dx
+         */
+        float64 _gradX = 0.0;
+
+        /*! approximate partial derivative dHeight/dz
+         */
+        float64 _gradZ = 0.0;
+
+        /*! inverse slope magnitude (1 / sqrt(1 + gradX^2 + gradZ^2))
+         */
+        float64 _invSlope = 1.0;
+
+        /*! cellular feature wall mask [0..1]
+         */
+        float64 _cellWallMask = 0.0;
+
+        /*! gully / erosion mask [0..1]
+         */
+        float64 _erosionMask = 0.0;
+
+        /*! braided channel bank mask [0..1]
+         */
+        float64 _channelBankMask = 0.0;
+
+        /*! shore apron / beach mask [0..1]
+         */
+        float64 _shoreMask = 0.0;
+
+        /*! shallow submerged shelf mask [0..1]
+         */
+        float64 _shelfMask = 0.0;
+    };
+
+    /*! delegate returning blended generator settings for a world (x, z) coordinate
+     */
+    typedef iaDelegate<iVoxelTerrainGeneratorSettings, float64, float64> iVoxelTerrainRegionDelegate;
+
+    /*! composable procedural voxel terrain generator
+
+    Supports classic Perlin heightfields as well as gradient-warped ridged multifractals,
+    slope-driven gullies, terracing, land/basin masks with shelves and shore aprons,
+    generic Voronoi cellular features, braided channels, and 3D density sculpting.
+    Safe to share across worker threads once configured (all generation methods are const).
     */
     class IGOR_API iVoxelTerrainGenerator
     {
     public:
-        /*! initializes the generator with default settings
-        */
+        /*! default ctor
+         */
         iVoxelTerrainGenerator();
 
-        /*! sets the seed of the noise
+        /*! dtor
+         */
+        ~iVoxelTerrainGenerator() = default;
 
-        \param seed the seed used for generating the noise
+        /*! replaces all generator settings (clamping invalid ranges)
+
+        param settings the settings to apply
+        */
+        void setSettings(const iVoxelTerrainGeneratorSettings &settings);
+
+        /*! 
+eturns current generator settings
+         */
+        const iVoxelTerrainGeneratorSettings &getSettings() const;
+
+        /*! overwrites current settings with a built-in preset
+
+        param preset the preset to apply
+        */
+        void applyPreset(iVoxelTerrainPreset preset);
+
+        /*! returns the parameter set for a built-in preset
+
+        param preset the preset to query
+        
+eturns preset settings
+        */
+        static iVoxelTerrainGeneratorSettings getPresetSettings(iVoxelTerrainPreset preset);
+
+        /*! returns the human-readable display name of a built-in preset
+
+        param preset the preset to query
+        
+eturns preset display name
+        */
+        static iaString getPresetName(iVoxelTerrainPreset preset);
+
+        /*! returns all built-in presets in the order they are presented to the user
+
+        \returns built-in presets
+        */
+        static std::vector<iVoxelTerrainPreset> getPresets();
+
+        /*! compares two generator settings field by field
+
+        \param a first settings
+        \param b second settings
+        \returns true if all fields are equal
+        */
+        static bool settingsEqual(const iVoxelTerrainGeneratorSettings &a,
+                                  const iVoxelTerrainGeneratorSettings &b);
+
+        /*! finds the built-in preset whose settings exactly match the given settings
+
+        \param settings settings to look up
+        \param preset receives the matching preset if one was found
+        \returns true if a built-in preset matches exactly
+        */
+        static bool findMatchingPreset(const iVoxelTerrainGeneratorSettings &settings,
+                                      iVoxelTerrainPreset &preset);
+
+        /*! linearly interpolates two generator settings for region blending
+
+        param a first settings
+        param b second settings
+        param t interpolation factor in [0, 1]
+        
+eturns blended settings
+        */
+        static iVoxelTerrainGeneratorSettings lerpSettings(const iVoxelTerrainGeneratorSettings &a,
+                                                           const iVoxelTerrainGeneratorSettings &b,
+                                                           float64 t);
+
+        /*! sets noise seed
+
+        param seed the seed value
         */
         void setSeed(uint32 seed);
 
-        /*! \returns seed of the noise
-        */
+        /*! 
+eturns noise seed
+         */
         uint32 getSeed() const;
 
-        /*! sets the number of noise octaves
+        /*! sets number of noise octaves (clamped to [1, 16])
 
-        \param octaves number of octaves, minimum 1
+        param octaves number of octaves
         */
         void setOctaves(int64 octaves);
 
-        /*! \returns number of noise octaves
-        */
+        /*! 
+eturns number of noise octaves
+         */
         int64 getOctaves() const;
 
-        /*! sets the frequency of the noise
+        /*! sets base noise frequency (clamped to > 0)
 
-        \param frequency noise frequency per voxel, must be greater than zero
+        param frequency base frequency in cycles per world unit
         */
         void setFrequency(float64 frequency);
 
-        /*! \returns noise frequency per voxel
-        */
+        /*! 
+eturns base noise frequency
+         */
         float64 getFrequency() const;
 
-        /*! sets the persistence of the noise
+        /*! sets octave persistence (clamped to [0.01, 1.0])
 
-        \param persistence multiplicator of amplitude between each octave, must not be negative
+        param persistence persistence factor
         */
         void setPersistence(float64 persistence);
 
-        /*! \returns multiplicator of amplitude between each octave
-        */
+        /*! 
+eturns octave persistence
+         */
         float64 getPersistence() const;
 
-        /*! sets the height range of the terrain
+        /*! sets minimum and maximum height range (sets baseElevation and reliefAmplitude)
 
-        \param minHeight lowest terrain height in terrain-local voxel coordinates
-        \param maxHeight highest terrain height in terrain-local voxel coordinates, must not be less than minHeight
+        param minHeight minimum terrain height
+        param maxHeight maximum terrain height (clamped above minHeight)
         */
         void setHeightRange(float64 minHeight, float64 maxHeight);
 
-        /*! \returns lowest terrain height in terrain-local voxel coordinates
-        */
+        /*! 
+eturns minimum terrain height (baseElevation)
+         */
         float64 getMinHeight() const;
 
-        /*! \returns highest terrain height in terrain-local voxel coordinates
-        */
+        /*! 
+eturns maximum terrain height (baseElevation + reliefAmplitude)
+         */
         float64 getMaxHeight() const;
 
-        /*! generates voxel densities for a block
+        /*! evaluates terrain column height and masks at a world (x, z) position
 
-        \param voxelBlockInfo block info whose voxel data will be populated
+        param worldX world x coordinate
+        param worldZ world z coordinate
+        param sampleSpacing grid spacing at the current LOD (for Nyquist octave fade)
+        param settings generator settings
+        
+eturns column height, gradient, and feature masks
+        */
+        /*! evaluates terrain column height and masks using this generator's current settings
+
+        \param worldX world x coordinate
+        \param worldZ world z coordinate
+        \param sampleSpacing grid spacing at the current LOD (for Nyquist octave fade)
+        
+eturns column height, gradient, and feature masks
+        */
+        iVoxelTerrainColumnSample sampleColumn(float64 worldX,
+                                               float64 worldZ,
+                                               float64 sampleSpacing = 1.0) const;
+
+        /*! evaluates signed surface density using this generator's current settings
+
+        \param worldX world x coordinate
+        \param worldY world y coordinate
+        \param worldZ world z coordinate
+        \param column precomputed column sample at (worldX, worldZ)
+        
+eturns signed density in world units
+        */
+        float64 sampleSignedDensity(float64 worldX,
+                                    float64 worldY,
+                                    float64 worldZ,
+                                    const iVoxelTerrainColumnSample &column) const;
+
+        /*! samples the surface height of a column from a settings snapshot
+
+        Returns the heightfield surface the generator uses for the column fast path, sampled at LOD0
+        spacing. 3D density sculpting (overhangs, waterline notches and caves) is not included.
+
+        \param worldX world x coordinate
+        \param worldZ world z coordinate
+        \param settings generator settings snapshot
+        \returns surface height in world units
+        */
+        static float64 sampleColumnHeight(float64 worldX,
+                                          float64 worldZ,
+                                          const iVoxelTerrainGeneratorSettings &settings);
+
+        static iVoxelTerrainColumnSample sampleColumn(float64 worldX,
+                                                      float64 worldZ,
+                                                      float64 sampleSpacing,
+                                                      const iVoxelTerrainGeneratorSettings &settings);
+
+        /*! evaluates signed surface density at a 3D world position (positive = solid, negative = air)
+
+        param worldX world x coordinate
+        param worldY world y coordinate
+        param worldZ world z coordinate
+        param column precomputed column sample at (worldX, worldZ)
+        param settings generator settings
+        
+eturns signed density in world units
+        */
+        static float64 sampleSignedDensity(float64 worldX,
+                                           float64 worldY,
+                                           float64 worldZ,
+                                           const iVoxelTerrainColumnSample &column,
+                                           const iVoxelTerrainGeneratorSettings &settings);
+
+        /*! encodes a signed surface distance to a uint8 voxel density for iContouringCubes
+
+        Maps 0 to 128 (~0.5 iso level), >= +2*voxelStep to 255, and <= -2*voxelStep to 0.
+
+        param signedDensity signed distance in world units (positive inside, negative outside)
+        param voxelStep spacing between adjacent voxels at this LOD
+        
+eturns encoded voxel density in [0, 255]
+        */
+        static uint8 signedDensityToVoxel(float64 signedDensity, float64 voxelStep);
+
+        /*! generates voxel densities for a single voxel block
+
+        Matches iVoxelTerrainGenerateDelegate signature.
+
+        param voxelBlockInfo block info and target voxel data
         */
         void generate(iVoxelBlockInfo *voxelBlockInfo);
 
+        /*! generates voxel densities for a single block using a per-(x, z) region settings delegate
+
+        param voxelBlockInfo block info and target voxel data
+        param regionDelegate delegate returning settings for each world (x, z) column
+        */
+        void generateWithRegions(iVoxelBlockInfo *voxelBlockInfo,
+                                 const iVoxelTerrainRegionDelegate &regionDelegate);
+
     private:
-        /*! noise used by this generator
-        */
-        iPerlinNoise _perlinNoise;
+        /*! active generator settings
+         */
+        iVoxelTerrainGeneratorSettings _settings;
 
-        /*! seed of the noise
-        */
-        uint32 _seed = 1337;
+        /*! classic Perlin noise source used by SimplePerlin mode
+         */
+        mutable iPerlinNoise _perlinNoise;
 
-        /*! number of noise octaves
-        */
-        int64 _octaves = 4;
+        /*! clamps settings fields into valid ranges
 
-        /*! noise frequency per voxel
+        param settings settings to sanitize
+        
+eturns clamped settings
         */
-        float64 _frequency = 0.008;
+        static iVoxelTerrainGeneratorSettings clampSettings(const iVoxelTerrainGeneratorSettings &settings);
 
-        /*! multiplicator of amplitude between each octave
-        */
-        float64 _persistence = 0.5;
+        /*! internal column sampler that can reuse a pre-seeded iPerlinNoise instance
+         */
+        static iVoxelTerrainColumnSample sampleColumnInternal(float64 worldX,
+                                                              float64 worldZ,
+                                                              float64 sampleSpacing,
+                                                              const iVoxelTerrainGeneratorSettings &settings,
+                                                              iPerlinNoise *perlinNoise);
 
-        /*! lowest terrain height in terrain-local voxel coordinates
-        */
-        float64 _minHeight = 8.0;
-
-        /*! highest terrain height in terrain-local voxel coordinates
-        */
-        float64 _maxHeight = 48.0;
+        /*! generates a block using either fixed settings or a region delegate
+         */
+        void generateInternal(iVoxelBlockInfo *voxelBlockInfo,
+                              const iVoxelTerrainRegionDelegate *regionDelegate) const;
     };
 
     /*! voxel terrain generator pointer definition
-    */
+     */
     typedef std::shared_ptr<iVoxelTerrainGenerator> iVoxelTerrainGeneratorPtr;
 
 } // namespace igor
 
-#endif // IGOR_VOXELTERRAINGENERATOR_H
+#endif // IGOR_VOXEL_TERRAIN_GENERATOR_H

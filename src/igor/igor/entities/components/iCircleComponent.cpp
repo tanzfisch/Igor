@@ -22,6 +22,12 @@ namespace igor
         return name;
     }    
 
+    const iaString& iCircleComponent::getDisplayName()
+    {
+        static const iaString name("Circle");
+        return name;
+    }
+
     iCircleComponent::iCircleComponent(float64 radius, const iaVector2d &offset)
         : _radius(radius), _offset(offset)
     {

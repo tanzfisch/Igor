@@ -8,7 +8,7 @@
 #include <igor/entities/components/iMeshRenderComponent.h>
 
 UserControlComponentMeshReference::UserControlComponentMeshReference(const iEntitySceneID &scene, const iEntityID &entity, const iWidgetPtr parent)
-    : UserControlComponent(scene, entity, "Mesh Reference", parent)
+    : UserControlComponent(scene, entity, iMeshReferenceComponent::getDisplayName(), parent)
 {
 }
 
@@ -23,11 +23,13 @@ void UserControlComponentMeshReference::onInit()
     meshRefLayout->setStretchIndex(1);
     iWidgetLabelPtr labelMeshRef = new iWidgetLabel(meshRefLayout);
     labelMeshRef->setText("Mesh Ref.");
+    labelMeshRef->setTooltip("Selects the model and the meshes within it to use for this entity. If no individual meshes are selected, all meshes of the model are used; changing this reloads the entity's Mesh Renderer.");
     labelMeshRef->setMinWidth(MICA_REGULAR_LABEL_SIZE);
     labelMeshRef->setVerticalAlignment(iVerticalAlignment::Top);
     labelMeshRef->setHorizontalAlignment(iHorizontalAlignment::Left);
 
     _meshReference = new iUserControlMeshReference(meshRefLayout);
+    _meshReference->setTooltip("Selects the model and the meshes within it to use for this entity. If no individual meshes are selected, all meshes of the model are used; changing this reloads the entity's Mesh Renderer.");
     _meshReference->setHorizontalAlignment(iHorizontalAlignment::Stretch);
     _meshReference->getChangeEvent().add(iChangeDelegate(this, &UserControlComponentMeshReference::onValueChanged));
 }

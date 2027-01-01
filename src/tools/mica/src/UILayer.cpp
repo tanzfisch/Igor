@@ -4,6 +4,7 @@
 // see copyright notice in corresponding header file
 
 #include "UILayer.h"
+#include "outliner/WriteProtection.h"
 
 UILayer::UILayer(iWindowPtr window, int32 zIndex)
     : iLayerWidgets(iWidgetThemePtr(new iWidgetDefaultTheme(iResourceManager::getInstance().loadResource<iTexture>("igor_font_default"))), window, "Widgets", zIndex)
@@ -39,6 +40,8 @@ void UILayer::onInit()
     _viewport->setVisible();
 
     _settings = new Settings();
+    _voxelTerrainEditor = new VoxelTerrainEditor();
+    _voxelTerrainEditor->setDockAnchor(_propertiesDialog);
 
     _mainDialog->getCreateProjectEvent().add(CreateProjectDelegate(this, &UILayer::onCreateProject));
     _mainDialog->getLoadProjectEvent().add(LoadProjectDelegate(this, &UILayer::onLoadProject));
@@ -93,6 +96,12 @@ void UILayer::onDeinit()
 
     delete _splashDialog;
     _splashDialog = nullptr;
+
+    delete _voxelTerrainEditor;
+    _voxelTerrainEditor = nullptr;
+
+    delete _settings;
+    _settings = nullptr;
 
 
     // call base class
@@ -168,6 +177,10 @@ bool UILayer::onKeyDown(iEventKeyDown &event)
         if (iKeyboard::getInstance().keyPressed(iKeyCode::LControl) &&
             iProject::getInstance().isLoaded())
         {
+            if (WriteProtection::getInstance().isAnyWriteProtected(iProject::getInstance().getRootScene()->getID(), iProject::getInstance().getRootScene()->getSelection()))
+            {
+                return true;
+            }
             iProject::getInstance().getRootScene()->duplicate();
             return true;
         }
@@ -176,6 +189,10 @@ bool UILayer::onKeyDown(iEventKeyDown &event)
         if (iKeyboard::getInstance().keyPressed(iKeyCode::LControl) &&
             iProject::getInstance().isLoaded())
         {
+            if (WriteProtection::getInstance().isAnyWriteProtected(iProject::getInstance().getRootScene()->getID(), iProject::getInstance().getRootScene()->getSelection(), true))
+            {
+                return true;
+            }
             iProject::getInstance().getRootScene()->cut();
             return true;
         }
@@ -192,6 +209,12 @@ bool UILayer::onKeyDown(iEventKeyDown &event)
         if (iKeyboard::getInstance().keyPressed(iKeyCode::LControl) &&
             iProject::getInstance().isLoaded())
         {
+            const auto &selection = iProject::getInstance().getRootScene()->getSelection();
+            if (selection.size() == 1 &&
+                WriteProtection::getInstance().isPasteWriteProtected(iProject::getInstance().getRootScene()->getID(), selection[0]))
+            {
+                return true;
+            }
             iProject::getInstance().getRootScene()->paste();
             return true;
         }
@@ -213,6 +236,12 @@ bool UILayer::onKeyDown(iEventKeyDown &event)
     case iKeyCode::Delete:
         if (iProject::getInstance().isLoaded())
         {
+            if (WriteProtection::getInstance().isAnyWriteProtected(iProject::getInstance().getRootScene()->getID(),
+                                                                   iProject::getInstance().getRootScene()->getSelection(), true))
+            {
+                return true;
+            }
+
             const auto &selection = iProject::getInstance().getRootScene()->getSelection();
             for (const auto &entityID : selection)
             {

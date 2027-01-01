@@ -162,7 +162,7 @@ void CameraArc::setDistance(float64 distance)
     iCameraComponentPtr cameraComp = entityCamera->getComponent<iCameraComponent>();
     con_assert(cameraComp != nullptr, "no transform found");
 
-    cameraComp->setClipPlanes(distance / 100.0, distance * 2);
+    cameraComp->setClipPlanes(distance / 100.0, distance * 4);
 }
 
 void CameraArc::setCenterOfInterest(const iaVector3d &coi)

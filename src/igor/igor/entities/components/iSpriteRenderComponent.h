@@ -53,6 +53,10 @@ namespace igor
          */
         static const iaString &getTypeName();
 
+        /*! \returns display name of component
+         */
+        static const iaString &getDisplayName();
+
         /*! sprite render mode
          */
         enum class iRenderMode

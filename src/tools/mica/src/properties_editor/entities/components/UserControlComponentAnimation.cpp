@@ -5,7 +5,7 @@
 #include "UserControlComponentAnimation.h"
 
 UserControlComponentAnimation::UserControlComponentAnimation(const iEntitySceneID &scene, const iEntityID &entity, const iWidgetPtr parent)
-    : UserControlComponent(scene, entity, "Animation", parent)
+    : UserControlComponent(scene, entity, iAnimationComponent::getDisplayName(), parent)
 {
 }
 
@@ -20,6 +20,7 @@ void UserControlComponentAnimation::onInit()
     clipsLayout->setStretchIndex(1);
     iWidgetLabelPtr labelClips = new iWidgetLabel(clipsLayout);
     labelClips->setText("Clips");
+    labelClips->setTooltip("Animation clips available to this entity, which are played through the animation state machine. Editing clips here is not implemented yet.");
     labelClips->setMinWidth(MICA_REGULAR_LABEL_SIZE);
     labelClips->setHorizontalAlignment(iHorizontalAlignment::Left);
 

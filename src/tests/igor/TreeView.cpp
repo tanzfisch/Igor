@@ -37,6 +37,14 @@ namespace
 
     template struct TreeViewTestAccess<TreeViewTestFlushDeleteQueue, &iWidgetManager::flushDeleteQueue>;
 
+    struct TreeViewTestConsoleErrors
+    {
+        typedef uint32 iaux::iaConsole::*type;
+        friend type getTreeViewTestAccess(TreeViewTestConsoleErrors);
+    };
+
+    template struct TreeViewTestAccess<TreeViewTestConsoleErrors, &iaux::iaConsole::_errors>;
+
     void createTreeViewTestModules()
     {
         if (!iResourceManager::isInstantiated())
@@ -501,6 +509,10 @@ namespace
         {
         }
 
+        void draw(iWidgetTabsPtr widget) override
+        {
+        }
+
         void draw(iWidgetButtonPtr widget) override
         {
         }
@@ -799,4 +811,117 @@ IAUX_TEST(TreeViewTests, DisabledItemsRemainVisible)
     }
 
     cleanupTreeView(treeView);
+}
+
+IAUX_TEST(TreeViewTests, TrailingColumnsShowAndClickWithoutChangingSelection)
+{
+    createTreeViewTestModules();
+    const uint32 previousErrors = iaux::iaConsole::getInstance().getErrors();
+
+    iItemData data;
+    auto scene = data.addItem("scene");
+    scene->setValue<iaString>(IGOR_ITEM_DATA_NAME, "Scene");
+    for (int i = 0; i < 100; ++i)
+    {
+        iaString id = iaString("item_") + iaString::toString(i);
+        auto item = scene->addItem(id);
+        item->setValue<iaString>(IGOR_ITEM_DATA_NAME, id);
+    }
+
+    auto treeView = new iUserControlTreeView();
+    treeView->setItems(&data);
+    treeView->setExpanded(iItemPath("scene"), true);
+
+    IAUX_EXPECT_TRUE(treeView->getColumnButton(0, 0) == nullptr);
+
+    std::vector<iaString> clicked;
+    iaString state("A");
+    treeView->addTrailingColumn(
+        [&state](iItemPtr item, const iItemPath &path)
+        {
+            iTreeViewColumnCell cell;
+            cell._text = state;
+            cell._tooltip = item->getValue<iaString>(IGOR_ITEM_DATA_NAME);
+            if (path == iItemPath("scene"))
+            {
+                cell._visible = false;
+            }
+            if (path == iItemPath("scene/item_1"))
+            {
+                cell._enabled = false;
+            }
+            return cell;
+        },
+        [&clicked](const iItemPath &path)
+        {
+            clicked.push_back(path.toString());
+        });
+
+    treeView->addTrailingColumn(
+        [](iItemPtr item, const iItemPath &path)
+        {
+            iTreeViewColumnCell cell;
+            cell._text = "B";
+            return cell;
+        },
+        [](const iItemPath &path)
+        {
+        });
+
+    auto hidden = treeView->getColumnButton(0, 0);
+    auto first = treeView->getColumnButton(1, 0);
+    auto second = treeView->getColumnButton(2, 0);
+    auto otherColumn = treeView->getColumnButton(1, 1);
+    IAUX_EXPECT_TRUE(hidden != nullptr && first != nullptr && second != nullptr && otherColumn != nullptr);
+
+    if (hidden != nullptr && first != nullptr && second != nullptr && otherColumn != nullptr)
+    {
+        IAUX_EXPECT_FALSE(hidden->isVisible());
+        IAUX_EXPECT_TRUE(first->isVisible());
+        IAUX_EXPECT_EQUAL(first->getText(), iaString("A"));
+        IAUX_EXPECT_EQUAL(first->getTooltip(), iaString("item_0"));
+        IAUX_EXPECT_EQUAL(otherColumn->getText(), iaString("B"));
+        IAUX_EXPECT_FALSE(second->isEnabled());
+
+        treeView->setSelectedItemPaths({iItemPath("scene/item_2")});
+        first->getClickEvent()(first);
+        second->getClickEvent()(second);
+        IAUX_EXPECT_EQUAL(clicked.size(), (size_t)1);
+        if (clicked.size() == 1)
+        {
+            IAUX_EXPECT_EQUAL(clicked[0], iaString("/scene/item_0"));
+        }
+        IAUX_EXPECT_EQUAL(treeView->getSelectedItemPaths().size(), (size_t)1);
+        if (treeView->getSelectedItemPaths().size() == 1)
+        {
+            IAUX_EXPECT_TRUE(treeView->getSelectedItemPaths()[0] == iItemPath("scene/item_2"));
+        }
+
+        state = "C";
+        treeView->refreshColumns();
+        first = treeView->getColumnButton(1, 0);
+        IAUX_EXPECT_TRUE(first != nullptr);
+        if (first != nullptr)
+        {
+            IAUX_EXPECT_EQUAL(first->getText(), iaString("C"));
+        }
+
+        treeView->setVerticalScroll(1.0f);
+        const size_t firstIndex = treeView->getFirstVisibleRowIndex();
+        IAUX_EXPECT_TRUE(firstIndex > 0);
+        auto recycled = treeView->getColumnButton(firstIndex, 0);
+        IAUX_EXPECT_TRUE(recycled != nullptr);
+        if (recycled != nullptr && firstIndex > 0)
+        {
+            recycled->getClickEvent()(recycled);
+            const iaString expected = iaString("/scene/item_") + iaString::toString(static_cast<int32>(firstIndex - 1));
+            IAUX_EXPECT_TRUE(!clicked.empty() && clicked.back() == expected);
+        }
+    }
+
+    treeView->clear();
+    IAUX_EXPECT_TRUE(treeView->getColumnButton(0, 0) == nullptr);
+
+    cleanupTreeView(treeView);
+    iaux::iaConsole::getInstance().*getTreeViewTestAccess(TreeViewTestConsoleErrors()) = previousErrors;
 }

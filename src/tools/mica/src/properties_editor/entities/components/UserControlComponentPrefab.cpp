@@ -7,7 +7,7 @@
 #include <igor/entities/components/iPrefabComponent.h>
 
 UserControlComponentPrefab::UserControlComponentPrefab(const iEntitySceneID &scene, const iEntityID &entity, const iWidgetPtr parent)
-    : UserControlComponent(scene, entity, "Prefab", parent)
+    : UserControlComponent(scene, entity, iPrefabComponent::getDisplayName(), parent)
 {
     setAcceptDrop(true);
 }
@@ -21,20 +21,24 @@ void UserControlComponentPrefab::onInit()
     prefabRefLayout->setStretchIndex(1);
     iWidgetLabelPtr labelPrefab = new iWidgetLabel(prefabRefLayout);
     labelPrefab->setText("Prefab");
+    labelPrefab->setTooltip("Shows the unique resource ID of the prefab whose entities are inserted into this entity when the component loads. Drop a prefab resource onto this component to assign it before it is loaded.");
     labelPrefab->setMinWidth(MICA_REGULAR_LABEL_SIZE);
     labelPrefab->setVerticalAlignment(iVerticalAlignment::Top);
     labelPrefab->setHorizontalAlignment(iHorizontalAlignment::Left);
 
     iWidgetBoxLayoutPtr labelLayout = new iWidgetBoxLayout(iWidgetBoxLayoutType::Vertical, prefabRefLayout);
     _labelID = new iWidgetLabel(labelLayout);
+    _labelID->setTooltip("Shows the unique resource ID of the prefab whose entities are inserted into this entity when the component loads. Drop a prefab resource onto this component to assign it before it is loaded.");
     _labelID->setHorizontalAlignment(iHorizontalAlignment::Left);
     _labelID->setVerticalAlignment(iVerticalAlignment::Top);
 
     _labelAlias = new iWidgetLabel(labelLayout);
+    _labelAlias->setTooltip("Alias of the assigned prefab resource, if it has one.");
     _labelAlias->setHorizontalAlignment(iHorizontalAlignment::Left);
     _labelAlias->setVerticalAlignment(iVerticalAlignment::Top);
 
     _labelSource = new iWidgetLabel(labelLayout);
+    _labelSource->setTooltip("Source file of the assigned prefab resource.");
     _labelSource->setHorizontalAlignment(iHorizontalAlignment::Left);
     _labelSource->setVerticalAlignment(iVerticalAlignment::Top);
 }

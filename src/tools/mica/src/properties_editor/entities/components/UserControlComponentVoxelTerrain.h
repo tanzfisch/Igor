@@ -67,6 +67,10 @@ private:
      */
     iUserControlVectorPtr _size = nullptr;
 
+    /*! per-axis discovery distance around the observer in lowest-LOD blocks (X, Y, Z)
+     */
+    iUserControlVectorPtr _discoveryDistance = nullptr;
+
     /*! number of LOD levels (2-11)
      */
     iWidgetNumberChooserPtr _lodCount = nullptr;
@@ -92,6 +96,10 @@ private:
     \param source the source widget
     */
     void onInfiniteChanged(iWidgetPtr source);
+
+    /*! opens the voxel terrain editor dialog
+     */
+    void onEditTerrain(iWidgetPtr source);
 
     /*! called when any value changes
 

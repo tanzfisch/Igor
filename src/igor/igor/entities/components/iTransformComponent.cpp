@@ -29,6 +29,12 @@ namespace igor
         return name;
     }
 
+    const iaString &iTransformComponent::getDisplayName()
+    {
+        static const iaString name("Transform");
+        return name;
+    }
+
     iEntityComponentPtr iTransformComponent::getCopy()
     {
         iTransformComponent *component = new iTransformComponent();

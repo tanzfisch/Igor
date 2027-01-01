@@ -550,7 +550,14 @@ namespace igor
                                    cameraComp->getFarPlane());
         }
 
-        return cameraMatrix * iRenderer::getInstance().unProject(screenpos, modelViewMatrix, projectionMatrix, _viewport);
+        iaVector3d viewportScreenPos = screenpos;
+        if (_windowRect.getHeight() > 0)
+        {
+            const int32 top = _windowRect.getHeight() - _viewport.getHeight() - _viewport.getY();
+            viewportScreenPos._y = screenpos._y - top + _viewport.getY();
+        }
+
+        return cameraMatrix * iRenderer::getInstance().unProject(viewportScreenPos, modelViewMatrix, projectionMatrix, _viewport);
     }
 
     iaVector3d iView::unProject(const iaVector3d &screenpos, const iaMatrixd &cameraMatrix)
@@ -572,7 +579,14 @@ namespace igor
             projectionMatrix.ortho(_left, _right, _bottom, _top, _nearPlane, _farPlane);
         }
 
-        return iRenderer::getInstance().unProject(screenpos, modelViewMatrix, projectionMatrix, _viewport);
+        iaVector3d viewportScreenPos = screenpos;
+        if (_windowRect.getHeight() > 0)
+        {
+            const int32 top = _windowRect.getHeight() - _viewport.getHeight() - _viewport.getY();
+            viewportScreenPos._y = screenpos._y - top + _viewport.getY();
+        }
+
+        return iRenderer::getInstance().unProject(viewportScreenPos, modelViewMatrix, projectionMatrix, _viewport);
     }
 
     void iView::setEmbedded(bool embedded)

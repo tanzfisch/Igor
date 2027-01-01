@@ -23,6 +23,12 @@ namespace igor
         return name;
     }    
 
+    const iaString& iMeshReferenceComponent::getDisplayName()
+    {
+        static const iaString name("Mesh Reference");
+        return name;
+    }
+
     iMeshReferenceComponent::iMeshReferenceComponent(iModelPtr model, const std::vector<iaString> &meshPaths)
         : _model(model), _meshPaths(meshPaths)
     {

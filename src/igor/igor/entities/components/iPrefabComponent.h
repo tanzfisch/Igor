@@ -58,6 +58,10 @@ namespace igor
          */
         static const iaString &getTypeName();
 
+        /*! \returns display name of component
+         */
+        static const iaString &getDisplayName();
+
         /*! set prefab
 
         only valid before onLoad

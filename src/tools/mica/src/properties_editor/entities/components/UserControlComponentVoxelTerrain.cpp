@@ -4,13 +4,15 @@
 
 #include "UserControlComponentVoxelTerrain.h"
 
+#include "../../../voxel_terrain_editor/VoxelTerrainEditor.h"
+
 #include <igor/entities/components/iVoxelTerrainComponent.h>
 
 #include <algorithm>
 #include <cmath>
 
 UserControlComponentVoxelTerrain::UserControlComponentVoxelTerrain(const iEntitySceneID &scene, const iEntityID &entity, const iWidgetPtr parent)
-    : UserControlComponent(scene, entity, "Voxel Terrain", parent)
+    : UserControlComponent(scene, entity, iVoxelTerrainComponent::getDisplayName(), parent)
 {
 }
 
@@ -30,7 +32,9 @@ void UserControlComponentVoxelTerrain::onInit()
 
     _infinite = new iWidgetCheckBox(infiniteLayout);
     _infinite->setHorizontalAlignment(iHorizontalAlignment::Left);
-    _infinite->setTooltip("Use the engine's maximum discovery boundaries (100000 lowest-LOD blocks per axis in positive X/Y/Z)");
+    const iaString infiniteTip("If checked, the terrain extends to the maximum discovery boundary of 100000 lowest-LOD blocks per axis. The size fields are ignored.");
+    _infinite->setTooltip(infiniteTip);
+    labelInfinite->setTooltip(infiniteTip);
     _infinite->getChangeEvent().add(iChangeDelegate(this, &UserControlComponentVoxelTerrain::onInfiniteChanged));
 
     iWidgetBoxLayoutPtr sizeLayout = new iWidgetBoxLayout(iWidgetBoxLayoutType::Horizontal, _layout);
@@ -43,8 +47,25 @@ void UserControlComponentVoxelTerrain::onInit()
 
     _size = new iUserControlVector(3, sizeLayout);
     _size->setHorizontalAlignment(iHorizontalAlignment::Stretch);
-    _size->setTooltip("Discovery boundaries in lowest-LOD blocks (positive X, Y, Z)");
+    const iaString sizeTip("Terrain size in lowest-LOD blocks along positive X, Y and Z. Raising a value lets the terrain extend farther along that axis. Ignored when Infinite is checked.");
+    _size->setTooltip(sizeTip);
+    labelSize->setTooltip(sizeTip);
     _size->getChangeEvent().add(iChangeDelegate(this, &UserControlComponentVoxelTerrain::onValueChanged));
+
+    iWidgetBoxLayoutPtr discoveryLayout = new iWidgetBoxLayout(iWidgetBoxLayoutType::Horizontal, _layout);
+    discoveryLayout->setHorizontalAlignment(iHorizontalAlignment::Stretch);
+    discoveryLayout->setStretchIndex(1);
+    iWidgetLabelPtr labelDiscovery = new iWidgetLabel(discoveryLayout);
+    labelDiscovery->setText("Discovery Distance");
+    labelDiscovery->setMinWidth(MICA_REGULAR_LABEL_SIZE);
+    labelDiscovery->setHorizontalAlignment(iHorizontalAlignment::Left);
+
+    _discoveryDistance = new iUserControlVector(3, discoveryLayout);
+    _discoveryDistance->setHorizontalAlignment(iHorizontalAlignment::Stretch);
+    const iaString discoveryTip("Number of lowest-LOD blocks streamed around the observer along X, Y and Z, at least 1 per axis. Y can be small for mostly flat worlds. The cost grows with X × Y × Z.");
+    _discoveryDistance->setTooltip(discoveryTip);
+    labelDiscovery->setTooltip(discoveryTip);
+    _discoveryDistance->getChangeEvent().add(iChangeDelegate(this, &UserControlComponentVoxelTerrain::onValueChanged));
 
     iWidgetBoxLayoutPtr lodCountLayout = new iWidgetBoxLayout(iWidgetBoxLayoutType::Horizontal, _layout);
     lodCountLayout->setHorizontalAlignment(iHorizontalAlignment::Stretch);
@@ -61,25 +82,10 @@ void UserControlComponentVoxelTerrain::onInit()
                                static_cast<float32>(iVoxelTerrainComponent::MAX_LOD_COUNT));
     _lodCount->setStepping(1.0f, 1.0f);
     _lodCount->setSteppingWheel(1.0f, 1.0f);
-    _lodCount->setTooltip("Number of LOD levels (2 to 11)");
+    const iaString lodTip("Number of level of detail levels, 2 to 11. Raising it adds coarser levels, so the terrain stays visible farther from the viewer.");
+    _lodCount->setTooltip(lodTip);
+    labelLODCount->setTooltip(lodTip);
     _lodCount->getChangeEvent().add(iChangeDelegate(this, &UserControlComponentVoxelTerrain::onValueChanged));
-
-    iWidgetBoxLayoutPtr lodRadiusLayout = new iWidgetBoxLayout(iWidgetBoxLayoutType::Horizontal, _layout);
-    lodRadiusLayout->setHorizontalAlignment(iHorizontalAlignment::Stretch);
-    lodRadiusLayout->setStretchIndex(1);
-    iWidgetLabelPtr labelLODRadius = new iWidgetLabel(lodRadiusLayout);
-    labelLODRadius->setText("LOD Radius");
-    labelLODRadius->setMinWidth(MICA_REGULAR_LABEL_SIZE);
-    labelLODRadius->setHorizontalAlignment(iHorizontalAlignment::Left);
-
-    _lodRingRadius = new iWidgetNumberChooser(lodRadiusLayout);
-    _lodRingRadius->setHorizontalAlignment(iHorizontalAlignment::Stretch);
-    _lodRingRadius->setAfterPoint(0);
-    _lodRingRadius->setMinMaxNumber(1.0f, 16.0f);
-    _lodRingRadius->setStepping(1.0f, 1.0f);
-    _lodRingRadius->setSteppingWheel(1.0f, 1.0f);
-    _lodRingRadius->setTooltip("Clipmap ring radius in blocks of each LOD (minimum 1)");
-    _lodRingRadius->getChangeEvent().add(iChangeDelegate(this, &UserControlComponentVoxelTerrain::onValueChanged));
 
     iWidgetBoxLayoutPtr voxelExpLayout = new iWidgetBoxLayout(iWidgetBoxLayoutType::Horizontal, _layout);
     voxelExpLayout->setHorizontalAlignment(iHorizontalAlignment::Stretch);
@@ -95,7 +101,9 @@ void UserControlComponentVoxelTerrain::onInit()
     _voxelSizeExponent->setMinMaxNumber(-30.0f, 30.0f);
     _voxelSizeExponent->setStepping(1.0f, 1.0f);
     _voxelSizeExponent->setSteppingWheel(1.0f, 1.0f);
-    _voxelSizeExponent->setTooltip("Power of two of one voxel's world size (2^exponent)");
+    const iaString voxelTip("Power of two of one voxel's size in world units, so the voxel size is 2^exponent. Raising it makes voxels larger and the terrain coarser.");
+    _voxelSizeExponent->setTooltip(voxelTip);
+    labelVoxelExp->setTooltip(voxelTip);
     _voxelSizeExponent->getChangeEvent().add(iChangeDelegate(this, &UserControlComponentVoxelTerrain::onValueChanged));
 
     iWidgetBoxLayoutPtr isoLayout = new iWidgetBoxLayout(iWidgetBoxLayoutType::Horizontal, _layout);
@@ -108,8 +116,17 @@ void UserControlComponentVoxelTerrain::onInit()
 
     _isoLevel = new iWidgetLineTextEdit(isoLayout);
     _isoLevel->setHorizontalAlignment(iHorizontalAlignment::Stretch);
-    _isoLevel->setTooltip("Contouring cubes iso level in rescaled density space (0.0 to 1.0)");
+    const iaString isoTip("Iso level of the contouring, 0 to 1, in rescaled density space. Changing it shifts the extracted surface slightly, which makes the solid terrain a little thicker or thinner.");
+    _isoLevel->setTooltip(isoTip);
+    labelIso->setTooltip(isoTip);
     _isoLevel->getChangeEvent().add(iChangeDelegate(this, &UserControlComponentVoxelTerrain::onValueChanged));
+
+    iWidgetBoxLayoutPtr editLayout = new iWidgetBoxLayout(iWidgetBoxLayoutType::Horizontal, _layout);
+    editLayout->setHorizontalAlignment(iHorizontalAlignment::Stretch);
+    iWidgetButtonPtr editButton = new iWidgetButton(editLayout);
+    editButton->setText("Edit Terrain...");
+    editButton->setHorizontalAlignment(iHorizontalAlignment::Stretch);
+    editButton->getClickEvent().add(iClickDelegate(this, &UserControlComponentVoxelTerrain::onEditTerrain));
 }
 
 void UserControlComponentVoxelTerrain::onInfiniteChanged(iWidgetPtr source)
@@ -176,8 +193,12 @@ void UserControlComponentVoxelTerrain::onUpdateUI()
     _size->setValue(1, static_cast<float64>(bounds._y));
     _size->setValue(2, static_cast<float64>(bounds._z));
 
+    const iaVector3I &discovery = component->getDiscoveryDistance();
+    _discoveryDistance->setValue(0, static_cast<float64>(discovery._x));
+    _discoveryDistance->setValue(1, static_cast<float64>(discovery._y));
+    _discoveryDistance->setValue(2, static_cast<float64>(discovery._z));
+
     _lodCount->setValue(static_cast<float32>(component->getLODCount()));
-    _lodRingRadius->setValue(static_cast<float32>(component->getLODRingRadius()));
     _voxelSizeExponent->setValue(static_cast<float32>(component->getVoxelSizeExponent()));
     _isoLevel->setText(iaString::toString(component->getIsoLevel(), 4));
 
@@ -230,17 +251,28 @@ void UserControlComponentVoxelTerrain::onUpdateComponent()
         component->setMaxDiscoveryBoundaries(newBounds);
     }
 
+    const auto clampDiscovery = [](float64 v) -> int64
+    {
+        if (!std::isfinite(v))
+        {
+            return 1;
+        }
+        return static_cast<int64>(std::llround(std::clamp<float64>(v, 1.0, static_cast<float64>(iVoxelTerrainComponent::INFINITE_DISCOVERY_BOUNDARY))));
+    };
+    const iaVector3I discovery(clampDiscovery(_discoveryDistance->getValue(0)),
+                               clampDiscovery(_discoveryDistance->getValue(1)),
+                               clampDiscovery(_discoveryDistance->getValue(2)));
+    const iaVector3I &currentDiscovery = component->getDiscoveryDistance();
+    if (discovery._x != currentDiscovery._x || discovery._y != currentDiscovery._y || discovery._z != currentDiscovery._z)
+    {
+        component->setDiscoveryDistance(discovery);
+    }
+
     const uint32 lodCount = static_cast<uint32>(std::clamp<int32>(
         static_cast<int32>(std::lround(_lodCount->getValue())),
         static_cast<int32>(iVoxelTerrainComponent::MIN_LOD_COUNT),
         static_cast<int32>(iVoxelTerrainComponent::MAX_LOD_COUNT)));
     component->setLODCount(lodCount);
-
-    const uint32 lodRingRadius = static_cast<uint32>(std::clamp<int32>(
-        static_cast<int32>(std::lround(_lodRingRadius->getValue())),
-        1,
-        16));
-    component->setLODRingRadius(lodRingRadius);
 
     const int32 voxelExp = std::clamp<int32>(
         static_cast<int32>(std::lround(_voxelSizeExponent->getValue())),
@@ -254,6 +286,11 @@ void UserControlComponentVoxelTerrain::onUpdateComponent()
         component->setIsoLevel(iso);
         component->reset();
     }
+}
+
+void UserControlComponentVoxelTerrain::onEditTerrain(iWidgetPtr source)
+{
+    VoxelTerrainEditor::openForEntity(_sceneID, _entityID);
 }
 
 void UserControlComponentVoxelTerrain::onDestroyComponent(iEntityPtr entity)

@@ -4,6 +4,12 @@
 
 #include "MainDialog.h"
 
+#include <codecvt>
+#include <filesystem>
+#include <fstream>
+#include <locale>
+#include <stdexcept>
+
 MainDialog::MainDialog()
 {
     onInitUI();
@@ -119,7 +125,7 @@ iWidgetMenuBarPtr MainDialog::createMenu()
     menuBar->addMenu(viewMenu);
 
     iWidgetMenuPtr projectMenu = new iWidgetMenu("Project");
-    projectMenu->addCallback(iClickDelegate(this, &MainDialog::onPrintProjectTree), "Log Project Tree", "Logs the current project tree to the console");
+    projectMenu->addCallback(iClickDelegate(this, &MainDialog::onSaveProjectTree), "Save Project Tree", "Saves the current project tree to a text file");
     menuBar->addMenu(projectMenu);
 
     return menuBar;
@@ -175,12 +181,90 @@ void MainDialog::onOpenSettings(const iWidgetPtr source)
     _openSettings();
 }
 
-void MainDialog::onPrintProjectTree(const iWidgetPtr source)
+void MainDialog::onSaveProjectTree(const iWidgetPtr source)
 {
+    iProject &project = iProject::getInstance();
+    if (!project.isLoaded())
+    {
+        con_err("can't save project tree: no project loaded");
+        return;
+    }
+
+    iaString name = project.getName();
+    for (int64 i = 0; i < name.getLength(); ++i)
+    {
+        if (name[i] == L'/' || name[i] == L'\\')
+        {
+            name[i] = L'_';
+        }
+    }
+
+    if (name.isEmpty())
+    {
+        name = iaPath::getName(project.getProjectPath());
+    }
+    if (name.isEmpty())
+    {
+        name = "project";
+    }
+
+    const iaString path = project.getProjectPath() + IGOR_PATHSEPARATOR + name + "_tree.txt";
+    _projectTreeFileDialog.open(iDialogCloseDelegate(this, &MainDialog::onSaveProjectTreeDialogClosed), iFileDialogPurpose::Save, path, {"txt"});
+    _projectTreeFileDialog.setReturnState(iDialogReturnState::Cancel);
+}
+
+void MainDialog::onSaveProjectTreeDialogClosed(iDialogPtr dialog)
+{
+    if (_projectTreeFileDialog.getReturnState() != iDialogReturnState::Ok)
+    {
+        return;
+    }
+
+    if (_projectTreeFileDialog.getFilename().isEmpty())
+    {
+        con_err("can't save project tree: no file name given");
+        return;
+    }
+
+    const iaString path = _projectTreeFileDialog.getFullPath();
+
     iEntityPrintTraverser print(true);
     print.traverse(iProject::getInstance().getRootScene());
-    con_endl("\n"
-             << print.getOutput());
+    const iaString output = print.getOutput();
+
+    std::ofstream stream;
+    stream.open(std::filesystem::path(path.getData()));
+
+    bool success = stream.is_open();
+
+    if (success &&
+        !output.isEmpty())
+    {
+        std::wstring_convert<std::codecvt_utf8<wchar_t>> converter;
+        try
+        {
+            stream << converter.to_bytes(output.getData());
+        }
+        catch (const std::range_error &)
+        {
+            success = false;
+        }
+    }
+
+    if (stream.is_open())
+    {
+        stream.close();
+        success = success && !stream.fail();
+    }
+
+    if (success)
+    {
+        con_info("project tree written to \"" << path << "\"");
+    }
+    else
+    {
+        con_err("can't write project tree to \"" << path << "\"");
+    }
 }
 
 void MainDialog::onProjectLoaded(const iaString &projectfile)

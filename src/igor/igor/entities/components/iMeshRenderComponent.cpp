@@ -27,6 +27,12 @@ namespace igor
         return name;
     }    
 
+    const iaString& iMeshRenderComponent::getDisplayName()
+    {
+        static const iaString name("Mesh Renderer");
+        return name;
+    }
+
     iEntityComponentPtr iMeshRenderComponent::getCopy()
     {
         iMeshRenderComponent *component = new iMeshRenderComponent();

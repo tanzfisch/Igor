@@ -96,6 +96,10 @@ private:
      */
     iWidgetButtonPtr _playStopButton = nullptr;
 
+    /*! file dialog for saving the project tree
+     */
+    iDialogFileSelect _projectTreeFileDialog;
+
     /*! init ui
      */
     void onInitUI();
@@ -134,11 +138,17 @@ private:
     */
     iWidgetMenuBarPtr createMenu();
 
-    /*! prints project tree to console
+    /*! opens dialog to choose where to save the project tree
 
     \param source the event source
      */
-    void onPrintProjectTree(const iWidgetPtr source);
+    void onSaveProjectTree(const iWidgetPtr source);
+
+    /*! writes the project tree to the file chosen in the dialog
+
+    \param dialog the file dialog
+     */
+    void onSaveProjectTreeDialogClosed(iDialogPtr dialog);
 
     /*! on pre recent project menu open
 

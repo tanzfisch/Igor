@@ -50,6 +50,10 @@ namespace igor
          */
         static const iaString &getTypeName();
 
+        /*! \returns display name of component
+         */
+        static const iaString &getDisplayName();
+
         /*! returns ambient material color
          */
         iaColor3f &getAmbient();

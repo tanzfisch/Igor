@@ -75,28 +75,40 @@ iaColor4f STANDBY(0, 0, 1, 0.5f);
 #define DRAW_DEBUG_OUTPUT
 #endif
 
-static const iaColor4f COLOR_AMBIENT = {0.2f, 0.2f, 0.2f, 1.0f};
-static const iaColor4f COLOR_DIFFUSE_DARK = {0.35f, 0.35f, 0.35f, 1.0f};
-static const iaColor4f COLOR_DIFFUSE = {0.5f, 0.5f, 0.5f, 1.0f};
-static const iaColor4f COLOR_DIFFUSE_TRANSPARENT = {0.5f, 0.5f, 0.5f, 0.75f};
-static const iaColor4f COLOR_DIFFUSE_LIGHT = {0.6f, 0.6f, 0.6f, 1.0f};
-static const iaColor4f COLOR_SPECULAR = {0.8f, 0.8f, 0.8f, 1.0f};
+
+
+    static const iaColor4f COLOR_BACKGROUND = {0.118f, 0.118f, 0.118f, 1.0f};
+static const iaColor4f COLOR_PANEL = {0.145f, 0.145f, 0.149f, 1.0f};
+static const iaColor4f COLOR_TITLE = {0.196f, 0.196f, 0.204f, 1.0f};
+static const iaColor4f COLOR_FIELD = {0.176f, 0.176f, 0.188f, 1.0f};
+static const iaColor4f COLOR_BUTTON = {0.227f, 0.227f, 0.243f, 1.0f};
+static const iaColor4f COLOR_BUTTON_HOVER = {0.290f, 0.290f, 0.314f, 1.0f};
+static const iaColor4f COLOR_BUTTON_PRESSED = {0.173f, 0.173f, 0.188f, 1.0f};
+static const iaColor4f COLOR_BUTTON_DISABLED = {0.165f, 0.165f, 0.173f, 1.0f};
+static const iaColor4f COLOR_BORDER = {0.271f, 0.271f, 0.302f, 1.0f};
+static const iaColor4f COLOR_ACCENT = {0.216f, 0.580f, 1.000f, 1.0f};
+static const iaColor4f COLOR_ACCENT_FILL = {0.216f, 0.580f, 1.000f, 0.32f};
+static const iaColor4f COLOR_TEXT = {0.902f, 0.902f, 0.902f, 1.0f};
+static const iaColor4f COLOR_TEXT_DISABLED = {0.541f, 0.541f, 0.573f, 1.0f};
+static const iaColor4f COLOR_TEXT_MUTED = {0.690f, 0.690f, 0.710f, 1.0f};
 static const iaColor4f COLOR_WHITE = {1.0f, 1.0f, 1.0f, 1.0f};
-static const iaColor4f COLOR_BLACK = {0.0f, 0.0f, 0.0f, 1.0f};
-static const iaColor4f COLOR_TEXT = {0.2f, 0.2f, 0.2f, 1.0f};
-static const iaColor4f COLOR_TEXT_DARK = {0.0f, 0.0f, 0.0f, 1.0f};
-
-static const iaColor4f COLOR_CHECKED_BORDER = {0.3f, 0.9f, 0.3f, 0.9f};
-static const iaColor4f COLOR_CHECKED_FILL = {0.3f, 0.9f, 0.3f, 0.2f};
-
-static const iaColor4f COLOR_SELECTED_BORDER = {0.3f, 0.3f, 0.9f, 0.9f};
-static const iaColor4f COLOR_SELECTED_FILL = {0.3f, 0.3f, 0.9f, 0.2f};
-
-static const iaColor4f COLOR_BUTTON_DEFAULT = {0.42f, 0.42f, 0.42f, 1.0f};
+static const iaColor4f COLOR_TRACK = {0.165f, 0.165f, 0.173f, 1.0f};
 
 namespace igor
+
 {
+    extern const iaColor4f IGOR_THEME_BACKGROUND = {0.118f, 0.118f, 0.118f, 1.0f};
+    extern const iaColor4f IGOR_THEME_PANEL = {0.145f, 0.145f, 0.149f, 1.0f};
+    extern const iaColor4f IGOR_THEME_FIELD = {0.176f, 0.176f, 0.188f, 1.0f};
+    extern const iaColor4f IGOR_THEME_BUTTON = {0.227f, 0.227f, 0.243f, 1.0f};
+    extern const iaColor4f IGOR_THEME_BUTTON_HOVER = {0.290f, 0.290f, 0.314f, 1.0f};
+    extern const iaColor4f IGOR_THEME_BUTTON_PRESSED = {0.173f, 0.173f, 0.188f, 1.0f};
+    extern const iaColor4f IGOR_THEME_BUTTON_DISABLED = {0.165f, 0.165f, 0.173f, 1.0f};
+    extern const iaColor4f IGOR_THEME_ACCENT = {0.216f, 0.580f, 1.000f, 1.0f};
+    extern const iaColor4f IGOR_THEME_TEXT = {0.902f, 0.902f, 0.902f, 1.0f};
+
     IGOR_DISABLE_WARNING(4100)
+
 
     iWidgetDefaultTheme::iWidgetDefaultTheme(iTexturePtr fontTexture)
     {
@@ -129,7 +141,7 @@ namespace igor
             iRenderer::getInstance().drawFilledRectangle(rect, background);
         }
 
-        const iaColor4f &color = enabled ? foreground : COLOR_AMBIENT;
+        const iaColor4f &color = enabled ? foreground : COLOR_TEXT_DISABLED;
         if (texture != nullptr)
         {
             if (texture->hasTransparency() &&
@@ -144,10 +156,10 @@ namespace igor
         }
         else
         {
-            iRenderer::getInstance().drawFilledRectangle(rect, COLOR_DIFFUSE_LIGHT);
-            iRenderer::getInstance().drawRectangle(rect, COLOR_DIFFUSE_DARK);
-            iRenderer::getInstance().drawLine(rect.getTopLeft(), rect.getBottomRight(), COLOR_DIFFUSE_DARK);
-            iRenderer::getInstance().drawLine(rect.getTopRight(), rect.getBottomLeft(), COLOR_DIFFUSE_DARK);
+            iRenderer::getInstance().drawFilledRectangle(rect, COLOR_FIELD);
+            iRenderer::getInstance().drawRectangle(rect, COLOR_BORDER);
+            iRenderer::getInstance().drawLine(rect.getTopLeft(), rect.getBottomRight(), COLOR_BORDER);
+            iRenderer::getInstance().drawLine(rect.getTopRight(), rect.getBottomLeft(), COLOR_BORDER);
         }
 
         DRAW_DEBUG_OUTPUT(rect, widget->getID(), state);
@@ -155,14 +167,27 @@ namespace igor
 
     void iWidgetDefaultTheme::draw(iWidgetSpacerPtr widget)
     {
-        iRenderer::getInstance().drawFilledRectangle(widget->getActualRect(), widget->isEnabled() ? widget->getBackground() : COLOR_SPECULAR);
+        iRenderer::getInstance().drawFilledRectangle(widget->getActualRect(), widget->isEnabled() ? widget->getBackground() : COLOR_BUTTON_DISABLED);
+    }
+
+    void iWidgetDefaultTheme::draw(iWidgetTabsPtr widget)
+    {
+        const auto rect = widget->getActualRect();
+        const int32 tabBarHeight = widget->getTabBarHeight();
+        const iaRectanglef contentRect(rect._x, rect._y + tabBarHeight, rect._width, rect._height - tabBarHeight);
+
+        iRenderer::getInstance().drawFilledRectangle(contentRect, COLOR_PANEL);
+        iRenderer::getInstance().setLineWidth(_defaultLineWidth);
+        iRenderer::getInstance().drawRectangle(contentRect, COLOR_BORDER);
+
+        DRAW_DEBUG_OUTPUT(rect, widget->getID(), widget->getState());
     }
 
     void iWidgetDefaultTheme::draw(iWidgetLabelPtr widget)
     {
         const auto rect = widget->getActualRect();
         const auto &text = widget->getText();
-        const auto maxTextWidth = widget->getMaxTextWidth();
+        const auto maxTextWidth = static_cast<int32>(widget->getMaxTextWidth() * iWidget::getScale());
         const auto state = widget->getState();
 
         drawText(rect, text, maxTextWidth);
@@ -188,21 +213,38 @@ namespace igor
         const bool selected = widget->isSelectable() && widget->isSelected();
         const auto borderStyle = widget->getBorderStyle();
 
+        const bool flat = borderStyle == iWidgetButtonBorderStyle::None || background._a == 0.0f;
+
         if (texture == nullptr)
         {
-            drawButtonFrame(rect, state, enabled, {COLOR_DIFFUSE_LIGHT});
+            if (flat)
+            {
+                if (enabled && state == iWidgetState::Pressed)
+                {
+                    iRenderer::getInstance().drawFilledRectangle(rect, COLOR_BUTTON_PRESSED);
+                }
+                else if (enabled && (state == iWidgetState::Highlighted ||
+                                     state == iWidgetState::Clicked ||
+                                     state == iWidgetState::DoubleClicked))
+                {
+                    iRenderer::getInstance().drawFilledRectangle(rect, COLOR_BUTTON_HOVER);
+                }
+            }
+            else
+            {
+                drawButtonFrame(rect, state, enabled, {COLOR_BUTTON});
+            }
         }
         else
         {
-            if (borderStyle == iWidgetButtonBorderStyle::Line &&
-                (state == iWidgetState::Highlighted ||
-                 state == iWidgetState::Pressed))
+            if (state == iWidgetState::Highlighted ||
+                state == iWidgetState::Pressed)
             {
-                iRenderer::getInstance().drawFilledRectangle(rect, COLOR_DIFFUSE_LIGHT);
+                iRenderer::getInstance().drawFilledRectangle(rect, state == iWidgetState::Pressed ? COLOR_BUTTON_PRESSED : COLOR_BUTTON_HOVER);
             }
 
             const iaRectanglef picRect(rect._x + offset, rect._y + offset, rect._width, rect._height);
-            const iaColor4f &color = enabled ? background : COLOR_AMBIENT;
+            const iaColor4f color = !enabled ? COLOR_TEXT_DISABLED : (background._a == 0.0f || background == iaColor4f::white ? COLOR_TEXT : background);
             iRenderer::getInstance().drawTexturedRectangle(picRect, texture, color, texture->hasTransparency());
         }
 
@@ -226,8 +268,8 @@ namespace igor
                 break;
             };
 
-            const iaColor4f &color = enabled ? foreground : COLOR_AMBIENT;
-            iRenderer::getInstance().drawTexturedRectangle(picRect, icon, color, icon->hasTransparency());
+            const iaColor4f &color = enabled ? foreground : COLOR_TEXT_DISABLED;
+            iRenderer::getInstance().drawTexturedRectangle(picRect, icon, enabled ? (foreground == iaColor4f::black ? COLOR_TEXT : foreground) : COLOR_TEXT_DISABLED, icon->hasTransparency());
         }
 
         if (!text.isEmpty())
@@ -266,19 +308,19 @@ namespace igor
             };
 
             const iaRectanglef textRect(textX + offset, textY + offset, 0, 0);
-            drawButtonText(textRect, text);
+            drawButtonText(textRect, text, enabled);
         }
 
         // comes last since it is semi transparent
         if (checked)
         {
-            iRenderer::getInstance().drawFilledRectangle(rect, COLOR_CHECKED_FILL);
-            iRenderer::getInstance().drawRectangle(rect, COLOR_CHECKED_BORDER);
+            iRenderer::getInstance().drawFilledRectangle(rect, COLOR_ACCENT_FILL);
+            iRenderer::getInstance().drawRectangle(rect, COLOR_ACCENT);
         }
         else if (selected)
         {
-            iRenderer::getInstance().drawFilledRectangle(rect, COLOR_SELECTED_FILL);
-            iRenderer::getInstance().drawRectangle(rect, COLOR_SELECTED_BORDER);
+            iRenderer::getInstance().drawFilledRectangle(rect, COLOR_ACCENT_FILL);
+            iRenderer::getInstance().drawRectangle(rect, COLOR_ACCENT);
         }
 
         DRAW_DEBUG_OUTPUT(rect, widget->getID(), state);
@@ -286,8 +328,8 @@ namespace igor
 
     void iWidgetDefaultTheme::drawSelection(const iaRectanglef &rect)
     {
-        iRenderer::getInstance().drawFilledRectangle(rect, COLOR_SELECTED_FILL);
-        iRenderer::getInstance().drawRectangle(rect, COLOR_SELECTED_BORDER);
+        iRenderer::getInstance().drawFilledRectangle(rect, COLOR_ACCENT_FILL);
+        iRenderer::getInstance().drawRectangle(rect, COLOR_ACCENT);
     }
 
     void iWidgetDefaultTheme::drawDrag(const iaVector2f &pos, const iDrag &drag)
@@ -353,23 +395,32 @@ namespace igor
         const auto enabled = widget->isEnabled();
         const bool checked = widget->isChecked();
 
-        if (state != iWidgetState::Standby)
+        iaColor4f fill = enabled ? COLOR_FIELD : COLOR_BUTTON_DISABLED;
+        if (checked && enabled)
         {
-            iRenderer::getInstance().drawFilledRectangle(rect, COLOR_SPECULAR);
+            fill = COLOR_ACCENT;
+        }
+        else if (enabled && state == iWidgetState::Pressed)
+        {
+            fill = COLOR_BUTTON_PRESSED;
+        }
+        else if (enabled && state != iWidgetState::Standby)
+        {
+            fill = COLOR_BUTTON_HOVER;
         }
 
-        iRenderer::getInstance().drawFilledRectangle(rect, enabled ? COLOR_WHITE : COLOR_DIFFUSE);
+        iRenderer::getInstance().drawFilledRectangle(rect, fill);
 
         iRenderer::getInstance().setLineWidth(_defaultLineWidth);
-        iRenderer::getInstance().drawLine(rect._x, rect._y + rect._height, rect._x + rect._width, rect._y + rect._height, COLOR_SPECULAR);
-        iRenderer::getInstance().drawLine(rect._x + rect._width, rect._y, rect._x + rect._width, rect._y + rect._height, COLOR_SPECULAR);
+        iRenderer::getInstance().drawLine(rect._x, rect._y + rect._height, rect._x + rect._width, rect._y + rect._height, COLOR_BORDER);
+        iRenderer::getInstance().drawLine(rect._x + rect._width, rect._y, rect._x + rect._width, rect._y + rect._height, COLOR_BORDER);
 
-        iRenderer::getInstance().drawLine(rect._x, rect._y, rect._x + rect._width, rect._y, COLOR_AMBIENT);
-        iRenderer::getInstance().drawLine(rect._x, rect._y, rect._x, rect._y + rect._height, COLOR_AMBIENT);
+        iRenderer::getInstance().drawLine(rect._x, rect._y, rect._x + rect._width, rect._y, COLOR_BORDER);
+        iRenderer::getInstance().drawLine(rect._x, rect._y, rect._x, rect._y + rect._height, COLOR_BORDER);
 
         if (checked)
         {
-            const iaColor4f &color = enabled ? COLOR_BLACK : COLOR_DIFFUSE_DARK;
+            const iaColor4f &color = enabled ? COLOR_WHITE : COLOR_TEXT_DISABLED;
 
             iRenderer::getInstance().drawLine(rect._x + 4, rect._y + 8, rect._x + rect._width / 2, rect._y + rect._height - 5, color);
             iRenderer::getInstance().drawLine(rect._x + 5, rect._y + 8, rect._x + rect._width / 2 + 1, rect._y + rect._height - 5, color);
@@ -397,7 +448,7 @@ namespace igor
         iRenderer::getInstance().setStencilOperation(iStencilOperation::Keep, iStencilOperation::Keep, iStencilOperation::Replace);
         iRenderer::getInstance().setStencilMask(0xff);
 
-        iRenderer::getInstance().drawFilledRectangle(rect, enabled ? COLOR_SPECULAR : COLOR_DIFFUSE);
+        iRenderer::getInstance().drawFilledRectangle(rect, enabled ? COLOR_FIELD : COLOR_BUTTON_DISABLED);
 
         // force draw call before changing the stencil settings
         iRenderer::getInstance().flush();
@@ -410,12 +461,15 @@ namespace igor
         iRenderer::getInstance().setFontSize(getFontSize());
         iRenderer::getInstance().setFontLineHeight(_fontLineHeight);
 
-        iRenderer::getInstance().drawString(rect._x, rect._y, text, enabled ? COLOR_TEXT_DARK : COLOR_AMBIENT);
+        iRenderer::getInstance().drawString(rect._x, rect._y, text, enabled ? COLOR_TEXT : COLOR_TEXT_DISABLED);
 
         // force draw call before changing the stencil settings
         iRenderer::getInstance().flush();
 
         iRenderer::getInstance().setStencilTestActive(false);
+
+        iRenderer::getInstance().setLineWidth(_defaultLineWidth);
+        iRenderer::getInstance().drawRectangle(rect, widget->hasKeyboardFocus() && enabled ? COLOR_ACCENT : COLOR_BORDER);
 
         DRAW_DEBUG_OUTPUT(rect, widget->getID(), state);
     }
@@ -434,7 +488,7 @@ namespace igor
 
         if (dialog->hasHeader())
         {
-            iRenderer::getInstance().drawFilledRectangle(rect._x, rect._y, rect._width, getDialogTitleHeight(), COLOR_DIFFUSE_DARK);
+            iRenderer::getInstance().drawFilledRectangle(rect._x, rect._y, rect._width, getDialogTitleHeight(), COLOR_TITLE);
 
             if (!title.isEmpty())
             {
@@ -444,7 +498,10 @@ namespace igor
             }
         }
 
-        iRenderer::getInstance().drawFilledRectangle(clientRect, COLOR_DIFFUSE);
+        iRenderer::getInstance().drawFilledRectangle(clientRect, COLOR_BACKGROUND);
+
+        iRenderer::getInstance().setLineWidth(_defaultLineWidth);
+        iRenderer::getInstance().drawRectangle(rect, COLOR_BORDER);
 
         DRAW_DEBUG_OUTPUT(rect, dialog->getID(), state);
     }
@@ -468,7 +525,7 @@ namespace igor
         rectLeft._x += rectLeft._width;
         iRenderer::getInstance().drawFilledRectangle(rectLeft, colorNoAlpha);
 
-        iRenderer::getInstance().drawRectangle(rect, COLOR_AMBIENT);
+        iRenderer::getInstance().drawRectangle(rect, COLOR_BORDER);
 
         DRAW_DEBUG_OUTPUT(rect, widget->getID(), state);
     }
@@ -494,19 +551,19 @@ namespace igor
 
         if (text == "")
         {
-            iRenderer::getInstance().drawLine(x, y, x + w, y, COLOR_AMBIENT);
+            iRenderer::getInstance().drawLine(x, y, x + w, y, COLOR_BORDER);
         }
         else
         {
-            iRenderer::getInstance().drawLine(x, y, x + getFontSize(), y, COLOR_AMBIENT);
-            iRenderer::getInstance().drawLine(x + _font->measureWidth(text, getFontSize()) + getFontSize() * 2.0f, y, x + w, y, COLOR_AMBIENT);
+            iRenderer::getInstance().drawLine(x, y, x + getFontSize(), y, COLOR_BORDER);
+            iRenderer::getInstance().drawLine(x + _font->measureWidth(text, getFontSize()) + getFontSize() * 2.0f, y, x + w, y, COLOR_BORDER);
         }
 
         if (!widget->isHeaderOnly())
         {
-            iRenderer::getInstance().drawLine(x, y, x, y + h, COLOR_AMBIENT);
-            iRenderer::getInstance().drawLine(x, y + h, x + w, y + h, COLOR_AMBIENT);
-            iRenderer::getInstance().drawLine(x + w, y, x + w, y + h, COLOR_AMBIENT);
+            iRenderer::getInstance().drawLine(x, y, x, y + h, COLOR_BORDER);
+            iRenderer::getInstance().drawLine(x, y + h, x + w, y + h, COLOR_BORDER);
+            iRenderer::getInstance().drawLine(x + w, y, x + w, y + h, COLOR_BORDER);
         }
 
         drawText(iaRectanglef(static_cast<int32>(rect._x + getFontSize() * 1.5f), static_cast<int32>(rect._y + getFontSize() * 0.1f)), text, 0);
@@ -535,7 +592,7 @@ namespace igor
         iRenderer::getInstance().setStencilOperation(iStencilOperation::Keep, iStencilOperation::Keep, iStencilOperation::Replace);
         iRenderer::getInstance().setStencilMask(0xff);
 
-        iRenderer::getInstance().drawFilledRectangle(rect, enabled ? COLOR_SPECULAR : COLOR_DIFFUSE);
+        iRenderer::getInstance().drawFilledRectangle(rect, enabled ? COLOR_FIELD : COLOR_BUTTON_DISABLED);
 
         int32 relativeTextPosX = 0;
         int32 relatoveTextPosY = 0;
@@ -591,7 +648,7 @@ namespace igor
 
             relativeTextPosX += scrollOffset;
 
-            iRenderer::getInstance().drawFilledRectangle(rect._x + relativeTextPosX + cursorPos, rect._y + relatoveTextPosY, 2.0f, getFontSize(), COLOR_TEXT_DARK);
+            iRenderer::getInstance().drawFilledRectangle(rect._x + relativeTextPosX + cursorPos, rect._y + relatoveTextPosY, 2.0f, getFontSize(), COLOR_ACCENT);
         }
 
         // render text
@@ -599,7 +656,7 @@ namespace igor
         iRenderer::getInstance().setFontSize(getFontSize());
         iRenderer::getInstance().setFontLineHeight(_fontLineHeight);
 
-        iRenderer::getInstance().drawString(rect._x + relativeTextPosX, rect._y + relatoveTextPosY, text, keyboardFocus ? COLOR_TEXT_DARK : COLOR_AMBIENT);
+        iRenderer::getInstance().drawString(rect._x + relativeTextPosX, rect._y + relatoveTextPosY, text, enabled ? COLOR_TEXT : COLOR_TEXT_DISABLED);
 
         // force draw call before changing the stencil settings
         iRenderer::getInstance().flush();
@@ -607,11 +664,8 @@ namespace igor
         iRenderer::getInstance().setStencilTestActive(false);
 
         iRenderer::getInstance().setLineWidth(_defaultLineWidth);
-        iRenderer::getInstance().drawLine(rect._x, rect._y + rect._height, rect._x + rect._width, rect._y + rect._height, COLOR_SPECULAR);
-        iRenderer::getInstance().drawLine(rect._x + rect._width, rect._y, rect._x + rect._width, rect._y + rect._height, COLOR_SPECULAR);
-
-        iRenderer::getInstance().drawLine(rect._x, rect._y, rect._x + rect._width, rect._y, COLOR_AMBIENT);
-        iRenderer::getInstance().drawLine(rect._x, rect._y, rect._x, rect._y + rect._height, COLOR_AMBIENT);
+        const iaColor4f &border = keyboardFocus && enabled ? COLOR_ACCENT : COLOR_BORDER;
+        iRenderer::getInstance().drawRectangle(rect, border);
 
         DRAW_DEBUG_OUTPUT(rect, widget->getID(), state);
     }
@@ -624,14 +678,14 @@ namespace igor
         const auto buttonUpState = widget->getButtonUpState();
         const auto buttonDownState = widget->getButtonDownState();
 
-        iRenderer::getInstance().drawFilledRectangle(rect, enabled ? COLOR_SPECULAR : COLOR_DIFFUSE);
+        iRenderer::getInstance().drawFilledRectangle(rect, enabled ? COLOR_FIELD : COLOR_BUTTON_DISABLED);
 
         iRenderer::getInstance().setLineWidth(_defaultLineWidth);
-        iRenderer::getInstance().drawLine(rect._x, rect._y + rect._height, rect._x + rect._width, rect._y + rect._height, COLOR_SPECULAR);
-        iRenderer::getInstance().drawLine(rect._x + rect._width, rect._y, rect._x + rect._width, rect._y + rect._height, COLOR_SPECULAR);
+        iRenderer::getInstance().drawLine(rect._x, rect._y + rect._height, rect._x + rect._width, rect._y + rect._height, COLOR_BORDER);
+        iRenderer::getInstance().drawLine(rect._x + rect._width, rect._y, rect._x + rect._width, rect._y + rect._height, COLOR_BORDER);
 
-        iRenderer::getInstance().drawLine(rect._x, rect._y, rect._x + rect._width, rect._y, COLOR_AMBIENT);
-        iRenderer::getInstance().drawLine(rect._x, rect._y, rect._x, rect._y + rect._height, COLOR_AMBIENT);
+        iRenderer::getInstance().drawLine(rect._x, rect._y, rect._x + rect._width, rect._y, COLOR_BORDER);
+        iRenderer::getInstance().drawLine(rect._x, rect._y, rect._x, rect._y + rect._height, COLOR_BORDER);
 
         drawButton(iaRectanglef(rect._x + rect._width - rect._height - 1, rect._y + 1, rect._height, rect._height / 2 - 1),
                    "+", iHorizontalAlignment::Center, iVerticalAlignment::Center, nullptr, nullptr, buttonUpState, enabled, false);
@@ -652,14 +706,14 @@ namespace igor
         const auto state = widget->getState();
         const auto enabled = widget->isEnabled();
 
-        iRenderer::getInstance().drawFilledRectangle(rect, COLOR_DIFFUSE_LIGHT);
+        iRenderer::getInstance().drawFilledRectangle(rect, enabled ? COLOR_FIELD : COLOR_BUTTON_DISABLED);
 
         iRenderer::getInstance().setLineWidth(_defaultLineWidth);
-        iRenderer::getInstance().drawLine(rect._x, rect._y + rect._height, rect._x + rect._width, rect._y + rect._height, COLOR_SPECULAR);
-        iRenderer::getInstance().drawLine(rect._x + rect._width, rect._y, rect._x + rect._width, rect._y + rect._height, COLOR_SPECULAR);
+        iRenderer::getInstance().drawLine(rect._x, rect._y + rect._height, rect._x + rect._width, rect._y + rect._height, COLOR_BORDER);
+        iRenderer::getInstance().drawLine(rect._x + rect._width, rect._y, rect._x + rect._width, rect._y + rect._height, COLOR_BORDER);
 
-        iRenderer::getInstance().drawLine(rect._x, rect._y, rect._x + rect._width, rect._y, COLOR_AMBIENT);
-        iRenderer::getInstance().drawLine(rect._x, rect._y, rect._x, rect._y + rect._height, COLOR_AMBIENT);
+        iRenderer::getInstance().drawLine(rect._x, rect._y, rect._x + rect._width, rect._y, COLOR_BORDER);
+        iRenderer::getInstance().drawLine(rect._x, rect._y, rect._x, rect._y + rect._height, COLOR_BORDER);
 
         const iaRectanglef buttonRect(rect._x + rect._width - rect._height, rect._y + 1, rect._height - 1, rect._height - 2);
         drawButton(buttonRect, "V", iHorizontalAlignment::Center, iVerticalAlignment::Center, nullptr, nullptr, widget->getButtonState(), enabled, false);
@@ -691,8 +745,15 @@ namespace igor
         if (backgroundTexture == nullptr &&
             texture == nullptr)
         {
-            iRenderer::getInstance().drawFilledRectangle(iaRectanglef(rect._x, rect._y + rect._height / 2 - 2, rect._width, 4));
-            iRenderer::getInstance().drawRectangle(iaRectanglef(rect._x, rect._y + rect._height / 2 - 2, rect._width, 4));
+            const float32 scale = iWidget::getScale();
+            const float32 trackHeight = 4.0f * scale;
+            const iaRectanglef trackRect(rect._x, rect._y + rect._height * 0.5f - trackHeight * 0.5f, rect._width, trackHeight);
+            iRenderer::getInstance().drawFilledRectangle(trackRect, COLOR_TRACK);
+            iRenderer::getInstance().drawRectangle(trackRect, COLOR_BORDER);
+            const float32 fillFactor = (max - min) != 0.0f ? value / (max - min) : 0.0f;
+            iaRectanglef fillRect = trackRect;
+            fillRect._width = trackRect._width * fillFactor;
+            iRenderer::getInstance().drawFilledRectangle(fillRect, enabled ? COLOR_ACCENT : COLOR_TEXT_DISABLED);
         }
 
         const float32 factor = value / (max - min);
@@ -714,14 +775,15 @@ namespace igor
 
     void iWidgetDefaultTheme::drawTooltip(const iaVector2f &pos, const iaString &text)
     {
-        float32 textWidth = std::min(300.0f, _font->measureWidth(text, getFontSize()));
+        const float32 scale = iWidget::getScale();
+        float32 textWidth = std::min(600.0f * scale, _font->measureWidth(text, getFontSize()));
         float32 textHeight = _font->measureHeight(text, getFontSize(), textWidth);
 
-        iaRectanglef rect(pos._x, pos._y, textWidth + 10, textHeight + 10);
-        iRenderer::getInstance().drawFilledRectangle(rect, COLOR_WHITE);
-        iRenderer::getInstance().drawRectangle(rect, COLOR_BLACK);
+        iaRectanglef rect(pos._x, pos._y, textWidth + 10 * scale, textHeight + 10 * scale);
+        iRenderer::getInstance().drawFilledRectangle(rect, COLOR_FIELD);
+        iRenderer::getInstance().drawRectangle(rect, COLOR_BORDER);
 
-        rect.adjust(5, 5, 0, 0);
+        rect.adjust(5 * scale, 5 * scale, 0, 0);
         drawText(rect, text, textWidth);
     }
 
@@ -747,12 +809,13 @@ namespace igor
 
     void iWidgetDefaultTheme::drawGridHighlight(const iaRectanglef &rect)
     {
-        iRenderer::getInstance().drawFilledRectangle(rect, COLOR_DIFFUSE_LIGHT);
+        iRenderer::getInstance().drawFilledRectangle(rect, COLOR_BUTTON_HOVER);
     }
 
     void iWidgetDefaultTheme::drawGridSelection(const iaRectanglef &rect)
     {
-        iRenderer::getInstance().drawFilledRectangle(rect, COLOR_SPECULAR);
+        iRenderer::getInstance().drawFilledRectangle(rect, COLOR_ACCENT_FILL);
+        iRenderer::getInstance().drawRectangle(rect, COLOR_ACCENT);
     }
 
     void iWidgetDefaultTheme::drawGridCell(const iaRectanglef &rect, iWidgetState state)
@@ -762,38 +825,29 @@ namespace igor
 
     void iWidgetDefaultTheme::drawGraphFrame(const iaRectanglef &rect, iWidgetState state, bool enabled)
     {
-        iRenderer::getInstance().drawFilledRectangle(rect, COLOR_DIFFUSE_TRANSPARENT);
+        iRenderer::getInstance().drawFilledRectangle(rect, COLOR_PANEL);
 
         iRenderer::getInstance().setLineWidth(_defaultLineWidth);
 
-        iRenderer::getInstance().drawLine(rect._x, rect._y, rect._x + rect._width, rect._y, COLOR_AMBIENT);
-        iRenderer::getInstance().drawLine(rect._x, rect._y, rect._x, rect._y + rect._height, COLOR_AMBIENT);
+        iRenderer::getInstance().drawLine(rect._x, rect._y, rect._x + rect._width, rect._y, COLOR_BORDER);
+        iRenderer::getInstance().drawLine(rect._x, rect._y, rect._x, rect._y + rect._height, COLOR_BORDER);
 
-        iRenderer::getInstance().drawLine(rect._x, rect._y + rect._height, rect._x + rect._width, rect._y + rect._height, COLOR_SPECULAR);
-        iRenderer::getInstance().drawLine(rect._x + rect._width, rect._y, rect._x + rect._width, rect._y + rect._height, COLOR_SPECULAR);
+        iRenderer::getInstance().drawLine(rect._x, rect._y + rect._height, rect._x + rect._width, rect._y + rect._height, COLOR_BORDER);
+        iRenderer::getInstance().drawLine(rect._x + rect._width, rect._y, rect._x + rect._width, rect._y + rect._height, COLOR_BORDER);
     }
 
     void iWidgetDefaultTheme::drawBackgroundFrame(const iaRectanglef &rect, iWidgetState state, bool enabled)
     {
-        iRenderer::getInstance().drawFilledRectangle(rect, COLOR_DIFFUSE_TRANSPARENT);
+        iRenderer::getInstance().drawFilledRectangle(rect, COLOR_PANEL);
 
         iRenderer::getInstance().setLineWidth(_defaultLineWidth);
-
-        iRenderer::getInstance().drawLine(rect._x, rect._y, rect._x + rect._width, rect._y, COLOR_AMBIENT);
-        iRenderer::getInstance().drawLine(rect._x, rect._y, rect._x, rect._y + rect._height, COLOR_AMBIENT);
-        iRenderer::getInstance().drawLine(rect._x + 1, rect._y + 1, rect._x + rect._width - 1, rect._y + 1, COLOR_AMBIENT);
-        iRenderer::getInstance().drawLine(rect._x + 1, rect._y + 1, rect._x + 1, rect._y + rect._height - 1, COLOR_AMBIENT);
-
-        iRenderer::getInstance().drawLine(rect._x, rect._y + rect._height, rect._x + rect._width, rect._y + rect._height, COLOR_SPECULAR);
-        iRenderer::getInstance().drawLine(rect._x + rect._width, rect._y, rect._x + rect._width, rect._y + rect._height, COLOR_SPECULAR);
-        iRenderer::getInstance().drawLine(rect._x + 1, rect._y + rect._height - 1, rect._x + rect._width - 1, rect._y + rect._height - 1, COLOR_SPECULAR);
-        iRenderer::getInstance().drawLine(rect._x + rect._width - 1, rect._y + 1, rect._x + rect._width - 1, rect._y + rect._height - 1, COLOR_SPECULAR);
+        iRenderer::getInstance().drawRectangle(rect, COLOR_BORDER);
     }
 
     static void drawChecked(const iaRectanglef &rect)
     {
-        iRenderer::getInstance().drawFilledRectangle(rect, COLOR_CHECKED_FILL);
-        iRenderer::getInstance().drawRectangle(rect, COLOR_CHECKED_BORDER);
+        iRenderer::getInstance().drawFilledRectangle(rect, COLOR_ACCENT_FILL);
+        iRenderer::getInstance().drawRectangle(rect, COLOR_ACCENT);
     }
 
     void iWidgetDefaultTheme::drawButton(const iaRectanglef &rect, const iaColor4f &color, iWidgetState state, bool enabled, bool checked)
@@ -816,14 +870,14 @@ namespace igor
 
         if (texture == nullptr)
         {
-            drawButtonFrame(rect, state, enabled, {COLOR_DIFFUSE_LIGHT});
+            drawButtonFrame(rect, state, enabled, {COLOR_BUTTON});
         }
         else
         {
             if (state == iWidgetState::Highlighted ||
                 state == iWidgetState::Pressed)
             {
-                iRenderer::getInstance().drawFilledRectangle(rect, COLOR_DIFFUSE_LIGHT);
+                iRenderer::getInstance().drawFilledRectangle(rect, COLOR_BUTTON_HOVER);
             }
         }
 
@@ -869,7 +923,7 @@ namespace igor
             };
 
             iaRectanglef textRect(textX + offset, textY + offset, 0, 0);
-            drawButtonText(textRect, text);
+            drawButtonText(textRect, text, enabled);
         }
 
         if (icon != nullptr)
@@ -935,7 +989,7 @@ namespace igor
         iRenderer::getInstance().setFont(_font);
         iRenderer::getInstance().setFontSize(getFontSize());
         iRenderer::getInstance().setFontLineHeight(_fontLineHeight);
-        iRenderer::getInstance().drawString(rect._x, rect._y, text, COLOR_AMBIENT, textwidth);
+        iRenderer::getInstance().drawString(rect._x, rect._y, text, COLOR_TEXT, textwidth);
     }
 
     void iWidgetDefaultTheme::drawGraphGridlines(const iaRectanglef &rect, float32 lineWidth, const std::vector<iaVector2f> &verticalLines, const std::vector<iaVector2f> &horizontalLines, bool enabled)
@@ -944,7 +998,7 @@ namespace igor
         {
             iRenderer::getInstance().setLineWidth(lineWidth);
 
-            const iaColor4f &color = enabled ? COLOR_AMBIENT : COLOR_DIFFUSE_DARK;
+            const iaColor4f &color = enabled ? COLOR_TEXT_MUTED : COLOR_TEXT_DISABLED;
 
             for (auto verticalLine : verticalLines)
             {
@@ -961,7 +1015,7 @@ namespace igor
     void iWidgetDefaultTheme::drawGraphLabels(const iaRectanglef &rect, const std::vector<iaVector2f> &verticalLines, const std::vector<iaVector2f> &horizontalLines, bool enabled)
     {
 
-        const iaColor4f &color = enabled ? COLOR_AMBIENT : COLOR_DIFFUSE_DARK;
+        const iaColor4f &color = enabled ? COLOR_TEXT_MUTED : COLOR_TEXT_DISABLED;
         const float32 fontSize = getFontSize() * 0.75f;
 
         iRenderer::getInstance().setFont(_font);
@@ -1040,73 +1094,69 @@ namespace igor
 
     void iWidgetDefaultTheme::drawPicture(const iaRectanglef &rect, iTexturePtr texture, iWidgetState state, bool enabled)
     {
-        const iaColor4f &color = enabled ? COLOR_WHITE : COLOR_AMBIENT;
+        const iaColor4f &color = enabled ? COLOR_WHITE : COLOR_TEXT_DISABLED;
         iRenderer::getInstance().drawTexturedRectangle(static_cast<float32>(rect._x), static_cast<float32>(rect._y), static_cast<float32>(rect._width), static_cast<float32>(rect._height), texture, color, texture->hasTransparency());
 
         DRAW_DEBUG_OUTPUT_OLD(rect, state);
     }
 
-    void iWidgetDefaultTheme::drawButtonText(const iaRectanglef &rect, const iaString &text)
+    void iWidgetDefaultTheme::drawButtonText(const iaRectanglef &rect, const iaString &text, bool enabled)
     {
         iRenderer::getInstance().setFont(_font);
         iRenderer::getInstance().setFontSize(getFontSize());
         iRenderer::getInstance().setFontLineHeight(_fontLineHeight);
-        iRenderer::getInstance().drawString(rect._x, rect._y, text, COLOR_TEXT);
+        iRenderer::getInstance().drawString(rect._x, rect._y, text, enabled ? COLOR_TEXT : COLOR_TEXT_DISABLED);
     }
 
     void iWidgetDefaultTheme::drawButtonFrame(const iaRectanglef &rect, iWidgetState state, bool enabled, const std::vector<iaColor4f> &colors)
     {
         con_assert(!colors.empty(), "need one color at least");
 
-        iaColor4f diffuse = colors[0];
+        const bool themed = colors[0]._r == COLOR_BUTTON._r && colors[0]._g == COLOR_BUTTON._g && colors[0]._b == COLOR_BUTTON._b;
+        iaColor4f fill = colors[0];
+
         if (!enabled)
         {
-            diffuse._r *= 0.7f;
-            diffuse._g *= 0.7f;
-            diffuse._b *= 0.7f;
+            fill = themed ? COLOR_BUTTON_DISABLED : colors[0];
+            if (!themed)
+            {
+                fill._r *= 0.7f;
+                fill._g *= 0.7f;
+                fill._b *= 0.7f;
+            }
+        }
+        else if (state == iWidgetState::Pressed)
+        {
+            if (themed)
+            {
+                fill = COLOR_BUTTON_PRESSED;
+            }
+            else
+            {
+                fill._r *= 0.8f;
+                fill._g *= 0.8f;
+                fill._b *= 0.8f;
+            }
+        }
+        else if (state == iWidgetState::Highlighted ||
+                 state == iWidgetState::Clicked ||
+                 state == iWidgetState::DoubleClicked)
+        {
+            if (themed)
+            {
+                fill = COLOR_BUTTON_HOVER;
+            }
+            else
+            {
+                fill._r = std::min(1.0f, fill._r * 1.15f);
+                fill._g = std::min(1.0f, fill._g * 1.15f);
+                fill._b = std::min(1.0f, fill._b * 1.15f);
+            }
         }
 
-        switch (state)
-        {
-        case iWidgetState::Pressed:
-            iRenderer::getInstance().drawFilledRectangle(rect, diffuse);
-
-            if (colors.size() == 3)
-            {
-                iRenderer::getInstance().setLineWidth(_defaultLineWidth);
-                iRenderer::getInstance().drawLine(rect._x, rect._y, rect._width + rect._x, rect._y, colors[1]);
-                iRenderer::getInstance().drawLine(rect._x, rect._y, rect._x, rect._height + rect._y, colors[1]);
-
-                iRenderer::getInstance().drawLine(rect._width + rect._x, rect._y, rect._width + rect._x, rect._height + rect._y, colors[2]);
-                iRenderer::getInstance().drawLine(rect._x, rect._height + rect._y, rect._width + rect._x, rect._height + rect._y, colors[2]);
-            }
-            else if (colors.size() == 2)
-            {
-                iRenderer::getInstance().drawRectangle(rect, colors[1]);
-            }
-            break;
-
-        case iWidgetState::Highlighted:
-        case iWidgetState::Clicked:
-        case iWidgetState::DoubleClicked:
-        case iWidgetState::Standby:
-        default:
-            iRenderer::getInstance().drawFilledRectangle(rect, diffuse);
-
-            if (colors.size() == 3)
-            {
-                iRenderer::getInstance().setLineWidth(_defaultLineWidth);
-                iRenderer::getInstance().drawLine(rect._x, rect._y, rect._width + rect._x, rect._y, colors[2]);
-                iRenderer::getInstance().drawLine(rect._x, rect._y, rect._x, rect._height + rect._y, colors[2]);
-
-                iRenderer::getInstance().drawLine(rect._x, rect._height + rect._y, rect._width + rect._x, rect._height + rect._y, colors[1]);
-                iRenderer::getInstance().drawLine(rect._width + rect._x, rect._y, rect._width + rect._x, rect._height + rect._y, colors[1]);
-            }
-            else if (colors.size() == 2)
-            {
-                iRenderer::getInstance().drawRectangle(rect, colors[1]);
-            }
-        };
+        iRenderer::getInstance().drawFilledRectangle(rect, fill);
+        iRenderer::getInstance().setLineWidth(_defaultLineWidth);
+        iRenderer::getInstance().drawRectangle(rect, colors.size() == 2 ? colors[1] : COLOR_BORDER);
     }
 
     void iWidgetDefaultTheme::drawShadowRect(const iaRectanglef &rect)

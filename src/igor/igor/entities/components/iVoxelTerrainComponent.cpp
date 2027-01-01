@@ -15,6 +15,7 @@
 
 #include <iaux/system/iaConsole.h>
 
+#include <algorithm>
 #include <cmath>
 using namespace iaux;
 
@@ -49,7 +50,7 @@ namespace igor
         _lowestLOD = lodCount - 1;
         _lodRingRadius = std::max<int64>(1, lodRingRadius);
         // top-level blocks are discovered (and their top drawable children kept) well beyond the outermost ring
-        _voxelBlockDiscoveryDistance = _lodRingRadius + 5;
+        _voxelBlockDiscoveryDistance = iaVector3I(_lodRingRadius + 5, _lodRingRadius + 5, _lodRingRadius + 5);
 
         initBlocks();
     }
@@ -146,10 +147,10 @@ namespace igor
 
         _dirtyDiscovery = true;
 
-        // blocks generated from now on use the current generator settings
         if (destroyEntities)
         {
             applyTerrainGeneratorChanges();
+            applyTexturing();
         }
     }
 
@@ -206,6 +207,12 @@ namespace igor
         return name;
     }
 
+    const iaString &iVoxelTerrainComponent::getDisplayName()
+    {
+        static const iaString name("Voxel Terrain");
+        return name;
+    }
+
     iEntityComponentPtr iVoxelTerrainComponent::getCopy()
     {
         iVoxelTerrainComponent *component = new iVoxelTerrainComponent(
@@ -223,9 +230,16 @@ namespace igor
 
         component->_observer = _observer;
         component->_material = _material;
+        component->_texturingMode = _texturingMode;
+        for (uint32 i = 0; i < LAYER_TEXTURE_COUNT; ++i)
+        {
+            component->_layerTextures[i] = _layerTextures[i];
+        }
         component->_physicsMaterialID = _physicsMaterialID;
         component->_isoLevel = _isoLevel;
         component->_voxelSizeExponent = _voxelSizeExponent;
+        component->_voxelBlockDiscoveryDistance = _voxelBlockDiscoveryDistance;
+        component->_customDiscoveryDistance = _customDiscoveryDistance;
         return component;
     }
 
@@ -247,29 +261,11 @@ namespace igor
         if (materialUnusable && iResourceManager::isInstantiated())
         {
             _material = nullptr;
-            const iResourceID shaderID = iResourceManager::getInstance().getResourceID("igor_voxel_terrain_directional_light");
-            if (shaderID.isValid())
-            {
-                iParameters param({
-                    {IGOR_RESOURCE_PARAM_TYPE, IGOR_RESOURCE_MATERIAL},
-                    {IGOR_RESOURCE_PARAM_GENERATE, true},
-                    {IGOR_RESOURCE_PARAM_SHADER, iResourceManager::getInstance().loadResource<iShader>(shaderID)},
-                    {IGOR_RESOURCE_PARAM_AMBIENT, iaColor3f(0.7f, 0.7f, 0.7f)},
-                    {IGOR_RESOURCE_PARAM_DIFFUSE, iaColor3f(0.9f, 0.9f, 0.9f)},
-                    {IGOR_RESOURCE_PARAM_SPECULAR, iaColor3f(0.1f, 0.1f, 0.1f)},
-                    {IGOR_RESOURCE_PARAM_EMISSIVE, iaColor3f(0.05f, 0.05f, 0.05f)},
-                    {IGOR_RESOURCE_PARAM_SHININESS, 100.0f},
-                });
-                _material = iResourceManager::getInstance().loadResource<iMaterial>(param);
-                if (_material != nullptr)
-                {
-                    const iTexturePtr white = iResourceManager::getInstance().requestResource<iTexture>("igor_texture_white");
-                    _material->setTexture(white, 0);
-                    _material->setTexture(white, 1);
-                    _material->setTexture(white, 2);
-                }
-            }
+            createDefaultMaterial();
         }
+
+        applyTexturing();
+        applyTerrainGeneratorChanges();
 
         return true;
     }
@@ -303,6 +299,119 @@ namespace igor
     iMaterialPtr iVoxelTerrainComponent::getMaterial() const
     {
         return _material;
+    }
+
+    void iVoxelTerrainComponent::setTexturingMode(iVoxelTerrainTexturingMode mode)
+    {
+        if (_texturingMode != mode)
+        {
+            _texturingMode = mode;
+            increaseVersion();
+        }
+    }
+
+    iVoxelTerrainTexturingMode iVoxelTerrainComponent::getTexturingMode() const
+    {
+        return _texturingMode;
+    }
+
+    void iVoxelTerrainComponent::setLayerTexture(uint32 layer, const iResourceID &textureID)
+    {
+        con_assert(layer < LAYER_TEXTURE_COUNT, "layer index out of range");
+        if (layer >= LAYER_TEXTURE_COUNT)
+        {
+            return;
+        }
+
+        if (_layerTextures[layer] != textureID)
+        {
+            _layerTextures[layer] = textureID;
+            increaseVersion();
+        }
+    }
+
+    const iResourceID &iVoxelTerrainComponent::getLayerTexture(uint32 layer) const
+    {
+        con_assert(layer < LAYER_TEXTURE_COUNT, "layer index out of range");
+        if (layer >= LAYER_TEXTURE_COUNT)
+        {
+            static const iResourceID invalid = iResourceID::getInvalid();
+            return invalid;
+        }
+
+        return _layerTextures[layer];
+    }
+
+    void iVoxelTerrainComponent::createDefaultMaterial()
+    {
+        if (!iResourceManager::isInstantiated())
+        {
+            return;
+        }
+
+        const iResourceID shaderID = iResourceManager::getInstance().getResourceID("igor_voxel_terrain_directional_light");
+        if (!shaderID.isValid())
+        {
+            return;
+        }
+
+        iParameters param({
+            {IGOR_RESOURCE_PARAM_TYPE, IGOR_RESOURCE_MATERIAL},
+            {IGOR_RESOURCE_PARAM_GENERATE, true},
+            {IGOR_RESOURCE_PARAM_SHADER, iResourceManager::getInstance().loadResource<iShader>(shaderID)},
+            {IGOR_RESOURCE_PARAM_AMBIENT, iaColor3f(0.7f, 0.7f, 0.7f)},
+            {IGOR_RESOURCE_PARAM_DIFFUSE, iaColor3f(0.9f, 0.9f, 0.9f)},
+            {IGOR_RESOURCE_PARAM_SPECULAR, iaColor3f(0.1f, 0.1f, 0.1f)},
+            {IGOR_RESOURCE_PARAM_EMISSIVE, iaColor3f(0.05f, 0.05f, 0.05f)},
+            {IGOR_RESOURCE_PARAM_SHININESS, 100.0f},
+        });
+        _material = iResourceManager::getInstance().loadResource<iMaterial>(param);
+    }
+
+    void iVoxelTerrainComponent::applyTexturing()
+    {
+        if (!iResourceManager::isInstantiated())
+        {
+            return;
+        }
+
+        if (_material == nullptr && getState() == iEntityComponentState::Active)
+        {
+            createDefaultMaterial();
+        }
+
+        if (_material == nullptr)
+        {
+            return;
+        }
+
+        const bool persistent = _material->getID().isValid() &&
+                                (!iResourceManager::getInstance().getFilename(_material->getID()).isEmpty() ||
+                                 !iResourceManager::getInstance().getAlias(_material->getID()).isEmpty() ||
+                                 !_material->getSource().isEmpty());
+
+        switch (_texturingMode)
+        {
+        case iVoxelTerrainTexturingMode::Triplanar:
+        {
+            const iResourceID whiteID = iResourceManager::getInstance().getResourceID("igor_texture_white");
+            for (uint32 layer = 0; layer < LAYER_TEXTURE_COUNT; ++layer)
+            {
+                if (_layerTextures[layer].isValid())
+                {
+                    _material->setTexture(iResourceManager::getInstance().requestResource<iTexture>(_layerTextures[layer]), layer);
+                }
+                else if (!persistent || !_material->hasTextureUnit(layer) || _material->getTexture(layer) == nullptr)
+                {
+                    if (whiteID.isValid())
+                    {
+                        _material->setTexture(iResourceManager::getInstance().requestResource<iTexture>(whiteID), layer);
+                    }
+                }
+            }
+            break;
+        }
+        }
     }
 
     void iVoxelTerrainComponent::setPhysicsMaterialID(uint64 materialID)
@@ -367,7 +476,10 @@ namespace igor
         }
 
         _lodRingRadius = clamped;
-        _voxelBlockDiscoveryDistance = _lodRingRadius + 5;
+        if (!_customDiscoveryDistance)
+        {
+            _voxelBlockDiscoveryDistance = iaVector3I(_lodRingRadius + 5, _lodRingRadius + 5, _lodRingRadius + 5);
+        }
         _dirtyDiscovery = true;
         increaseVersion();
     }
@@ -375,6 +487,29 @@ namespace igor
     uint32 iVoxelTerrainComponent::getLODRingRadius() const
     {
         return static_cast<uint32>(_lodRingRadius);
+    }
+
+    void iVoxelTerrainComponent::setDiscoveryDistance(const iaVector3I &discoveryDistance)
+    {
+        const iaVector3I clamped(
+            std::clamp<int64>(discoveryDistance._x, 1, INFINITE_DISCOVERY_BOUNDARY),
+            std::clamp<int64>(discoveryDistance._y, 1, INFINITE_DISCOVERY_BOUNDARY),
+            std::clamp<int64>(discoveryDistance._z, 1, INFINITE_DISCOVERY_BOUNDARY));
+        const bool changed = !(clamped == _voxelBlockDiscoveryDistance);
+        _customDiscoveryDistance = true;
+        if (!changed)
+        {
+            return;
+        }
+
+        _voxelBlockDiscoveryDistance = clamped;
+        _dirtyDiscovery = true;
+        increaseVersion();
+    }
+
+    const iaVector3I &iVoxelTerrainComponent::getDiscoveryDistance() const
+    {
+        return _voxelBlockDiscoveryDistance;
     }
 
     void iVoxelTerrainComponent::setMaxDiscoveryBoundaries(const iaVector3I &maxDiscoveryBoundaries)
@@ -441,7 +576,9 @@ namespace igor
         }
 
         iaVector3I voxelBlockPos(pos);
-        voxelBlockPos /= VOXEL_BLOCK_SIZE;
+        voxelBlockPos._x = voxelBlockPos._x >= 0 ? voxelBlockPos._x / static_cast<int64>(VOXEL_BLOCK_SIZE) : -((-voxelBlockPos._x + static_cast<int64>(VOXEL_BLOCK_SIZE) - 1) / static_cast<int64>(VOXEL_BLOCK_SIZE));
+        voxelBlockPos._y = voxelBlockPos._y >= 0 ? voxelBlockPos._y / static_cast<int64>(VOXEL_BLOCK_SIZE) : -((-voxelBlockPos._y + static_cast<int64>(VOXEL_BLOCK_SIZE) - 1) / static_cast<int64>(VOXEL_BLOCK_SIZE));
+        voxelBlockPos._z = voxelBlockPos._z >= 0 ? voxelBlockPos._z / static_cast<int64>(VOXEL_BLOCK_SIZE) : -((-voxelBlockPos._z + static_cast<int64>(VOXEL_BLOCK_SIZE) - 1) / static_cast<int64>(VOXEL_BLOCK_SIZE));
 
         const auto &voxelBlocksLOD0 = _voxelBlocks[0];
         auto blockIter = voxelBlocksLOD0.find(voxelBlockPos);

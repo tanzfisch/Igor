@@ -54,6 +54,14 @@ namespace igor
             _filename = "";
             _directory = path;
         }
+        else if (purpose == iFileDialogPurpose::Save &&
+                 !path.isEmpty() &&
+                 iaPath::isDirectory(iaPath::getParentPath(iaPath::fixPath(path))))
+        {
+            const iaString fixedPath = iaPath::fixPath(path);
+            _filename = iaPath::getName(fixedPath);
+            _directory = iaPath::getParentPath(fixedPath);
+        }
         else
         {
             if (!path.isEmpty())

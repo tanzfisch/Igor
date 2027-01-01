@@ -7,7 +7,7 @@
 #include <igor/entities/components/iCircleComponent.h>
 
 UserControlComponentVelocity::UserControlComponentVelocity(const iEntitySceneID &scene, const iEntityID &entity, const iWidgetPtr parent)
-    : UserControlComponent(scene, entity, "Velocity", parent)
+    : UserControlComponent(scene, entity, iVelocityComponent::getDisplayName(), parent)
 {
 }
 
@@ -22,10 +22,12 @@ void UserControlComponentVelocity::onInit()
     velocityLayout->setStretchIndex(1);
     iWidgetLabelPtr labelVelocity = new iWidgetLabel(velocityLayout);
     labelVelocity->setText("Velocity");
+    labelVelocity->setTooltip("Movement along X, Y and Z added to the entity's local position on every simulation update. The value is applied as given, without scaling by the elapsed time.");
     labelVelocity->setMinWidth(MICA_REGULAR_LABEL_SIZE);
     labelVelocity->setHorizontalAlignment(iHorizontalAlignment::Left);
 
     _velocity = new iUserControlVector(3, velocityLayout);
+    _velocity->setTooltip("Movement along X, Y and Z added to the entity's local position on every simulation update. The value is applied as given, without scaling by the elapsed time.");
     _velocity->setHorizontalAlignment(iHorizontalAlignment::Stretch);
     _velocity->getChangeEvent().add(iChangeDelegate(this, &UserControlComponentVelocity::onValueChanged));
 
@@ -34,10 +36,12 @@ void UserControlComponentVelocity::onInit()
     angularVelocityLayout->setStretchIndex(1);
     iWidgetLabelPtr labelAngularVelocity = new iWidgetLabel(angularVelocityLayout);
     labelAngularVelocity->setText("Angular Velocity");
+    labelAngularVelocity->setTooltip("Rotation around the entity's X, Y and Z axes, in radians per simulation update. The rotation is applied as given, without scaling by the elapsed time.");
     labelAngularVelocity->setMinWidth(MICA_REGULAR_LABEL_SIZE);
     labelAngularVelocity->setHorizontalAlignment(iHorizontalAlignment::Left);
 
     _angularVelocity = new iUserControlVector(3, angularVelocityLayout);
+    _angularVelocity->setTooltip("Rotation around the entity's X, Y and Z axes, in radians per simulation update. The rotation is applied as given, without scaling by the elapsed time.");
     _angularVelocity->setHorizontalAlignment(iHorizontalAlignment::Stretch);
     _angularVelocity->getChangeEvent().add(iChangeDelegate(this, &UserControlComponentVelocity::onValueChanged));    
 }

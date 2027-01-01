@@ -22,6 +22,9 @@
 #include "components/UserControlComponentVoxelTerrain.h"
 
 #include "../../MicaDefines.h"
+#include "../../outliner/WriteProtection.h"
+
+#include <algorithm>
 
 UserControlEntity::UserControlEntity(iEntitySceneID sceneID, iEntityID entityID, const iWidgetPtr parent)
     : iUserControl(iWidgetType::iUserControl, parent), _sceneID(sceneID), _entityID(entityID)
@@ -30,6 +33,16 @@ UserControlEntity::UserControlEntity(iEntitySceneID sceneID, iEntityID entityID,
     con_assert(iEntitySystemModule::getInstance().getScene(getSceneID())->getEntity(entityID) != nullptr, "invalid entity id");
 
     _componentSelectionDialog = std::make_unique<iDialogDecisionBox>();
+}
+
+UserControlEntity::~UserControlEntity()
+{
+    WriteProtection::getInstance().removeListener(_writeProtectionListener);
+
+    if (iEntitySystemModule::isInstantiated())
+    {
+        iEntitySystemModule::getInstance().getEntityChangedEvent().remove(iEntityChangedDelegate(this, &UserControlEntity::onEntityChanged));
+    }
 }
 
 void UserControlEntity::init()
@@ -54,6 +67,7 @@ void UserControlEntity::init()
     nameLayout->setStretchIndex(1);
     iWidgetLabelPtr labelName = new iWidgetLabel(nameLayout);
     labelName->setText("Name");
+    labelName->setTooltip("Name of the entity, used to identify it in the editor and the outliner. The entity's unique ID stays the same when you rename it.");
     labelName->setMinWidth(MICA_REGULAR_LABEL_SIZE);
     labelName->setHorizontalAlignment(iHorizontalAlignment::Left);
 
@@ -68,6 +82,7 @@ void UserControlEntity::init()
     idLayout->setStretchIndex(1);
     iWidgetLabelPtr labelID = new iWidgetLabel(idLayout);
     labelID->setText("ID");
+    labelID->setTooltip("Read-only unique identifier of this entity. Unlike the entity name, this ID identifies the entity internally.");
     labelID->setMinWidth(MICA_REGULAR_LABEL_SIZE);
     labelID->setHorizontalAlignment(iHorizontalAlignment::Left);
 
@@ -81,16 +96,19 @@ void UserControlEntity::init()
     activeLayout->setStretchIndex(1);
     iWidgetLabelPtr labelActive = new iWidgetLabel(activeLayout);
     labelActive->setText("Active");
+    labelActive->setTooltip("Activates or deactivates this entity and, while inactive, its child entities. The entity's components are only active when this entity and all of its ancestors are active.");
     labelActive->setMinWidth(MICA_REGULAR_LABEL_SIZE);
     labelActive->setHorizontalAlignment(iHorizontalAlignment::Left);
 
     _checkBoxActive = new iWidgetCheckBox(activeLayout);
+    _checkBoxActive->setTooltip("Activates or deactivates this entity and, while inactive, its child entities. The entity's components are only active when this entity and all of its ancestors are active.");
     _checkBoxActive->setHorizontalAlignment(iHorizontalAlignment::Left);
     _checkBoxActive->getChangeEvent().add(iChangeDelegate(this, &UserControlEntity::onActiveChanged));
 
     _addComponent = new iWidgetButton(entityLayout);
     _addComponent->setHorizontalAlignment(iHorizontalAlignment::Left);
     _addComponent->setText("Add Component");
+    _addComponent->setTooltip("Opens a list of component types and adds the selected component to this entity. Components give the entity features such as rendering, lighting or scripted behavior.");
     _addComponent->setMinWidth(MICA_REGULAR_LABEL_SIZE);
     _addComponent->getClickEvent().add(iClickDelegate(this, &UserControlEntity::onAddComponentClicked));
 
@@ -104,6 +122,11 @@ void UserControlEntity::init()
     _componentsLayout->setVerticalAlignment(iVerticalAlignment::Top);
 
     iEntitySystemModule::getInstance().getEntityChangedEvent().add(iEntityChangedDelegate(this, &UserControlEntity::onEntityChanged));
+    _writeProtectionListener = WriteProtection::getInstance().addListener([this]()
+        {
+            updateWriteProtection();
+        });
+    updateWriteProtection();
 }
 
 void UserControlEntity::onEntityChanged(iEntityPtr entity)
@@ -120,6 +143,11 @@ void UserControlEntity::onEntityChanged(iEntityPtr entity)
 
 void UserControlEntity::onDialogClosed(iDialogPtr source)
 {
+    if (WriteProtection::getInstance().isWriteProtected(getSceneID(), getEntityID()))
+    {
+        return;
+    }
+
     if (_componentSelectionDialog->getReturnState() != iDialogReturnState::Ok)
     {
         return;
@@ -154,18 +182,35 @@ void UserControlEntity::onDialogClosed(iDialogPtr source)
 
 void UserControlEntity::onAddComponentClicked(iWidgetPtr source)
 {
+    if (WriteProtection::getInstance().isWriteProtected(getSceneID(), getEntityID()))
+    {
+        return;
+    }
+
     const auto &componentTypes = iEntitySystemModule::getInstance().getRegisteredComponentTypes();
     std::vector<iaString> selectionTexts;
     _typeIndices.clear();
 
-	for (const auto &componentType : componentTypes)
-	{
-		selectionTexts.push_back(componentType.second._typeName);
+    for (const auto &componentType : componentTypes)
+    {
         _typeIndices.push_back(componentType.first);
-	}
+    }
+
+    std::sort(_typeIndices.begin(), _typeIndices.end(), [&componentTypes](const std::type_index &a, const std::type_index &b)
+              { return componentTypes.at(a)._displayName < componentTypes.at(b)._displayName; });
+
+    for (const auto &typeIndex : _typeIndices)
+    {
+        selectionTexts.push_back(componentTypes.at(typeIndex)._displayName);
+    }
 
     _componentSelectionDialog->open(iDialogCloseDelegate(this, &UserControlEntity::onDialogClosed),
                                     "Component Type Selection", "Select component type to add to entity", selectionTexts);
+}
+
+void UserControlEntity::updateWriteProtection()
+{
+    setEnabled(!WriteProtection::getInstance().isWriteProtected(getSceneID(), getEntityID()));
 }
 
 void UserControlEntity::update()
@@ -182,12 +227,16 @@ void UserControlEntity::update()
         return;
     }
 
+    updateWriteProtection();
+
     _ignoreUpdate = true;
 
     _componentsLayout->clear();
 
     _textName->setText(entity->getName());
+    _textName->setTooltip("Name of the entity, used to identify it in the editor and the outliner. The entity's unique ID stays the same when you rename it.");
     _textID->setText(entity->getID().toString());
+    _textID->setTooltip("Read-only unique identifier of this entity. Unlike the entity name, this ID identifies the entity internally.");
     _checkBoxActive->setChecked(entity->isLocallyActive());
 
     auto transform = entity->getComponent<iTransformComponent>();
@@ -336,6 +385,11 @@ void UserControlEntity::updateEntity()
 
     iEntityPtr entity = scene->getEntity(getEntityID());
     if (entity == nullptr)
+    {
+        return;
+    }
+
+    if (WriteProtection::getInstance().isWriteProtected(entity))
     {
         return;
     }

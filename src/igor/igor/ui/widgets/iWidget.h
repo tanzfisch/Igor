@@ -147,6 +147,7 @@ namespace igor
         iWidgetSelectBox,
         iWidgetSlider,
         iWidgetSpacer,
+        iWidgetTabs,
         iWidgetLineTextEdit,
         iWidgetTextEdit,
         iWidgetSplitter,
@@ -223,6 +224,7 @@ namespace igor
         friend class iWidgetTextEdit;
         friend class iWidgetSlider;
         friend class iWidgetSplitter;
+        friend class iWidgetTabs;
 
     public:
         /*! invalid widget ID

@@ -33,6 +33,12 @@ namespace igor
         return name;
     }     
 
+    const iaString& iLightComponent::getDisplayName()
+    {
+        static const iaString name("Light");
+        return name;
+    }
+
     iEntityComponentPtr iLightComponent::getCopy()
     {
         iLightComponent *component = new iLightComponent();

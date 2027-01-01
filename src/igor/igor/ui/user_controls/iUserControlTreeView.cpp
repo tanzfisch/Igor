@@ -245,6 +245,155 @@ namespace igor
         return texture;
     }
 
+    void iUserControlTreeView::addTrailingColumn(const std::function<iTreeViewColumnCell(iItemPtr, const iItemPath &)> &provider,
+                                                 const std::function<void(const iItemPath &)> &clicked)
+    {
+        TrailingColumn column;
+        column._provider = provider;
+        column._clicked = clicked;
+        _columns.push_back(column);
+
+        _rowsLayout->setHorizontalAlignment(iHorizontalAlignment::Stretch);
+        for (auto &rowWidget : _rowPool)
+        {
+            createColumnButtons(rowWidget);
+        }
+
+        refreshColumns();
+        updateColumnLayout();
+    }
+
+    void iUserControlTreeView::createColumnButtons(RowWidget &rowWidget)
+    {
+        if (_columns.empty())
+        {
+            return;
+        }
+
+        if (rowWidget._columnButtons.empty())
+        {
+            auto spacer = new iWidgetSpacer(0, 0);
+            spacer->setHorizontalAlignment(iHorizontalAlignment::Stretch);
+            rowWidget._layout->addWidget(spacer);
+        }
+
+        rowWidget._layout->setHorizontalAlignment(iHorizontalAlignment::Stretch);
+        rowWidget._layout->setStretchIndex(3);
+
+        while (rowWidget._columnButtons.size() < _columns.size())
+        {
+            auto button = new iWidgetButton();
+            button->setBackground(iaColor4f::transparent);
+            button->setBorderStyle(iWidgetButtonBorderStyle::None);
+            button->setSelectable(false);
+            button->setHorizontalAlignment(iHorizontalAlignment::Right);
+            button->setVerticalAlignment(iVerticalAlignment::Center);
+            button->setMinSize(20, 0);
+            button->getClickEvent().add(iClickDelegate(this, &iUserControlTreeView::onColumnClick));
+            rowWidget._layout->addWidget(button);
+            rowWidget._columnButtons.push_back(button);
+        }
+    }
+
+    void iUserControlTreeView::bindColumns(RowWidget &rowWidget)
+    {
+        if (_columns.empty() || rowWidget._rowIndex >= _flatRows.size())
+        {
+            return;
+        }
+
+        const FlatRow &row = _flatRows[rowWidget._rowIndex];
+        for (size_t i = 0; i < _columns.size(); ++i)
+        {
+            iTreeViewColumnCell cell;
+            if (_columns[i]._provider)
+            {
+                cell = _columns[i]._provider(row._item, row._path);
+            }
+
+            auto button = rowWidget._columnButtons[i];
+            button->setIcon(getIconTexture(cell._icon));
+            button->setText(cell._text);
+            if (button->getTooltip() != cell._tooltip)
+            {
+                button->setTooltip(cell._tooltip);
+            }
+            button->setVisible(cell._visible);
+            button->setEnabled(cell._enabled);
+        }
+    }
+
+    void iUserControlTreeView::refreshColumns()
+    {
+        for (size_t i = 0; i < _activeRowCount; ++i)
+        {
+            bindColumns(_rowPool[i]);
+        }
+    }
+
+    iWidgetButtonPtr iUserControlTreeView::getColumnButton(size_t rowIndex, size_t column) const
+    {
+        for (size_t i = 0; i < _activeRowCount; ++i)
+        {
+            const RowWidget &rowWidget = _rowPool[i];
+            if (rowWidget._rowIndex == rowIndex && column < rowWidget._columnButtons.size())
+            {
+                return rowWidget._columnButtons[column];
+            }
+        }
+
+        return nullptr;
+    }
+
+    void iUserControlTreeView::onColumnClick(const iWidgetPtr source)
+    {
+        if (source == nullptr || !source->isEnabled() || !source->isVisible())
+        {
+            return;
+        }
+
+        for (size_t i = 0; i < _activeRowCount; ++i)
+        {
+            const auto &buttons = _rowPool[i]._columnButtons;
+            for (size_t column = 0; column < buttons.size(); ++column)
+            {
+                if (buttons[column] == source)
+                {
+                    const size_t rowIndex = _rowPool[i]._rowIndex;
+                    if (rowIndex < _flatRows.size() && _columns[column]._clicked)
+                    {
+                        const iItemPath path = _flatRows[rowIndex]._path;
+                        const auto clicked = _columns[column]._clicked;
+                        clicked(path);
+                        refreshColumns();
+                    }
+                    return;
+                }
+            }
+        }
+    }
+
+    void iUserControlTreeView::updateColumnLayout()
+    {
+        if (_columns.empty() || _scroll == nullptr)
+        {
+            return;
+        }
+
+        const int32 viewportHeight = _scroll->getActualHeight();
+        const int32 contentHeight = static_cast<int32>(_flatRows.size()) * getRowHeight();
+        int32 width = _scroll->getActualWidth() - 4;
+        if (contentHeight > viewportHeight - 4)
+        {
+            width -= _scroll->getScollbarWidth();
+        }
+
+        const float32 scale = getScale();
+        if (scale > 0.0f)
+        {
+            _vboxLayout->setMinWidth(width > 0 ? static_cast<int32>(width / scale) : 0);
+        }
+    }
     void iUserControlTreeView::createRowWidget()
     {
         RowWidget rowWidget;
@@ -270,6 +419,7 @@ namespace igor
         rowWidget._layout->addWidget(rowWidget._toggleButton);
         rowWidget._layout->addWidget(rowWidget._button);
 
+        createColumnButtons(rowWidget);
         _rowsLayout->addWidget(rowWidget._layout);
         _rowPool.push_back(rowWidget);
     }
@@ -303,6 +453,7 @@ namespace igor
             rowWidget._button->setIcon(iTexturePtr());
             rowWidget._button->setHorizontalTextAlignment(iHorizontalAlignment::Center);
         }
+        bindColumns(rowWidget);
     }
 
     void iUserControlTreeView::updateVisibleRows(bool force)
@@ -506,6 +657,8 @@ namespace igor
 
     void iUserControlTreeView::onUpdate()
     {
+        updateColumnLayout();
+
         if (_scroll != nullptr && (_scroll->getActualHeight() != _lastViewportHeight || getRowHeight() != _lastRowHeight))
         {
             updateVisibleRows(false);

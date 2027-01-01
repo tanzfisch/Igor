@@ -192,6 +192,15 @@ namespace igor
         }
 
         _mutex.lock();
+        if (!copyID)
+        {
+            while (_entities.find(entity->getID()) != _entities.end() ||
+                   (_root != nullptr && entity->getID() == _root->getID()))
+            {
+                entity->_id = iEntityID();
+            }
+        }
+
         if (_entities.find(entity->getID()) != _entities.end())
         {
             con_err("Entity id collision " << entity->getID() << " with " << _entities[entity->getID()]->getName());            
@@ -222,6 +231,15 @@ namespace igor
         }
 
         _mutex.lock();
+        if (!id.isValid())
+        {
+            while (_entities.find(entity->getID()) != _entities.end() ||
+                   (_root != nullptr && entity->getID() == _root->getID()))
+            {
+                entity->_id = iEntityID();
+            }
+        }
+
         if (_entities.find(entity->getID()) != _entities.end())
         {
             con_err("Entity id collision " << entity->getID() << " with " << _entities[entity->getID()]->getName());            

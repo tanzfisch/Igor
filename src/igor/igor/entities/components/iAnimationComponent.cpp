@@ -22,6 +22,12 @@ namespace igor
         return name;
     }
 
+    const iaString &iAnimationComponent::getDisplayName()
+    {
+        static const iaString name("Animation");
+        return name;
+    }
+
     iEntityComponentPtr iAnimationComponent::getCopy()
     {
         iAnimationComponent *component = new iAnimationComponent();

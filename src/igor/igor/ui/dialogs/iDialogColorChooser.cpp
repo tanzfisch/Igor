@@ -35,6 +35,9 @@ namespace igor
 
     void iDialogColorChooser::onInitUI(const iaColor4f &color, bool useAlpha)
     {
+        clearChildren();
+        _userControlColorChooser = nullptr;
+
         setTitle("Choose Color");
 		setVerticalAlignment(iVerticalAlignment::Center);
 		setHorizontalAlignment(iHorizontalAlignment::Center);

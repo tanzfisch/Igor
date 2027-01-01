@@ -57,6 +57,10 @@ namespace igor
          */
         static const iaString &getTypeName();
 
+        /*! \returns display name of component
+         */
+        static const iaString &getDisplayName();
+
         /*! \returns the sphere's radius
          */
         float64 getRadius() const;

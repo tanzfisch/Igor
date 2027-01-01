@@ -86,6 +86,10 @@ private:
      */
     std::vector<EntityOverlayPtr> _entityOverlays;
 
+    /*! listener for changes of write protection
+     */
+    uint64 _writeProtectionListener = 0;
+
     /*! overlay mode
      */
     OverlayMode _overlayMode = OverlayMode::None;

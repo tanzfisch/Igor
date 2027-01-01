@@ -29,30 +29,36 @@ void UserControlResourceMaterial::onInit()
     _ambientColorChooser = new iUserControlColor(materialLayout);
     _ambientColorChooser->setMode(iColorChooserMode::RGB);
     _ambientColorChooser->setText("Ambient");
+    _ambientColorChooser->setTooltip("How the material responds to ambient light, which illuminates surfaces regardless of their direction. RGB channels range from 0 to 255 in this color editor.");
     _ambientColorChooser->getChangeEvent().add(iChangeDelegate(this, &UserControlResourceMaterial::onUpdateMaterial));
 
     _diffuseColorChooser = new iUserControlColor(materialLayout);
     _diffuseColorChooser->setMode(iColorChooserMode::RGB);
     _diffuseColorChooser->setText("Diffuse");
+    _diffuseColorChooser->setTooltip("Base color of the material under diffuse lighting, used for the matte part of its appearance. RGB channels range from 0 to 255 in this color editor.");
     _diffuseColorChooser->getChangeEvent().add(iChangeDelegate(this, &UserControlResourceMaterial::onUpdateMaterial));
 
     _specularColorChooser = new iUserControlColor(materialLayout);
     _specularColorChooser->setMode(iColorChooserMode::RGB);
     _specularColorChooser->setText("Specular");
+    _specularColorChooser->setTooltip("Color of the shiny highlights on this material. RGB channels range from 0 to 255 in this color editor.");
     _specularColorChooser->getChangeEvent().add(iChangeDelegate(this, &UserControlResourceMaterial::onUpdateMaterial));
 
     _emissiveColorChooser = new iUserControlColor(materialLayout);
     _emissiveColorChooser->setMode(iColorChooserMode::RGB);
     _emissiveColorChooser->setText("Emissive");
+    _emissiveColorChooser->setTooltip("Color that the material emits by itself, independent of the light shining on it. RGB channels range from 0 to 255 in this color editor.");
     _emissiveColorChooser->getChangeEvent().add(iChangeDelegate(this, &UserControlResourceMaterial::onUpdateMaterial));
 
     iWidgetLabel *labelShininess = new iWidgetLabel(materialLayout);
     labelShininess->setText("Shininess");
+    labelShininess->setTooltip("Controls the size of the material's specular highlights, from 0 to 1000. With standard lighting shaders, higher values produce smaller, sharper highlights.");
     labelShininess->setHorizontalAlignment(iHorizontalAlignment::Left);
 
     iWidgetBoxLayoutPtr shininessLayout = new iWidgetBoxLayout(iWidgetBoxLayoutType::Horizontal, materialLayout);
 
     _sliderShininess = new iWidgetSlider(shininessLayout);
+    _sliderShininess->setTooltip("Controls the size of the material's specular highlights, from 0 to 1000. With standard lighting shaders, higher values produce smaller, sharper highlights.");
     _sliderShininess->setHorizontalAlignment(iHorizontalAlignment::Left);
     _sliderShininess->setMinValue(0.0f);
     _sliderShininess->setMaxValue(1000.0f);
@@ -62,6 +68,7 @@ void UserControlResourceMaterial::onInit()
     _sliderShininess->getChangeEvent().add(iChangeDelegate(this, &UserControlResourceMaterial::onUpdateMaterial));
 
     _numberChooserShininess = new iWidgetNumberChooser(shininessLayout);
+    _numberChooserShininess->setTooltip("Controls the size of the material's specular highlights, from 0 to 1000. With standard lighting shaders, higher values produce smaller, sharper highlights.");
     _numberChooserShininess->setMinMaxNumber(0.0f, 1000.0f);
     _numberChooserShininess->setAfterPoint(2);
     _numberChooserShininess->setValue(0.0f);
@@ -76,11 +83,13 @@ void UserControlResourceMaterial::onInit()
         iWidgetBoxLayoutPtr textureLayout = new iWidgetBoxLayout(iWidgetBoxLayoutType::Horizontal, materialLayout);
         labelTextureUnit[i] = new iWidgetLabel(textureLayout);
         labelTextureUnit[i]->setText(iaString("Texture ") + iaString::toString(i));
+        labelTextureUnit[i]->setTooltip(iaString("Selects the texture bound to texture unit ") + iaString::toString(i) + iaString(" of this material. The material shader determines how each texture unit is used."));
         labelTextureUnit[i]->setMinWidth(MICA_REGULAR_LABEL_SIZE);
         labelTextureUnit[i]->setVerticalAlignment(iVerticalAlignment::Top);
         labelTextureUnit[i]->setHorizontalAlignment(iHorizontalAlignment::Left);
 
         _textureChooser[i] = new iUserControlTexture(textureLayout);
+        _textureChooser[i]->setTooltip(iaString("Selects the texture bound to texture unit ") + iaString::toString(i) + iaString(" of this material. The material shader determines how each texture unit is used."));
         _textureChooser[i]->getChangeEvent().add(iChangeDelegate(this, &UserControlResourceMaterial::onUpdateMaterial));
     }
 
@@ -89,8 +98,10 @@ void UserControlResourceMaterial::onInit()
     shaderMaterialLabel->setVerticalAlignment(iVerticalAlignment::Top);
     shaderMaterialLabel->setHorizontalAlignment(iHorizontalAlignment::Left);
     shaderMaterialLabel->setText("Shader");
+    shaderMaterialLabel->setTooltip("Selects the shader used to render surfaces with this material. The shader determines how the material's colors and textures are combined.");
     shaderMaterialLabel->setMinWidth(MICA_REGULAR_LABEL_SIZE);
     _shaderMaterialChooser = new iUserControlShader(shaderMaterialLayout);
+    _shaderMaterialChooser->setTooltip("Selects the shader used to render surfaces with this material. The shader determines how the material's colors and textures are combined.");
 
     _shaderMaterialChooser->getChangeEvent().add(iChangeDelegate(this, &UserControlResourceMaterial::onUpdateMaterial));
 }

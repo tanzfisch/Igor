@@ -7,7 +7,7 @@
 #include <igor/entities/components/iQuadtreeComponent.h>
 
 UserControlComponentQuadtree::UserControlComponentQuadtree(const iEntitySceneID &scene, const iEntityID &entity, const iWidgetPtr parent)
-    : UserControlComponent(scene, entity, "Quadtree", parent)
+    : UserControlComponent(scene, entity, iQuadtreeComponent::getDisplayName(), parent)
 {
 }
 
@@ -17,6 +17,7 @@ void UserControlComponentQuadtree::onInit()
 
     iWidgetLabelPtr label = new iWidgetLabel(_layout);
     label->setText("There is a reference to this entity in the Quadtree");
+    label->setTooltip("Registers this entity in the scene's 2D quadtree for fast spatial queries on the X and Y axes. It uses the entity's Circle component as its bounds, or a point if the entity has no Circle.");
     label->setHorizontalAlignment(iHorizontalAlignment::Left);  
 }
 

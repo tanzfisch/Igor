@@ -24,6 +24,12 @@ namespace igor
         return name;
     }
 
+    const iaString &iUserDataComponent::getDisplayName()
+    {
+        static const iaString name("User Data");
+        return name;
+    }
+
     iEntityComponentPtr iUserDataComponent::getCopy()
     {
         iUserDataComponent *component = new iUserDataComponent();

@@ -25,6 +25,8 @@ namespace igor
 	{
 		iDialog::open(dialogCloseDelegate, true);
 
+		clearChildren();
+
 		setHorizontalAlignment(iHorizontalAlignment::Center);
 		setVerticalAlignment(iVerticalAlignment::Center);
 		setResizeable(false);

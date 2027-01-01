@@ -78,6 +78,10 @@ namespace igor
          */
         static const iaString &getTypeName();
 
+        /*! \returns display name of component
+         */
+        static const iaString &getDisplayName();
+
         /*! adds mesh to render component
 
         \param mesh the mesh to add

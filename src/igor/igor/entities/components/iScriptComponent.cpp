@@ -23,6 +23,12 @@ namespace igor
         return name;
     }
 
+    const iaString &iScriptComponent::getDisplayName()
+    {
+        static const iaString name("Script");
+        return name;
+    }
+
     iEntityComponentPtr iScriptComponent::getCopy()
     {
         iScriptComponent *component = new iScriptComponent();

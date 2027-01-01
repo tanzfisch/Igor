@@ -45,9 +45,9 @@ public:
     */
     UserControlEntity(iEntitySceneID sceneID, iEntityID entityID, const iWidgetPtr parent = nullptr);
 
-    /*! does nothing
+    /*! unregisters from the entity changed event
      */
-    ~UserControlEntity() = default;
+    ~UserControlEntity();
 
     /*! \returns scene id
      */
@@ -81,6 +81,10 @@ private:
     /*! flag to prevent endless update loop
      */
     bool _ignoreUpdate = false;    
+
+    /*! listener for changes of write protection
+     */
+    uint64 _writeProtectionListener = 0;
 
     /*! components layout
      */
@@ -137,6 +141,10 @@ private:
     \param entity the given entity that changed
     */
     void onEntityChanged(iEntityPtr entity);
+
+    /*! disables editing while the entity is write protected
+     */
+    void updateWriteProtection();
 };
 
 #endif // USERCONTROL_ENTITY_H

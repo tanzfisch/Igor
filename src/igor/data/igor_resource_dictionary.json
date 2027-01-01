@@ -1,5 +1,23 @@
 [
     {
+        "alias": "igor_icon_write_protected",
+        "id": "4cd5-4465-3774-4c41",
+        "internal": true,
+        "source": "icons/write_protected.png"
+    },
+    {
+        "alias": "igor_icon_write_protected_inherited",
+        "id": "2708-a208-65d9-4aad",
+        "internal": true,
+        "source": "icons/write_protected_inherited.png"
+    },
+    {
+        "alias": "igor_icon_writable",
+        "id": "d713-d999-bd04-447d",
+        "internal": true,
+        "source": "icons/writable.png"
+    },
+    {
         "alias": "igor_icon_dock_center",
         "id": "02b4-8a88-012c-1205",
         "internal": true,

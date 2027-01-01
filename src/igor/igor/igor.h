@@ -49,6 +49,7 @@
 #include <igor/generation/iContouringCubes.h>
 #include <igor/generation/iLSystem.h>
 #include <igor/generation/iPerlinNoise.h>
+#include <igor/generation/iNoise.h>
 
 #include <igor/renderer/iRenderer.h>
 #include <igor/renderer/iView.h>
@@ -148,6 +149,7 @@
 #include <igor/terrain/data/iVoxelBlock.h>
 #include <igor/terrain/data/iVoxelData.h>
 #include <igor/terrain/iVoxelTerrainGenerator.h>
+#include <igor/terrain/iVoxelTerrainPreview.h>
 #include <igor/terrain/tasks/iTaskGenerateVoxels.h>
 #include <igor/terrain/tasks/iTaskGenerateVoxelMesh.h>
 #include <igor/terrain/tasks/iTaskPropsOnVoxels.h>
@@ -194,6 +196,7 @@
 #include <igor/ui/widgets/iWidgetSelectBox.h>
 #include <igor/ui/widgets/iWidgetSlider.h>
 #include <igor/ui/widgets/iWidgetSpacer.h>
+#include <igor/ui/widgets/iWidgetTabs.h>
 #include <igor/ui/widgets/iWidgetLineTextEdit.h>
 #include <igor/ui/widgets/iWidgetTextEdit.h>
 #include <igor/ui/widgets/iWidgetSplitter.h>

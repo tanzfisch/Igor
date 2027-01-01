@@ -295,8 +295,8 @@ namespace igor
             return height;
         }
 
+        const float32 spaceWidth = measureWidth(" ", size);
         float32 length = 0;
-        float32 lastLength = 0;
 
         for (uint32 i = 0; i < text.getLength(); i++)
         {
@@ -304,28 +304,38 @@ namespace igor
 
             if (character == L'\n')
             {
+                length = 0;
                 height += lineHeight * size;
                 continue;
             }
 
-            length += _characters[character - 32]._characterOffset * size;
-
-            if (maxWidth == 0.0)
+            if (character == L'\t')
             {
+                length += spaceWidth * 4;
                 continue;
             }
 
-            if (character == L' ' ||
-                character == L'\t')
+            if (maxWidth != 0.0 &&
+                character == L' ')
             {
-                if (length > maxWidth)
+                iaString word;
+                uint32 j = i + 1;
+                while (j < text.getLength() &&
+                       text[j] != L' ')
                 {
-                    length = length - lastLength;
-                    height += lineHeight * size;
+                    word += text[j];
+                    j++;
                 }
 
-                lastLength = length;
+                if (length + measureWidth(word, size) >= maxWidth)
+                {
+                    length = 0;
+                    height += lineHeight * size;
+                    continue;
+                }
             }
+
+            length += _characters[character - 32]._characterOffset * size;
         }
 
         return height;

@@ -25,5 +25,6 @@ void iEntitySystemModule::registerComponentType(iEntityComponentFactory factoryF
     id <<= _registeredComponentTypes.size();
 
     iEntityComponentTypeInfo typeInfo(factoryFunction, id, componentTypeName);
+    typeInfo._displayName = T::getDisplayName();
     _registeredComponentTypes[typeID] = typeInfo;
 }

@@ -16,8 +16,12 @@
 #include <igor/ui/iWidgetManager.h>
 #include <igor/ui/widgets/iWidget.h>
 
+#include <iaux/math/iaRandom.h>
+#include <iaux/system/iaConsole.h>
+
 #include <filesystem>
 #include <fstream>
+#include <set>
 
 // the outliner lives in mica, which is an executable, so compile it into this test directly
 #include "../../tools/mica/src/outliner/Outliner.cpp"
@@ -64,6 +68,14 @@ namespace
     template struct OutlinerTestAccess<OutlinerTestFlushDeleteQueue, &iWidgetManager::flushDeleteQueue>;
     template struct OutlinerTestAccess<OutlinerTestActiveDialogs, &iWidgetManager::getActiveDialogs>;
     template struct OutlinerTestAccess<OutlinerTestFlushQueues, &iEntityScene::flushQueues>;
+
+    struct OutlinerTestConsoleErrors
+    {
+        typedef uint32 iaux::iaConsole::*type;
+        friend type getOutlinerTestAccess(OutlinerTestConsoleErrors);
+    };
+
+    template struct OutlinerTestAccess<OutlinerTestConsoleErrors, &iaux::iaConsole::_errors>;
 
     void createModules()
     {
@@ -145,6 +157,7 @@ namespace
 IAUX_TEST(OutlinerTests, ContextMenuOnEntityOpensMenu)
 {
     createModules();
+    const uint32 previousErrors = iaux::iaConsole::getInstance().getErrors();
 
     const std::filesystem::path projectFolder = std::filesystem::temp_directory_path() / "igor_outliner_test_project";
     std::filesystem::remove_all(projectFolder);
@@ -186,6 +199,7 @@ IAUX_TEST(OutlinerTests, ContextMenuOnEntityOpensMenu)
 
     iProject::getInstance().unload();
     std::filesystem::remove_all(projectFolder);
+    iaux::iaConsole::getInstance().*getOutlinerTestAccess(OutlinerTestConsoleErrors()) = previousErrors;
 }
 
 namespace
@@ -232,6 +246,7 @@ namespace
 IAUX_TEST(OutlinerTests, InactiveEntitiesAreShown)
 {
     createModules();
+    const uint32 previousErrors = iaux::iaConsole::getInstance().getErrors();
 
     const std::filesystem::path projectFolder = std::filesystem::temp_directory_path() / "igor_outliner_inactive_test_project";
     std::filesystem::remove_all(projectFolder);
@@ -290,4 +305,151 @@ IAUX_TEST(OutlinerTests, InactiveEntitiesAreShown)
 
     iProject::getInstance().unload();
     std::filesystem::remove_all(projectFolder);
+    iaux::iaConsole::getInstance().*getOutlinerTestAccess(OutlinerTestConsoleErrors()) = previousErrors;
+}
+
+
+IAUX_TEST(OutlinerTests, ClickingTerrainAfterBlocksStreamSelectsTerrain)
+{
+    createModules();
+
+    const uint32 previousErrors = iaux::iaConsole::getInstance().getErrors();
+
+    const std::filesystem::path projectFolder = std::filesystem::temp_directory_path() / "igor_outliner_selection_test_project";
+    std::filesystem::remove_all(projectFolder);
+    std::filesystem::create_directories(projectFolder);
+    {
+        std::ofstream projectFile(projectFolder / "project_config.project");
+        projectFile << "{ \"projectName\": \"Outliner Selection Test\" }";
+    }
+
+    iProject::getInstance().load(iaString((projectFolder / "project_config.project").string().c_str()), iProject::iMode::Edit);
+
+    auto projectScene = iProject::getInstance().getRootScene();
+    IAUX_EXPECT_TRUE(projectScene != nullptr);
+
+    iEntityPtr scene = projectScene->createEntity("main");
+    scene->setParent(projectScene->getRootEntity());
+
+    iaRandom::setSeed(4242);
+    const iEntityID savedTerrainID;
+
+    iEntityPtr terrain = projectScene->createEntity("terrain", savedTerrainID);
+    terrain->setParent(scene);
+
+    Outliner *outliner = new Outliner();
+    outliner->open();
+    (outliner->*getOutlinerTestAccess(OutlinerTestRefresh()))();
+
+    iUserControlTreeViewPtr treeView = outliner->*getOutlinerTestAccess(OutlinerTestTreeView());
+    const iItemPath terrainPath(terrain->getIDPath().toString());
+    treeView->setExpanded(terrainPath, true);
+
+    iaRandom::setSeed(4242);
+    std::vector<iEntityPtr> blocks;
+    for (int i = 0; i < 200; ++i)
+    {
+        iEntityPtr block = i == 1
+                               ? projectScene->createEntity(terrain, false)
+                               : projectScene->createEntity(iaString("voxel_block_") + iaString::toString(i));
+        if (i == 1)
+        {
+            block->setName("voxel_block_copy");
+        }
+        block->setParent(terrain);
+        blocks.push_back(block);
+
+        if (i == 0)
+        {
+            iaRandom::setSeed(4242);
+        }
+
+        if (i % 20 == 0)
+        {
+            (projectScene->*getOutlinerTestAccess(OutlinerTestFlushQueues()))();
+            (outliner->*getOutlinerTestAccess(OutlinerTestRefresh()))();
+        }
+    }
+
+    (projectScene->*getOutlinerTestAccess(OutlinerTestFlushQueues()))();
+    (outliner->*getOutlinerTestAccess(OutlinerTestRefresh()))();
+
+    IAUX_EXPECT_TRUE(terrain->getID() == savedTerrainID);
+    std::set<uint64> ids;
+    ids.insert(static_cast<uint64>(terrain->getID()));
+    for (auto block : blocks)
+    {
+        IAUX_EXPECT_TRUE(ids.insert(static_cast<uint64>(block->getID())).second);
+    }
+
+    treeView->setVerticalScroll(0.5f);
+    std::vector<iWidgetPtr> visible;
+    collectItemWidgets(outliner, visible);
+
+    iWidgetPtr blockWidget = nullptr;
+    for (auto widget : visible)
+    {
+        if (widget->isVisible() && widget->getParent() != nullptr && widget->getParent()->isVisible())
+        {
+            blockWidget = widget;
+            break;
+        }
+    }
+    IAUX_EXPECT_TRUE(blockWidget != nullptr);
+    if (blockWidget != nullptr)
+    {
+        const iaString blockName = static_cast<iWidgetButtonPtr>(blockWidget)->getText();
+        blockWidget->getClickEvent()(blockWidget);
+        IAUX_EXPECT_EQUAL(projectScene->getSelection().size(), (size_t)1);
+        if (projectScene->getSelection().size() == 1)
+        {
+            auto selected = projectScene->getEntity(projectScene->getSelection()[0]);
+            IAUX_EXPECT_TRUE(selected != nullptr && selected->getName() == blockName);
+        }
+    }
+
+    treeView->setVerticalScroll(0.0f);
+
+    for (int i = 150; i < 160; ++i)
+    {
+        projectScene->destroyEntity(blocks[i]);
+    }
+    (projectScene->*getOutlinerTestAccess(OutlinerTestFlushQueues()))();
+    (outliner->*getOutlinerTestAccess(OutlinerTestRefresh()))();
+
+    iWidgetPtr terrainWidget = findVisibleOutlinerItem(outliner, "terrain");
+    IAUX_EXPECT_TRUE(terrainWidget != nullptr);
+    if (terrainWidget != nullptr)
+    {
+        terrainWidget->getClickEvent()(terrainWidget);
+        IAUX_EXPECT_TRUE(terrainWidget->isSelected());
+        IAUX_EXPECT_EQUAL(projectScene->getSelection().size(), (size_t)1);
+        if (projectScene->getSelection().size() == 1)
+        {
+            IAUX_EXPECT_TRUE(projectScene->getEntity(projectScene->getSelection()[0]) == terrain);
+        }
+    }
+
+    (outliner->*getOutlinerTestAccess(OutlinerTestRefresh()))();
+    terrainWidget = findVisibleOutlinerItem(outliner, "terrain");
+    IAUX_EXPECT_TRUE(terrainWidget != nullptr && terrainWidget->isSelected());
+    IAUX_EXPECT_TRUE(projectScene->getSelection().size() == 1 &&
+                     projectScene->getEntity(projectScene->getSelection()[0]) == terrain);
+
+    const iWidgetID treeViewID = treeView->getID();
+    delete outliner;
+    (iWidgetManager::getInstance().*getOutlinerTestAccess(OutlinerTestFlushDeleteQueue()))();
+
+    iWidgetPtr remainingTree = iWidgetManager::getInstance().getWidget(treeViewID);
+    if (remainingTree != nullptr)
+    {
+        iUserControlTreeViewPtr remaining = static_cast<iUserControlTreeViewPtr>(remainingTree);
+        IAUX_EXPECT_EQUAL(remaining->getVisibleRowCount(), (size_t)0);
+        remaining->refreshColumns();
+        remaining->setVerticalScroll(0.5f);
+    }
+
+    iProject::getInstance().unload();
+    std::filesystem::remove_all(projectFolder);
+    iaux::iaConsole::getInstance().*getOutlinerTestAccess(OutlinerTestConsoleErrors()) = previousErrors;
 }

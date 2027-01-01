@@ -3,6 +3,7 @@
 // see copyright notice in corresponding header file
 
 #include "Viewport.h"
+#include "../outliner/WriteProtection.h"
 
 #include "overlay/TransformOverlay.h"
 #include "overlay/LightOverlay.h"
@@ -13,6 +14,14 @@ static const float64 s_wheelSensitivity = 1.2;
 Viewport::Viewport()
 {
     onInitUI();
+
+    _writeProtectionListener = WriteProtection::getInstance().addListener([this]()
+        {
+            for (auto overlay : _entityOverlays)
+            {
+                overlay->refreshWriteProtection();
+            }
+        });
 
     iProject::getInstance().getProjectLoadedEvent().add(iProjectLoadedDelegate(this, &Viewport::onProjectLoaded));
     iProject::getInstance().getProjectUnloadedEvent().add(iProjectUnloadedDelegate(this, &Viewport::onProjectUnloaded));
@@ -102,6 +111,8 @@ void Viewport::onInitUI()
 
 Viewport::~Viewport()
 {
+    WriteProtection::getInstance().removeListener(_writeProtectionListener);
+
     _viewportScene->getView().getRenderEvent().remove(iRenderDelegate(this, &Viewport::renderScene));
     _viewportOverlay->getView().getRenderEvent().remove(iRenderDelegate(this, &Viewport::renderOverlay));
     iEntitySystemModule::getInstance().destroyScene(_overlaySceneID);

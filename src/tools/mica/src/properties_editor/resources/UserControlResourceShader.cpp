@@ -93,17 +93,21 @@ void UserControlResourceShader::onInit()
 
     iWidgetLabel *labelDepthTest = new iWidgetLabel();
     labelDepthTest->setText("Depth Test");
+    labelDepthTest->setTooltip("Compares each drawn fragment with the depth already stored for that pixel, using the selected depth function. Fragments that fail the comparison are not drawn.");
     labelDepthTest->setHorizontalAlignment(iHorizontalAlignment::Left);
 
     _checkBoxDepthTest = new iWidgetCheckBox();
+    _checkBoxDepthTest->setTooltip("Compares each drawn fragment with the depth already stored for that pixel, using the selected depth function. Fragments that fail the comparison are not drawn.");
     _checkBoxDepthTest->getChangeEvent().add(iChangeDelegate(this, &UserControlResourceShader::onDoUpdateShaderMaterial));
     _checkBoxDepthTest->setHorizontalAlignment(iHorizontalAlignment::Left);
 
     iWidgetLabel *labelDepthFunction = new iWidgetLabel();
     labelDepthFunction->setText("Depth Function");
+    labelDepthFunction->setTooltip("Comparison used by the depth test between a new fragment's depth and the stored depth. Less draws fragments that are closer to the camera, while Always draws every fragment.");
     labelDepthFunction->setHorizontalAlignment(iHorizontalAlignment::Left);
 
     _selectBoxDepthFunc = new iWidgetSelectBox();
+    _selectBoxDepthFunc->setTooltip("Comparison used by the depth test between a new fragment's depth and the stored depth. Less draws fragments that are closer to the camera, while Always draws every fragment.");
     _selectBoxDepthFunc->addItem("Never");
     _selectBoxDepthFunc->addItem("Less");
     _selectBoxDepthFunc->addItem("Equal");
@@ -118,33 +122,41 @@ void UserControlResourceShader::onInit()
 
     iWidgetLabel *labelDepthMask = new iWidgetLabel();
     labelDepthMask->setText("Depth Mask");
+    labelDepthMask->setTooltip("Writes the depth of drawn fragments into the depth buffer. Disable it for transparent objects so they do not hide objects drawn afterwards.");
     labelDepthMask->setHorizontalAlignment(iHorizontalAlignment::Left);
 
     _checkBoxDepthMask = new iWidgetCheckBox();
+    _checkBoxDepthMask->setTooltip("Writes the depth of drawn fragments into the depth buffer. Disable it for transparent objects so they do not hide objects drawn afterwards.");
     _checkBoxDepthMask->getChangeEvent().add(iChangeDelegate(this, &UserControlResourceShader::onDoUpdateShaderMaterial));
     _checkBoxDepthMask->setHorizontalAlignment(iHorizontalAlignment::Left);
 
     iWidgetLabel *labelBlend = new iWidgetLabel();
     labelBlend->setText("Blending");
+    labelBlend->setTooltip("Blends the rendered color with the color already in the color buffer. This is typically used for transparent or translucent surfaces.");
     labelBlend->setHorizontalAlignment(iHorizontalAlignment::Left);
 
     _checkBoxBlend = new iWidgetCheckBox();
+    _checkBoxBlend->setTooltip("Blends the rendered color with the color already in the color buffer. This is typically used for transparent or translucent surfaces.");
     _checkBoxBlend->getChangeEvent().add(iChangeDelegate(this, &UserControlResourceShader::onDoUpdateShaderMaterial));
     _checkBoxBlend->setHorizontalAlignment(iHorizontalAlignment::Left);
 
     iWidgetLabel *labelCullFace = new iWidgetLabel();
     labelCullFace->setText("Cull Face");
+    labelCullFace->setTooltip("Discards polygons facing a particular direction before they are drawn. The side to discard is selected by the Cull Face Function.");
     labelCullFace->setHorizontalAlignment(iHorizontalAlignment::Left);
 
     _checkBoxCullFace = new iWidgetCheckBox();
+    _checkBoxCullFace->setTooltip("Discards polygons facing a particular direction before they are drawn. The side to discard is selected by the Cull Face Function.");
     _checkBoxCullFace->getChangeEvent().add(iChangeDelegate(this, &UserControlResourceShader::onDoUpdateShaderMaterial));
     _checkBoxCullFace->setHorizontalAlignment(iHorizontalAlignment::Left);
 
     iWidgetLabel *labelCullFaceFunc = new iWidgetLabel();
     labelCullFaceFunc->setText("Cull Face Function");
+    labelCullFaceFunc->setTooltip("Selects whether front-facing or back-facing polygons are discarded when face culling is enabled.");
     labelCullFaceFunc->setHorizontalAlignment(iHorizontalAlignment::Left);
 
     _selectBoxCullFaceFunc = new iWidgetSelectBox();
+    _selectBoxCullFaceFunc->setTooltip("Selects whether front-facing or back-facing polygons are discarded when face culling is enabled.");
     _selectBoxCullFaceFunc->addItem("Front");
     _selectBoxCullFaceFunc->addItem("Back");
     _selectBoxCullFaceFunc->setHorizontalAlignment(iHorizontalAlignment::Left);
@@ -153,9 +165,11 @@ void UserControlResourceShader::onInit()
 
     iWidgetLabel *labelWireframe = new iWidgetLabel();
     labelWireframe->setText("Wireframe");
+    labelWireframe->setTooltip("Draws polygons as outlines instead of filled surfaces. This is useful for inspecting the geometry.");
     labelWireframe->setHorizontalAlignment(iHorizontalAlignment::Left);
 
     _checkBoxWireframe = new iWidgetCheckBox();
+    _checkBoxWireframe->setTooltip("Draws polygons as outlines instead of filled surfaces. This is useful for inspecting the geometry.");
     _checkBoxWireframe->getChangeEvent().add(iChangeDelegate(this, &UserControlResourceShader::onDoUpdateShaderMaterial));
     _checkBoxWireframe->setHorizontalAlignment(iHorizontalAlignment::Left);
 
@@ -172,9 +186,11 @@ void UserControlResourceShader::onInit()
 
     iWidgetLabel *labelRenderingOrder = new iWidgetLabel();
     labelRenderingOrder->setText("Rendering Order");
+    labelRenderingOrder->setTooltip("Integer order in which this shader is rendered, from 0 to 400, with a default of 200. Lower values are rendered first, so transparent shaders should usually use higher values.");
     labelRenderingOrder->setHorizontalAlignment(iHorizontalAlignment::Left);
 
     _renderingOrder = new iWidgetNumberChooser();
+    _renderingOrder->setTooltip("Integer order in which this shader is rendered, from 0 to 400, with a default of 200. Lower values are rendered first, so transparent shaders should usually use higher values.");
     _renderingOrder->setMinMaxNumber(iShader::RENDER_ORDER_MIN, iShader::RENDER_ORDER_MAX);
     _renderingOrder->setAfterPoint(0);
     _renderingOrder->setValue(iShader::RENDER_ORDER_DEFAULT);
