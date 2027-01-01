@@ -17,12 +17,12 @@
 namespace igor
 {
     // TODO move to theme
-    static const iaColor4f s_areaColor(0.1, 0.1, 0.7, 0.1);
-    static const iaColor4f s_areaBorderColor(0.6, 0.6, 0.8, 0.8);
+    static const iaColor4f s_areaColor(0.216, 0.580, 1.0, 0.18);
+    static const iaColor4f s_areaBorderColor(0.216, 0.580, 1.0, 0.9);
     static const iaColor4f s_areaButtonColor(0.7, 0.7, 0.7, 0.7);
     static const iaColor4f s_areaButtonColorHighlight(1.0, 1.0, 1.0, 1.0);
-    static const iaColor4f s_splitterColor(0.4, 0.4, 0.4, 1.0);
-    static const iaColor4f s_splitterColorMoving(0.7, 0.7, 0.7, 1.0); // (0.0, 0.5, 0.85, 1.0);
+    static const iaColor4f s_splitterColor(0.145, 0.145, 0.149, 1.0);
+    static const iaColor4f s_splitterColorMoving(0.216, 0.580, 1.0, 1.0);
     static const float32 s_sectionSelectorSize = 32;
     static const float32 s_sectionSelectorSpacing = 4;
     static const float32 s_splitterAccessWidth = 10;

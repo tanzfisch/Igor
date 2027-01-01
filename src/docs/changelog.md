@@ -13,6 +13,9 @@ Changelog                           {#changelog}
 - #455 clenaed up license information
 - #465 improved widget splitter with sticky flag
 - #452 drop scene graph support
+- reworking widget theme
+- improving tree view
+- #464 mica support for voxel terrain
 
 0.46.0
 ------

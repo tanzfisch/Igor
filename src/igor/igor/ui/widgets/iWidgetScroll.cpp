@@ -691,7 +691,7 @@ namespace igor
         // begin rendering
         iWidgetManager::getInstance().getTheme()->drawBackgroundFrame(getActualRect(), _widgetState, isEnabled());
 
-        iaColor4f dark(0.3f, 0.3f, 0.3f, 1.0f);
+        iaColor4f dark(0.145f, 0.145f, 0.149f, 1.0f);
 
         // render scroll bars
         if (_vscrollActive && _hscrollActive) // hv scroll bars

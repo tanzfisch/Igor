@@ -47,8 +47,8 @@ namespace igor
         if (parent->getWidgetType() == iWidgetType::iWidgetMenuBar)
         {
             _button->setIcon("");
-            _button->setBackground(iaColor4f(0.5f, 0.5f, 0.5f, 1.0f)); // TODO this needs to go in to the Theme
-            _button->setBackgroundTexture("igor_texture_white");
+            _button->setBackground(iaColor4f::transparent);
+            _button->setBackgroundTexture("");
         }
         else
         {
