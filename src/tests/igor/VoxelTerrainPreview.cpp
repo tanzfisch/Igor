@@ -598,7 +598,7 @@ namespace
             ensure<iKeyboard>();
 
             auto &resources = iResourceManager::getInstance();
-            for (const char *alias : {"igor_test_terrain_editor_font", "igor_icon_up", "igor_icon_down", "igor_icon_left", "igor_icon_right", "igor_icon_down_small", "igor_icon_right_small"})
+            for (const char *alias : {"igor_test_terrain_editor_font", "igor_icon_up", "igor_icon_down", "igor_icon_left", "igor_icon_right", "igor_icon_down_small", "igor_icon_right_small", "igor_icon_delete", "igor_icon_plus", "igor_texture_gradient_h", "igor_texture_gradient_s", "igor_texture_gradient_v", "igor_texture_gradient_r", "igor_texture_gradient_g", "igor_texture_gradient_b", "igor_texture_gradient_a", "igor_texture_checker"})
             {
                 if (resources.getResourceID(alias) == iResourceID::getInvalid())
                 {
@@ -1344,4 +1344,275 @@ IAUX_TEST(VoxelTerrainEditorTests, CollapsibleGroupBoxHeaderClicksAndEvents)
 
     layout->removeWidget(group);
     delete group;
+}
+
+#include "../../tools/mica/src/properties_editor/entities/components/UserControlComponentAnimation.cpp"
+#include "../../tools/mica/src/properties_editor/entities/components/UserControlComponentAudioListener.cpp"
+#include "../../tools/mica/src/properties_editor/entities/components/UserControlComponentAudioSource.cpp"
+#include "../../tools/mica/src/properties_editor/entities/components/UserControlComponentCamera.cpp"
+#include "../../tools/mica/src/properties_editor/entities/components/UserControlComponentCircle.cpp"
+#include "../../tools/mica/src/properties_editor/entities/components/UserControlComponent.cpp"
+#include "../../tools/mica/src/properties_editor/entities/components/UserControlComponentLight.cpp"
+#include "../../tools/mica/src/properties_editor/entities/components/UserControlComponentLODSwitch.cpp"
+#include "../../tools/mica/src/properties_editor/entities/components/UserControlComponentLODTrigger.cpp"
+#include "../../tools/mica/src/properties_editor/entities/components/UserControlComponentMeshReference.cpp"
+#include "../../tools/mica/src/properties_editor/entities/components/UserControlComponentMeshRender.cpp"
+#include "../../tools/mica/src/properties_editor/entities/components/UserControlComponentOctree.cpp"
+#include "../../tools/mica/src/properties_editor/entities/components/UserControlComponentParticleEmitter.cpp"
+#include "../../tools/mica/src/properties_editor/entities/components/UserControlComponentParticleSystem.cpp"
+#include "../../tools/mica/src/properties_editor/entities/components/UserControlComponentPhysicsBody.cpp"
+#include "../../tools/mica/src/properties_editor/entities/components/UserControlComponentPrefab.cpp"
+#include "../../tools/mica/src/properties_editor/entities/components/UserControlComponentQuadtree.cpp"
+#include "../../tools/mica/src/properties_editor/entities/components/UserControlComponentScript.cpp"
+#include "../../tools/mica/src/properties_editor/entities/components/UserControlComponentSkyBox.cpp"
+#include "../../tools/mica/src/properties_editor/entities/components/UserControlComponentSphere.cpp"
+#include "../../tools/mica/src/properties_editor/entities/components/UserControlComponentSpriteRender.cpp"
+#include "../../tools/mica/src/properties_editor/entities/components/UserControlComponentTransform.cpp"
+#include "../../tools/mica/src/properties_editor/entities/components/UserControlComponentUserData.cpp"
+#include "../../tools/mica/src/properties_editor/entities/components/UserControlComponentVelocity.cpp"
+#include "../../tools/mica/src/properties_editor/entities/components/UserControlComponentVoxelTerrain.cpp"
+#include "../../tools/mica/src/properties_editor/entities/components/UserControlComponentWater.cpp"
+#include "../../tools/mica/src/outliner/WriteProtection.h"
+#include "../../tools/mica/src/properties_editor/entities/UserControlEntity.cpp"
+
+namespace
+{
+    iWidgetGroupBoxPtr componentTestGroup(iWidgetPtr control)
+    {
+        if (control == nullptr || control->getChildren().empty())
+        {
+            return nullptr;
+        }
+        auto child = control->getChildren().front();
+        return child->getWidgetType() == iWidgetType::iWidgetGroupBox ? static_cast<iWidgetGroupBoxPtr>(child) : nullptr;
+    }
+
+    template <class Control, class Component>
+    bool checkComponentControl(TerrainEditorTestScope &scope, iWidgetPtr host)
+    {
+        iEntityPtr entity = scope._scene->createEntity("component entity");
+        entity->setParent(scope._scene->getRootEntity());
+        if (entity->getComponent<Component>() == nullptr)
+        {
+            entity->addComponent(new Component());
+        }
+        (scope._scene->*getTerrainEditorTestAccess(TerrainEditorTestSceneFlush()))();
+
+        Control *control = new Control(scope._scene->getID(), entity->getID(), host);
+        control->onInit();
+        control->onUpdateUI();
+        scope.frame();
+
+        bool valid = true;
+        auto group = componentTestGroup(control);
+        valid = valid && (group != nullptr);
+        if (group != nullptr)
+        {
+            valid = valid && (group->getText() == Component::getDisplayName());
+            valid = valid && (group->isCollapsible());
+            valid = valid && (!group->isCollapsed());
+            auto content = group->getChildren().front();
+            valid = valid && (content->isVisible());
+            const int32 expanded = group->getActualHeight();
+            group->setCollapsed(true);
+            scope.frame();
+            valid = valid && (!content->isVisible());
+            valid = valid && (group->isVisible());
+            valid = valid && (group->getActualHeight() < expanded);
+            group->setCollapsed(false);
+            scope.frame();
+            valid = valid && (content->isVisible());
+        }
+
+        host->removeWidget(control);
+        delete control;
+        return valid;
+    }
+}
+
+namespace
+{
+    struct PropertiesTaskManagerGuard
+    {
+        bool _existing = iTaskManager::isInstantiated();
+
+        ~PropertiesTaskManagerGuard()
+        {
+            if (!_existing && iTaskManager::isInstantiated())
+            {
+                iTaskManager::destroyInstance();
+            }
+        }
+    };
+}
+
+IAUX_TEST(PropertiesComponentTests, EveryComponentControlIsCollapsibleAndStartsExpanded)
+{
+    PropertiesTaskManagerGuard taskManager;
+    TerrainEditorTestScope scope;
+    scope._editor->setMinSize(520, 2400);
+    iWidgetPtr host = scope._editor->getChildren().front()->getChildren().front();
+    IAUX_EXPECT_TRUE((checkComponentControl<UserControlComponentAnimation, iAnimationComponent>(scope, host)));
+    IAUX_EXPECT_TRUE((checkComponentControl<UserControlComponentAudioListener, iAudioListenerComponent>(scope, host)));
+    IAUX_EXPECT_TRUE((checkComponentControl<UserControlComponentAudioSource, iAudioSourceComponent>(scope, host)));
+    IAUX_EXPECT_TRUE((checkComponentControl<UserControlComponentCamera, iCameraComponent>(scope, host)));
+    IAUX_EXPECT_TRUE((checkComponentControl<UserControlComponentCircle, iCircleComponent>(scope, host)));
+    IAUX_EXPECT_TRUE((checkComponentControl<UserControlComponentLODSwitch, iLODSwitchComponent>(scope, host)));
+    IAUX_EXPECT_TRUE((checkComponentControl<UserControlComponentLODTrigger, iLODTriggerComponent>(scope, host)));
+    IAUX_EXPECT_TRUE((checkComponentControl<UserControlComponentLight, iLightComponent>(scope, host)));
+    IAUX_EXPECT_TRUE((checkComponentControl<UserControlComponentMeshReference, iMeshReferenceComponent>(scope, host)));
+    IAUX_EXPECT_TRUE((checkComponentControl<UserControlComponentParticleEmitter, iParticleEmitterComponent>(scope, host)));
+    IAUX_EXPECT_TRUE((checkComponentControl<UserControlComponentParticleSystem, iParticleSystemComponent>(scope, host)));
+    IAUX_EXPECT_TRUE((checkComponentControl<UserControlComponentPhysicsBody, iPhysicsBodyComponent>(scope, host)));
+    IAUX_EXPECT_TRUE((checkComponentControl<UserControlComponentPrefab, iPrefabComponent>(scope, host)));
+    IAUX_EXPECT_TRUE((checkComponentControl<UserControlComponentScript, iScriptComponent>(scope, host)));
+    IAUX_EXPECT_TRUE((checkComponentControl<UserControlComponentSkyBox, iSkyBoxComponent>(scope, host)));
+    IAUX_EXPECT_TRUE((checkComponentControl<UserControlComponentSphere, iSphereComponent>(scope, host)));
+    IAUX_EXPECT_TRUE((checkComponentControl<UserControlComponentSpriteRender, iSpriteRenderComponent>(scope, host)));
+    IAUX_EXPECT_TRUE((checkComponentControl<UserControlComponentTransform, iTransformComponent>(scope, host)));
+    IAUX_EXPECT_TRUE((checkComponentControl<UserControlComponentUserData, iUserDataComponent>(scope, host)));
+    IAUX_EXPECT_TRUE((checkComponentControl<UserControlComponentVelocity, iVelocityComponent>(scope, host)));
+    IAUX_EXPECT_TRUE((checkComponentControl<UserControlComponentVoxelTerrain, iVoxelTerrainComponent>(scope, host)));
+    IAUX_EXPECT_TRUE((checkComponentControl<UserControlComponentWater, iWaterComponent>(scope, host)));
+}
+
+IAUX_TEST(PropertiesComponentTests, ComponentCollapseStateIsRememberedPerComponentType)
+{
+    PropertiesTaskManagerGuard taskManager;
+    TerrainEditorTestScope scope;
+    scope._editor->setMinSize(520, 2400);
+    auto first = scope._entity;
+    first->addComponent(new iTransformComponent());
+    auto second = scope._scene->createEntity("second");
+    second->setParent(scope._scene->getRootEntity());
+    second->addComponent(new iTransformComponent());
+    second->addComponent(new iVoxelTerrainComponent());
+    (scope._scene->*getTerrainEditorTestAccess(TerrainEditorTestSceneFlush()))();
+
+    iWidgetPtr host = scope._editor->getChildren().front()->getChildren().front();
+    UserControlEntity *properties = new UserControlEntity(scope._scene->getID(), first->getID(), host);
+    properties->setHorizontalAlignment(iHorizontalAlignment::Stretch);
+    properties->init();
+    properties->update();
+    scope.frame();
+
+    auto find = [](iWidgetPtr root, const iaString &name) -> iWidgetGroupBoxPtr
+    {
+        std::vector<iWidgetPtr> groups;
+        collectTerrainEditorWidgets(root, iWidgetType::iWidgetGroupBox, groups);
+        for (const auto widget : groups)
+        {
+            auto group = static_cast<iWidgetGroupBoxPtr>(widget);
+            if (group->getText() == name)
+            {
+                return group;
+            }
+        }
+        return nullptr;
+    };
+
+    const iaString transformName = iTransformComponent::getDisplayName();
+    const iaString terrainName = iVoxelTerrainComponent::getDisplayName();
+    auto transform = find(properties, transformName);
+    auto terrain = find(properties, terrainName);
+    IAUX_EXPECT_TRUE(transform != nullptr && terrain != nullptr);
+    if (transform == nullptr || terrain == nullptr)
+    {
+        return;
+    }
+
+    IAUX_EXPECT_TRUE(!transform->isCollapsed() && !terrain->isCollapsed());
+    terrainEditorClickHeader(scope, transform);
+    IAUX_EXPECT_TRUE(transform->isCollapsed());
+    IAUX_EXPECT_TRUE(!terrain->isCollapsed());
+
+    properties->update();
+    scope.frame();
+    transform = find(properties, transformName);
+    IAUX_EXPECT_TRUE(transform != nullptr && transform->isCollapsed());
+
+    host->removeWidget(properties);
+    delete properties;
+    properties = new UserControlEntity(scope._scene->getID(), second->getID(), host);
+    properties->setHorizontalAlignment(iHorizontalAlignment::Stretch);
+    properties->init();
+    properties->update();
+    scope.frame();
+
+    transform = find(properties, transformName);
+    terrain = find(properties, terrainName);
+    IAUX_EXPECT_TRUE(transform != nullptr && transform->isCollapsed());
+    IAUX_EXPECT_TRUE(terrain != nullptr && !terrain->isCollapsed());
+
+    if (transform != nullptr)
+    {
+        terrainEditorClickHeader(scope, transform);
+        IAUX_EXPECT_TRUE(!transform->isCollapsed());
+        properties->update();
+        scope.frame();
+        transform = find(properties, transformName);
+        IAUX_EXPECT_TRUE(transform != nullptr && !transform->isCollapsed());
+    }
+}
+
+IAUX_TEST(PropertiesComponentTests, RemoveComponentButtonWorksInExpandedAndCollapsedSections)
+{
+    for (const bool collapsed : {false, true})
+    {
+        PropertiesTaskManagerGuard taskManager;
+        TerrainEditorTestScope scope;
+        scope._editor->setMinSize(520, 2400);
+        scope._entity->addComponent(new iTransformComponent());
+        (scope._scene->*getTerrainEditorTestAccess(TerrainEditorTestSceneFlush()))();
+
+        iWidgetPtr host = scope._editor->getChildren().front()->getChildren().front();
+        UserControlEntity *properties = new UserControlEntity(scope._scene->getID(), scope._entity->getID(), host);
+        properties->setHorizontalAlignment(iHorizontalAlignment::Stretch);
+        properties->init();
+        properties->update();
+        scope.frame();
+
+        std::vector<iWidgetPtr> groups;
+        collectTerrainEditorWidgets(properties, iWidgetType::iWidgetGroupBox, groups);
+        iWidgetGroupBoxPtr transform = nullptr;
+        for (const auto widget : groups)
+        {
+            auto group = static_cast<iWidgetGroupBoxPtr>(widget);
+            if (group->getText() == iTransformComponent::getDisplayName())
+            {
+                transform = group;
+            }
+        }
+        IAUX_EXPECT_TRUE(transform != nullptr);
+        if (transform == nullptr)
+        {
+            return;
+        }
+
+        transform->setCollapsed(collapsed);
+        scope.frame();
+        IAUX_EXPECT_EQUAL(transform->isCollapsed(), collapsed);
+
+        std::vector<iWidgetPtr> buttons;
+        collectTerrainEditorWidgets(transform, iWidgetType::iWidgetButton, buttons);
+        IAUX_EXPECT_TRUE(!buttons.empty());
+        if (!buttons.empty())
+        {
+            iWidgetPtr button = transform->getHeaderWidget() != nullptr ? transform->getHeaderWidget()->getChildren().front() : buttons.front();
+            IAUX_EXPECT_TRUE(button->isVisible());
+            terrainEditorClick(iaVector2f(button->getActualPosX() + button->getActualWidth() * 0.5f, button->getActualPosY() + button->getActualHeight() * 0.5f));
+            (scope._scene->*getTerrainEditorTestAccess(TerrainEditorTestSceneFlush()))();
+            IAUX_EXPECT_TRUE(scope._entity->getComponent<iTransformComponent>() == nullptr);
+        }
+
+        if (collapsed)
+        {
+            scope._entity->addComponent(new iTransformComponent());
+            (scope._scene->*getTerrainEditorTestAccess(TerrainEditorTestSceneFlush()))();
+            UserControlComponentTransform *restore = new UserControlComponentTransform(scope._scene->getID(), scope._entity->getID());
+            restore->onInit();
+            componentTestGroup(restore)->setCollapsed(false);
+            delete restore;
+        }
+    }
 }
