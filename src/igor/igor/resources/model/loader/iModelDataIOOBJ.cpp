@@ -9,8 +9,8 @@
 #include <igor/resources/mesh/iMesh.h>
 #include <igor/resources/material/iMaterial.h>
 #include <igor/scene/nodes/iNode.h>
-#include <igor/scene/nodes/iNodeMesh.h>
-#include <igor/scene/nodes/iNodeManager.h>
+#include <igor/entities/components/iMeshRenderComponent.h>
+#include <igor/entities/iEntitySystemModule.h>
 
 #include <iaux/system/iaFile.h>
 using namespace iaux;
@@ -47,15 +47,15 @@ namespace igor
 		return static_cast<iModelDataIO *>(result);
 	}
 
-	iNodePtr iModelDataIOOBJ::importData(const iParameters& parameters)
+	iEntitySceneID iModelDataIOOBJ::importData(const iParameters& parameters)
 	{
-		iNodePtr result = iNodeManager::getInstance().createNode<iNode>();
-		result->setName("obj_root");
-
 		if (!readFile(parameters.getParameterValue<iaString>(IGOR_RESOURCE_PARAM_SOURCE, "")))
 		{
-			return 0;
+			return iEntitySceneID::getInvalid();
 		}
+
+		iEntityScenePtr scene = iEntitySystemModule::getInstance().createScene("obj_model", iEntitySceneID::getInvalid(), false);
+		iEntityPtr root = scene->createEntity("obj_root");
 
 		for (auto section : _sections)
 		{
@@ -83,30 +83,29 @@ namespace igor
 				continue;
 			}
 
-			iNodeMesh *meshNode = iNodeManager::getInstance().createNode<iNodeMesh>();
-			meshNode->setName(section.first);
+			iEntityPtr meshEntity = scene->createEntity(section.first);
+			meshEntity->setParent(root);
 
-			meshNode->setMesh(mesh);
-			result->insertNode(meshNode);
-
+			iMaterialPtr mat = iResourceManager::getInstance().createResource<iMaterial>();
 			auto material = getMaterial(section.second._materialName);
-			if (material == nullptr)
+			if (material != nullptr)
 			{
-				continue;
+				mat->setAmbient(material->_ambient);
+				mat->setDiffuse(material->_diffuse);
+				mat->setSpecular(material->_specular);
+				mat->setShininess(material->_shininess);
+
+				if (material->_texture != "")
+				{
+					mat->setTexture(iResourceManager::getInstance().requestResource<iTexture>(material->_texture), 0);
+				}
 			}
 
-			meshNode->getMaterial()->setAmbient(material->_ambient);
-			meshNode->getMaterial()->setDiffuse(material->_diffuse);
-			meshNode->getMaterial()->setSpecular(material->_specular);
-			meshNode->getMaterial()->setShininess(material->_shininess);
-
-			if (material->_texture != "")
-			{
-				meshNode->getMaterial()->setTexture(iResourceManager::getInstance().requestResource<iTexture>(material->_texture), 0);
-			}
+			auto *meshComp = meshEntity->addComponent(new iMeshRenderComponent());
+			meshComp->addMesh(mesh, mat);
 		}
 
-		return result;
+		return scene->getID();
 	}
 
 	void iModelDataIOOBJ::transferToMeshBuilder(Section &section)

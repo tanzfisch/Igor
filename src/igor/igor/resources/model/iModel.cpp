@@ -3,17 +3,15 @@
 // see copyright notice in corresponding header file
 
 #include <igor/resources/model/iModel.h>
-#include <igor/scene/nodes/iNodeManager.h>
 
-#include <iaux/data/iaString.h>
+#include <igor/entities/iEntitySystemModule.h>
+#include <igor/entities/components/iMeshRenderComponent.h>
+
 #include <iaux/system/iaConsole.h>
 using namespace iaux;
 
-#include <fstream>
-
 namespace igor
-{   
-
+{
     iModel::iModel(const iParameters &parameters)
         : iResource(parameters)
     {
@@ -21,40 +19,91 @@ namespace igor
 
     iModel::~iModel()
     {
-        if (nullptr != _node)
-        {
-            iNodeManager::getInstance().destroyNodeAsync(_node);
-        }
     }
 
-    void iModel::setNode(iNodePtr node)
+    void iModel::setSceneID(const iEntitySceneID &sceneID)
     {
-        con_assert(node != nullptr, "zero pointer");
-        con_assert(_node == nullptr, "can't override data");
+        con_assert(sceneID.isValid(), "invalid scene id");
+        con_assert(!_sceneID.isValid(), "can't override data");
 
-        if (node != nullptr &&
-            _node == nullptr)
+        if (sceneID.isValid() && !_sceneID.isValid())
         {
-            _node = node;
+            _sceneID = sceneID;
         }
     }
 
-    iNodePtr iModel::getNodeCopy()
-    {    
-        if (_node != nullptr)
+    iEntitySceneID iModel::getSceneID() const
+    {
+        return _sceneID;
+    }
+
+    iEntityScenePtr iModel::getScene() const
+    {
+        if (!_sceneID.isValid())
         {
-            return iNodeManager::getInstance().createCopy(_node);
-        }
-        else
-        {
-            con_err("zero pointer. data not ready");
             return nullptr;
         }
+
+        return iEntitySystemModule::getInstance().getScene(_sceneID);
     }
 
-    iNodePtr iModel::getNode()
+    iEntityPtr iModel::getRootEntity() const
     {
-        return _node;
+        iEntityScenePtr scene = getScene();
+        if (scene == nullptr)
+        {
+            return nullptr;
+        }
+
+        iEntityPtr sceneRoot = scene->getRootEntity();
+        if (sceneRoot == nullptr)
+        {
+            return nullptr;
+        }
+
+        const auto &children = sceneRoot->getChildren();
+        if (children.size() == 1)
+        {
+            return children[0];
+        }
+
+        return sceneRoot;
+    }
+
+    void iModel::collectMeshPaths(iEntityPtr entity, const iaString &parentPath, std::vector<iaString> &meshPaths)
+    {
+        if (entity == nullptr)
+        {
+            return;
+        }
+
+        iaString path = parentPath;
+        if (!path.isEmpty())
+        {
+            path += "/";
+        }
+        path += entity->getName();
+
+        if (entity->getComponent<iMeshRenderComponent>() != nullptr)
+        {
+            meshPaths.push_back(path);
+        }
+
+        for (const auto child : entity->getChildren())
+        {
+            collectMeshPaths(child, path, meshPaths);
+        }
+    }
+
+    void iModel::findMeshPaths(std::vector<iaString> &meshPaths) const
+    {
+        iEntityPtr root = getRootEntity();
+        if (root == nullptr)
+        {
+            return;
+        }
+
+        collectMeshPaths(root, "", meshPaths);
     }
 
 } // namespace igor

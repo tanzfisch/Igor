@@ -7,14 +7,14 @@
 #include <igor/resources/model/loader/iModelDataIOOMPF.h>
 #include <igor/resources/model/loader/iModelDataIOOBJ.h>
 #include <igor/resources/iResourceManager.h>
+#include <igor/entities/iEntitySystemModule.h>
 
 #include <iaux/system/iaFile.h>
-#include <iaux/data/iaConvert.h>
-using namespace iaux;
+
+#include <sstream>
 
 namespace igor
 {
-
     iModelFactory::iModelFactory()
         : iFactory(IGOR_RESOURCE_MODEL, IGOR_SUPPORTED_MODEL_EXTENSIONS)
     {
@@ -26,16 +26,12 @@ namespace igor
         void operator()(iModel *p) { delete p; }
     };
 
-    /*! map of model data IOs
-     */
-    static std::map<iaString, iCreateModelDataIOInstance> _modelDataIOCreators =
+    static iaMutex s_mutex;
+
+    static std::map<iaString, iCreateModelDataIOInstance> s_modelDataIOInstances =
         {
             {iaString("ompf"), &iModelDataIOOMPF::createInstance},
             {iaString("obj"), &iModelDataIOOBJ::createInstance}};
-
-    /*! mutex to lock model data IO list
-     */
-    static iaMutex _mutexDataIOs;
 
     iResourcePtr iModelFactory::createResource(const iParameters &parameters)
     {
@@ -44,133 +40,141 @@ namespace igor
 
     bool iModelFactory::loadResource(iResourcePtr resource)
     {
-        // copy parameters to add filename
-        auto parameters = resource->getParameters();
+        iParameters parameters = resource->getParameters();
+        iaString formatIdentifier = parameters.getParameterValue<iaString>(IGOR_RESOURCE_PARAM_SUB_TYPE, "");
 
-        iaString filename = iResourceManager::getInstance().getFilename(resource->getID());
-        if (filename.isEmpty())
+        if (formatIdentifier.isEmpty())
         {
-            filename = resource->getSource();
+            iaString filepath = iResourceManager::getInstance().getFilename(resource->getID());
+            if (filepath.isEmpty())
+            {
+                filepath = resource->getSource();
+            }
+
+            if (filepath.isEmpty())
+            {
+                con_err("not a valid source path "" << filepath << "" for ID " << resource->getID());
+                return false;
+            }
+
+            const iaString fullFilepath = iResourceManager::getInstance().resolvePath(filepath);
+            parameters.setParameter(IGOR_RESOURCE_PARAM_SOURCE, fullFilepath);
+
+            iaFile file(fullFilepath);
+            formatIdentifier = file.getExtension();
         }
 
-        filename = iResourceManager::getInstance().resolvePath(filename);
-        if (!filename.isEmpty())
+        if (formatIdentifier.isEmpty())
         {
-            parameters.setParameter(IGOR_RESOURCE_PARAM_SOURCE, filename);
-        }
-        else
-        {
-            // sanity check. if there is no filename than the data must be generated
-            con_assert(parameters.getParameterValue<bool>(IGOR_RESOURCE_PARAM_GENERATE, false), "invalid parameters");
-        }
-
-        iaString subType = parameters.getParameterValue<iaString>(IGOR_RESOURCE_PARAM_SUB_TYPE, "");
-        if (subType.isEmpty())
-        {
-            iaFile file(filename);
-            subType = file.getExtension();
-        }
-
-        if (subType.isEmpty())
-        {
-            con_err("no subType specified to load \"" << filename << "\"");
+            con_err("unknown format");
             return false;
         }
 
-        auto modelDataIO = getModelDataIO(subType);
+        auto modelDataIO = getModelDataIO(formatIdentifier);
         if (modelDataIO == nullptr)
         {
-            con_err("unknown model data io type \"" << subType << "\" for \"" << filename << "\"");
+            con_err("can't find loader for "" << formatIdentifier << """);
             return false;
         }
 
-        iNodePtr node = modelDataIO->importData(parameters);
-        if (node == nullptr)
+        iEntitySceneID sceneID = modelDataIO->importData(parameters);
+        if (!sceneID.isValid())
         {
-            con_err("failed to load \"" << filename << "\"");
+            con_err("failed to load model "" << parameters.getParameterValue<iaString>(IGOR_RESOURCE_PARAM_SOURCE, "") << """);
             return false;
         }
 
         iModelPtr model = std::dynamic_pointer_cast<iModel>(resource);
-        model->setNode(node);
+        model->setSceneID(sceneID);
         return true;
     }
 
     void iModelFactory::unloadResource(iResourcePtr resource)
     {
-        // nothing to do
+        iModelPtr model = std::dynamic_pointer_cast<iModel>(resource);
+        if (model != nullptr && model->getSceneID().isValid())
+        {
+            iEntitySystemModule::getInstance().destroyScene(model->getSceneID());
+        }
     }
 
     iaString iModelFactory::getHashData(const iParameters &parameters) const
     {
         iaString hashData;
 
-        // TODO
+        hashData += parameters.getParameterValue<iaString>(IGOR_RESOURCE_PARAM_SUB_TYPE, "");
+        hashData += iaString::toString(parameters.getParameterValue<bool>(IGOR_RESOURCE_PARAM_JOIN_VERTICES, true));
+        hashData += iaString::toString(parameters.getParameterValue<bool>(IGOR_RESOURCE_PARAM_KEEP_MESH, false));
 
         return hashData;
     }
 
     void iModelFactory::registerModelDataIO(const iaString &identifier, iCreateModelDataIOInstance functionPointer)
     {
-        _mutexDataIOs.lock();
-        auto generatorIter = _modelDataIOCreators.find(identifier);
-        if (generatorIter == _modelDataIOCreators.end())
+        s_mutex.lock();
+
+        auto iter = s_modelDataIOInstances.find(identifier);
+        if (iter == s_modelDataIOInstances.end())
         {
-            _modelDataIOCreators[identifier] = functionPointer;
+            s_modelDataIOInstances[identifier] = functionPointer;
         }
         else
         {
-            con_err("model data io " << identifier << " already registered");
+            con_err("model data io with identifier "" << identifier << "" already registered");
         }
-        _mutexDataIOs.unlock();
+
+        s_mutex.unlock();
     }
 
     void iModelFactory::unregisterModelDataIO(const iaString &identifier)
     {
-        _mutexDataIOs.lock();
-        auto generatorIter = _modelDataIOCreators.find(identifier);
-        if (generatorIter != _modelDataIOCreators.end())
+        s_mutex.lock();
+
+        auto iter = s_modelDataIOInstances.find(identifier);
+        if (iter != s_modelDataIOInstances.end())
         {
-            _modelDataIOCreators.erase(generatorIter);
+            s_modelDataIOInstances.erase(iter);
         }
         else
         {
-            con_err("model data io " << identifier << " was not registered");
+            con_err("model data io with identifier "" << identifier << "" not registered");
         }
-        _mutexDataIOs.unlock();
+
+        s_mutex.unlock();
     }
 
     std::unique_ptr<iModelDataIO> iModelFactory::getModelDataIO(const iaString &identifier)
     {
         iModelDataIO *result = nullptr;
 
-        _mutexDataIOs.lock();
-        auto iter = _modelDataIOCreators.find(identifier);
-        if (iter != _modelDataIOCreators.end())
+        s_mutex.lock();
+        auto iter = s_modelDataIOInstances.find(identifier);
+        if (iter != s_modelDataIOInstances.end())
         {
-            result = (*iter).second();
+            result = iter->second();
         }
-        _mutexDataIOs.unlock();
+        s_mutex.unlock();
 
         return std::unique_ptr<iModelDataIO>(result);
     }
 
-    void iModelFactory::exportToFile(const iaString &filename, iNodePtr node, iSaveMode saveMode, const iaString &formatIdentifier)
+    void iModelFactory::exportToFile(const iaString &filename, iEntityPtr entity, iSaveMode saveMode, const iaString &formatIdentifier)
     {
-        con_assert_sticky(node != nullptr, "zero pointer");
-
-        iaFile file(filename);
-        const iaString format = formatIdentifier != "" ? formatIdentifier : file.getExtension();
+        iaString format = formatIdentifier;
+        if (format.isEmpty())
+        {
+            iaFile file(filename);
+            format = file.getExtension();
+        }
 
         auto modelDataIO = getModelDataIO(format);
         if (modelDataIO != nullptr)
         {
-            modelDataIO->exportData(filename, node, saveMode);
-            con_info("exported " << format << " \"" << filename << "\"");
+            modelDataIO->exportData(filename, entity, saveMode);
         }
         else
         {
-            con_err("format \"" << format << "\" not supported");
+            con_err("unknown format "" << format << """);
         }
     }
 

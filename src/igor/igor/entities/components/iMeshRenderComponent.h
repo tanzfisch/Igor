@@ -32,7 +32,6 @@
 #include <igor/entities/iEntity.h>
 #include <igor/resources/mesh/iMesh.h>
 #include <igor/resources/material/iMaterial.h>
-#include <igor/scene/nodes/iNodeMesh.h>
 
 #include <iaux/math/iaMatrix.h>
 using namespace iaux;
@@ -139,7 +138,7 @@ namespace igor
 
         \param node the current node to traverse
         */
-        void findAndAddMeshs(iNodePtr node);
+        void findAndAddMeshes(iEntityPtr entity, const iaMatrixd &parentMatrix);
     };
 
     /*! mesh render component pointer definition

@@ -4,159 +4,52 @@
 
 #include <igor/resources/model/loader/iModelDataIOOMPF.h>
 
-#include <igor/scene/nodes/iNodeTransform.h>
-#include <igor/scene/nodes/iNodeModel.h>
-#include <igor/scene/nodes/iNodeMesh.h>
-#include <igor/resources/mesh/iMesh.h>
-
-#include <igor/renderer/iRenderStateSet.h>
-#include <igor/resources/material/iMaterial.h>
-#include <igor/scene/nodes/iNodeManager.h>
-#include <igor/scene/nodes/iNodeEmitter.h>
-#include <igor/scene/nodes/iNodeParticleSystem.h>
+#include <igor/entities/iEntitySystemModule.h>
+#include <igor/entities/components/iTransformComponent.h>
+#include <igor/entities/components/iMeshRenderComponent.h>
+#include <igor/entities/components/iMeshReferenceComponent.h>
+#include <igor/entities/components/iParticleEmitterComponent.h>
+#include <igor/entities/components/iParticleSystemComponent.h>
 #include <igor/resources/iResourceManager.h>
-
-#include <iaux/data/iaConvert.h>
-#include <iaux/system/iaPath.h>
-#include <iaux/math/iaRandom.h>
-using namespace iaux;
+#include <igor/resources/material/iMaterial.h>
+#include <igor/resources/model/iModel.h>
 
 #include <ompf/ompf.h>
+#include <ompf/chunks/ompfTransformChunk.h>
+#include <ompf/chunks/ompfMeshChunk.h>
+#include <ompf/chunks/ompfGroupChunk.h>
+#include <ompf/chunks/ompfExternalReferenceChunk.h>
+#include <ompf/chunks/ompfEmitterChunk.h>
+#include <ompf/chunks/ompfParticleSystemChunk.h>
+#include <ompf/chunks/ompfMaterialReferenceChunk.h>
 
-#include <algorithm>
+#include <iaux/system/iaConsole.h>
+#include <iaux/system/iaFile.h>
+#include <iaux/math/iaMatrix.h>
+using namespace iaux;
 
 namespace igor
 {
     iModelDataIOOMPF::iModelDataIOOMPF()
     {
-        _name = "OMPF!";
-        _identifier = "ompf";
-
         _ompf = new OMPF::OMPF();
+        _name = "Open Model Package Format";
+        _identifier = "ompf";
     }
 
     iModelDataIOOMPF::~iModelDataIOOMPF()
     {
+        clearMaterials();
         delete _ompf;
     }
 
-    void iModelDataIOOMPF::linkNodes(OMPF::ompfBaseChunk *currentChunk)
+    iModelDataIO *iModelDataIOOMPF::createInstance()
     {
-        switch (currentChunk->getType())
-        {
-        case OMPF::OMPFChunkType::ParticleSystem:
-        {
-            OMPF::ompfParticleSystemChunk *particleSystemChunk = static_cast<OMPF::ompfParticleSystemChunk *>(currentChunk);
-            uint32 particleSystemNodeID = getNodeID(particleSystemChunk->getID());
-            uint32 emitterNodeID = getNodeID(particleSystemChunk->getEmitterChunkID());
-            iNodeParticleSystem *particleSystem = static_cast<iNodeParticleSystem *>(iNodeManager::getInstance().getNode(particleSystemNodeID));
-            if (particleSystem != nullptr)
-            {
-                particleSystem->setEmitter(emitterNodeID);
-            }
-        }
-        break;
-        }
-
-        auto iter = currentChunk->getChildren().begin();
-        while (iter != currentChunk->getChildren().end())
-        {
-            linkNodes((*iter));
-            iter++;
-        }
-    }
-
-    iNodePtr iModelDataIOOMPF::createNodeTree(iNodePtr parent, OMPF::ompfBaseChunk *currentChunk)
-    {
-        iNodePtr result = nullptr;
-
-        switch (currentChunk->getType())
-        {
-        case OMPF::OMPFChunkType::Transform:
-        {
-            OMPF::ompfTransformChunk *transformChunk = static_cast<OMPF::ompfTransformChunk *>(currentChunk);
-            iNodeTransform *transformNode = iNodeManager::getInstance().createNode<iNodeTransform>();
-
-            iaMatrixd matrix;
-            transformChunk->getMatrix(matrix);
-            transformNode->setMatrix(matrix);
-
-            result = transformNode;
-            break;
-        }
-
-        case OMPF::OMPFChunkType::External:
-        {
-            OMPF::ompfExternalReferenceChunk *externalRefChunk = static_cast<OMPF::ompfExternalReferenceChunk *>(currentChunk);
-            iNodeModel *modelNode = iNodeManager::getInstance().createNode<iNodeModel>();
-            modelNode->setModel(externalRefChunk->getReference());
-            result = modelNode;
-            break;
-        }
-
-        case OMPF::OMPFChunkType::Group:
-        {
-            result = iNodeManager::getInstance().createNode<iNode>();
-            break;
-        }
-
-        case OMPF::OMPFChunkType::Emitter:
-        {
-            OMPF::ompfEmitterChunk *emitterChunk = static_cast<OMPF::ompfEmitterChunk *>(currentChunk);
-            iNodeEmitter *emitterNode = iNodeManager::getInstance().createNode<iNodeEmitter>();
-            emitterNode->setSize(emitterChunk->getSize());
-            emitterNode->setEmitterType(static_cast<iEmitterType>(emitterChunk->getType()));
-            result = emitterNode;
-            break;
-        }
-
-        case OMPF::OMPFChunkType::ParticleSystem:
-            result = createParticleSystem(currentChunk);
-            break;
-
-        case OMPF::OMPFChunkType::Mesh:
-        {
-            result = createMeshNode(currentChunk);
-            break;
-        }
-
-        case OMPF::OMPFChunkType::Header:
-        case OMPF::OMPFChunkType::Invalid:
-            con_err("unexpected chunk type with id 0x" << std::hex << static_cast<uint64>(currentChunk->getType()) << std::dec);
-            return result;
-
-        default:
-            con_err("unknown chunk type with id 0x" << std::hex << static_cast<uint64>(currentChunk->getType()) << std::dec);
-            return result;
-        }
-
-        if (result != nullptr)
-        {
-            _nodeToChunk[result->getID()] = currentChunk->getID();
-            _chunkToNode[currentChunk->getID()] = result->getID();
-
-            result->setName(currentChunk->getName());
-
-            if (parent != nullptr)
-            {
-                parent->insertNode(result);
-            }
-
-            auto iter = currentChunk->getChildren().begin();
-            while (iter != currentChunk->getChildren().end())
-            {
-                createNodeTree(result, (*iter));
-                iter++;
-            }
-        }
-
-        return result;
+        return static_cast<iModelDataIO *>(new iModelDataIOOMPF());
     }
 
     static void calculateBoundingBox(const float32 *vertexData, uint32 vertexSize, uint32 vertexCount, iaVector3d &minPos, iaVector3d &maxPos)
     {
-        uint32 stride = vertexSize - 3;
-
         for (uint32 vertexIndex = 0; vertexIndex < vertexCount; ++vertexIndex)
         {
             uint32 offset = vertexIndex * vertexSize;
@@ -172,27 +65,22 @@ namespace igor
                 {
                     minPos._x = vertexData[offset + 0];
                 }
-
                 if (vertexData[offset + 1] < minPos._y)
                 {
                     minPos._y = vertexData[offset + 1];
                 }
-
                 if (vertexData[offset + 2] < minPos._z)
                 {
                     minPos._z = vertexData[offset + 2];
                 }
-
                 if (vertexData[offset + 0] > maxPos._x)
                 {
                     maxPos._x = vertexData[offset + 0];
                 }
-
                 if (vertexData[offset + 1] > maxPos._y)
                 {
                     maxPos._y = vertexData[offset + 1];
                 }
-
                 if (vertexData[offset + 2] > maxPos._z)
                 {
                     maxPos._z = vertexData[offset + 2];
@@ -201,7 +89,7 @@ namespace igor
         }
     }
 
-    iNodePtr iModelDataIOOMPF::createMeshNode(OMPF::ompfBaseChunk *chunk)
+    void iModelDataIOOMPF::populateMeshEntity(iEntityPtr entity, OMPF::ompfBaseChunk *chunk)
     {
         OMPF::ompfMeshChunk *meshChunk = static_cast<OMPF::ompfMeshChunk *>(chunk);
 
@@ -210,17 +98,15 @@ namespace igor
 
         const bool keepMesh = _parameters.getParameterValue<bool>(IGOR_RESOURCE_PARAM_KEEP_MESH, false);
 
-        iNodeMesh *meshNode = iNodeManager::getInstance().createNode<iNodeMesh>();
-
         iMeshPtr mesh = iMesh::create();
 
         iBufferLayout layout;
         layout.addElement({iShaderDataType::Float3});
-        if (meshChunk->getNormalsPerVertex() ? true : false)
+        if (meshChunk->getNormalsPerVertex() != 0)
         {
             layout.addElement({iShaderDataType::Float3});
         }
-        if (meshChunk->getColorsPerVertex() ? true : false)
+        if (meshChunk->getColorsPerVertex() != 0)
         {
             layout.addElement({iShaderDataType::Float4});
         }
@@ -235,107 +121,211 @@ namespace igor
         mesh->setIndexCount(meshChunk->getIndexCount());
         mesh->setTrianglesCount(meshChunk->getIndexCount() / 3);
 
-        mesh->setHasNormals(meshChunk->getNormalsPerVertex() ? true : false);
-        mesh->setHasColors(meshChunk->getColorsPerVertex() ? true : false);
+        mesh->setHasNormals(meshChunk->getNormalsPerVertex() != 0);
+        mesh->setHasColors(meshChunk->getColorsPerVertex() != 0);
         mesh->setTextureCoordinatesCount(meshChunk->getTexCoordPerVertex());
 
-        // calculate bounding
         iaVector3d minPos;
         iaVector3d maxPos;
-
         calculateBoundingBox(reinterpret_cast<const float32 *>(meshChunk->getVertexData()), layout.getStride() / 4, meshChunk->getVertexCount(), minPos, maxPos);
 
         iAABoxd bbox;
         bbox.setMinMax(minPos, maxPos);
         mesh->setBoundingBox(bbox);
 
-        // push mesh to mesh node
-        meshNode->setMesh(mesh);
-
         iMaterialID materialID = getMaterialID(meshChunk->getMaterialChunkID());
-        meshNode->setMaterial(iResourceManager::getInstance().getResource<iMaterial>(materialID));
+        iMaterialPtr material = iResourceManager::getInstance().getResource<iMaterial>(materialID);
 
-        return meshNode;
+        auto *meshComp = entity->addComponent(new iMeshRenderComponent());
+        meshComp->addMesh(mesh, material);
     }
 
-    iNodePtr iModelDataIOOMPF::createParticleSystem(OMPF::ompfBaseChunk *chunk)
+    void iModelDataIOOMPF::populateParticleSystemEntity(iEntityPtr entity, OMPF::ompfBaseChunk *chunk)
     {
-        OMPF::ompfParticleSystemChunk *particleSystemChunk = static_cast<OMPF::ompfParticleSystemChunk *>(chunk);
-        iNodeParticleSystem *particleSystemNode = iNodeManager::getInstance().createNode<iNodeParticleSystem>();
-        particleSystemNode->setMaxParticleCount(particleSystemChunk->getMaxParticleCount());
-        particleSystemNode->setLoop(particleSystemChunk->isLooped());
+        OMPF::ompfParticleSystemChunk *psChunk = static_cast<OMPF::ompfParticleSystemChunk *>(chunk);
+        auto *psComp = entity->addComponent(new iParticleSystemComponent());
+        iParticleSystem &ps = psComp->getParticleSystem();
+
+        psComp->setMaxParticleCount(psChunk->getMaxParticleCount());
+        psComp->setLoop(psChunk->isLooped());
 
         iaKeyFrameGraphColor4f colorGradient;
-        particleSystemChunk->getColorGradient(colorGradient);
-        particleSystemNode->setColorGradient(colorGradient);
+        psChunk->getColorGradient(colorGradient);
+        ps.setColorGradient(colorGradient);
 
         iaKeyFrameGraphf emissionGradient;
-        particleSystemChunk->getEmissionGradient(emissionGradient);
-        particleSystemNode->setEmissionGradient(emissionGradient);
+        psChunk->getEmissionGradient(emissionGradient);
+        ps.setEmissionGradient(emissionGradient);
 
-        particleSystemNode->setVortexTorque(particleSystemChunk->getVortexTorqueMin(), particleSystemChunk->getVortexTorqueMax());
-        particleSystemNode->setVortexRange(particleSystemChunk->getVortexRangeMin(), particleSystemChunk->getVortexRangeMax());
-        particleSystemNode->setVortexCheckRange(particleSystemChunk->getVortexCheckRange());
-        particleSystemNode->setTextureTiling(particleSystemChunk->getTextureColumns(), particleSystemChunk->getTextureRows());
+        ps.setVortexTorque(psChunk->getVortexTorqueMin(), psChunk->getVortexTorqueMax());
+        ps.setVortexRange(psChunk->getVortexRangeMin(), psChunk->getVortexRangeMax());
+        ps.setVortexCheckRange(psChunk->getVortexCheckRange());
+        ps.setTextureTiling(psChunk->getTextureColumns(), psChunk->getTextureRows());
 
         iaKeyFrameGraphVector2f startSizeGradient;
-        particleSystemChunk->getStartSizeGradient(startSizeGradient);
-        particleSystemNode->setStartSizeGradient(startSizeGradient);
+        psChunk->getStartSizeGradient(startSizeGradient);
+        ps.setStartSizeGradient(startSizeGradient);
 
         iaKeyFrameGraphf sizeScaleGradient;
-        particleSystemChunk->getSizeScaleGradient(sizeScaleGradient);
-        particleSystemNode->setSizeScaleGradient(sizeScaleGradient);
+        psChunk->getSizeScaleGradient(sizeScaleGradient);
+        ps.setSizeScaleGradient(sizeScaleGradient);
 
-        iaKeyFrameGraphVector2f startVisibleTimeGradient;
-        particleSystemChunk->getStartAgeGradient(startVisibleTimeGradient);
-        particleSystemNode->setStartAgeGradient(startVisibleTimeGradient);
+        iaKeyFrameGraphVector2f startAgeGradient;
+        psChunk->getStartAgeGradient(startAgeGradient);
+        ps.setStartAgeGradient(startAgeGradient);
 
         iaKeyFrameGraphVector2f orientationRateGradient;
-        particleSystemChunk->getStartOrientationRateGradient(orientationRateGradient);
-        particleSystemNode->setStartOrientationRateGradient(orientationRateGradient);
+        psChunk->getStartOrientationRateGradient(orientationRateGradient);
+        ps.setStartOrientationRateGradient(orientationRateGradient);
 
         iaKeyFrameGraphVector2f orientationGradient;
-        particleSystemChunk->getStartOrientationGradient(orientationGradient);
-        particleSystemNode->setStartOrientationGradient(orientationGradient);
+        psChunk->getStartOrientationGradient(orientationGradient);
+        ps.setStartOrientationGradient(orientationGradient);
 
         iaKeyFrameGraphVector2f liftGradient;
-        particleSystemChunk->getStartLiftGradient(liftGradient);
-        particleSystemNode->setStartLiftGradient(liftGradient);
+        psChunk->getStartLiftGradient(liftGradient);
+        ps.setStartLiftGradient(liftGradient);
 
         iaKeyFrameGraphVector2f velocityGradient;
-        particleSystemChunk->getStartVelocityGradient(velocityGradient);
-        particleSystemNode->setStartVelocityGradient(velocityGradient);
+        psChunk->getStartVelocityGradient(velocityGradient);
+        ps.setStartVelocityGradient(velocityGradient);
 
-        particleSystemNode->setVortexToParticleRate(particleSystemChunk->getVortexToParticleRate());
-        particleSystemNode->setVorticityConfinement(particleSystemChunk->getVorticityConfinement());
+        ps.setVortexToParticleRate(psChunk->getVortexToParticleRate());
+        ps.setVorticityConfinement(psChunk->getVorticityConfinement());
+        ps.setAirDrag(psChunk->getAirDrag());
+        ps.setPeriodTime(psChunk->getPeriodTime());
+        ps.setVelocityOriented(psChunk->getVelocityOriented());
 
-        particleSystemNode->setAirDrag(particleSystemChunk->getAirDrag());
-        particleSystemNode->setPeriodTime(particleSystemChunk->getPeriodTime());
-        particleSystemNode->setVelocityOriented(particleSystemChunk->getVelocityOriented());
-
-        iMaterialID materialID = getMaterialID(particleSystemChunk->getMaterialChunkID());
-        particleSystemNode->setMaterial(iResourceManager::getInstance().getResource<iMaterial>(materialID));
-
-        return particleSystemNode;
+        iMaterialID materialID = getMaterialID(psChunk->getMaterialChunkID());
+        psComp->setMaterial(iResourceManager::getInstance().getResource<iMaterial>(materialID));
     }
 
-    iNodePtr iModelDataIOOMPF::importData(const iParameters &parameters)
+    iEntityPtr iModelDataIOOMPF::createEntityTree(iEntityScenePtr scene, iEntityPtr parent, OMPF::ompfBaseChunk *currentChunk)
+    {
+        iEntityPtr result = nullptr;
+
+        switch (currentChunk->getType())
+        {
+        case OMPF::OMPFChunkType::Transform:
+        {
+            OMPF::ompfTransformChunk *transformChunk = static_cast<OMPF::ompfTransformChunk *>(currentChunk);
+            result = scene->createEntity(currentChunk->getName());
+            auto *transform = result->addComponent(new iTransformComponent());
+            iaMatrixd matrix;
+            transformChunk->getMatrix(matrix);
+            transform->setMatrix(matrix);
+            break;
+        }
+
+        case OMPF::OMPFChunkType::External:
+        {
+            OMPF::ompfExternalReferenceChunk *externalRefChunk = static_cast<OMPF::ompfExternalReferenceChunk *>(currentChunk);
+            result = scene->createEntity(currentChunk->getName());
+            iModelPtr extModel = iResourceManager::getInstance().requestResource<iModel>(externalRefChunk->getReference());
+            result->addComponent(new iMeshReferenceComponent(extModel));
+            break;
+        }
+
+        case OMPF::OMPFChunkType::Group:
+        {
+            result = scene->createEntity(currentChunk->getName());
+            break;
+        }
+
+        case OMPF::OMPFChunkType::Emitter:
+        {
+            OMPF::ompfEmitterChunk *emitterChunk = static_cast<OMPF::ompfEmitterChunk *>(currentChunk);
+            result = scene->createEntity(currentChunk->getName());
+            auto *emitter = result->addComponent(new iParticleEmitterComponent());
+            emitter->setSize(emitterChunk->getSize());
+            emitter->setEmitterType(static_cast<iEmitterType>(emitterChunk->getType()));
+            break;
+        }
+
+        case OMPF::OMPFChunkType::ParticleSystem:
+        {
+            result = scene->createEntity(currentChunk->getName());
+            populateParticleSystemEntity(result, currentChunk);
+            break;
+        }
+
+        case OMPF::OMPFChunkType::Mesh:
+        {
+            result = scene->createEntity(currentChunk->getName());
+            populateMeshEntity(result, currentChunk);
+            break;
+        }
+
+        case OMPF::OMPFChunkType::Header:
+        case OMPF::OMPFChunkType::Invalid:
+            con_err("unexpected chunk type with id 0x" << std::hex << static_cast<uint64>(currentChunk->getType()) << std::dec);
+            return nullptr;
+
+        default:
+            con_err("unknown chunk type with id 0x" << std::hex << static_cast<uint64>(currentChunk->getType()) << std::dec);
+            return nullptr;
+        }
+
+        if (result != nullptr)
+        {
+            _entityToChunk[result->getID()] = currentChunk->getID();
+            _chunkToEntity[currentChunk->getID()] = result;
+
+            if (parent != nullptr)
+            {
+                result->setParent(parent);
+            }
+
+            for (auto childChunk : currentChunk->getChildren())
+            {
+                createEntityTree(scene, result, childChunk);
+            }
+        }
+
+        return result;
+    }
+
+    void iModelDataIOOMPF::linkEntities(OMPF::ompfBaseChunk *currentChunk)
+    {
+        if (currentChunk->getType() == OMPF::OMPFChunkType::ParticleSystem)
+        {
+            OMPF::ompfParticleSystemChunk *psChunk = static_cast<OMPF::ompfParticleSystemChunk *>(currentChunk);
+            iEntityPtr psEntity = getEntityByChunkID(psChunk->getID());
+            iEntityPtr emitterEntity = getEntityByChunkID(psChunk->getEmitterChunkID());
+            if (psEntity != nullptr && emitterEntity != nullptr)
+            {
+                auto *psComp = psEntity->getComponent<iParticleSystemComponent>();
+                if (psComp != nullptr)
+                {
+                    psComp->setEmitter(emitterEntity->getID());
+                }
+            }
+        }
+
+        for (auto child : currentChunk->getChildren())
+        {
+            linkEntities(child);
+        }
+    }
+
+    iEntitySceneID iModelDataIOOMPF::importData(const iParameters &parameters)
     {
         _parameters = parameters;
 
         const iaString filename = _parameters.getParameterValue<iaString>(IGOR_RESOURCE_PARAM_SOURCE, "");
         _ompf->loadFile(filename);
 
-        if (_ompf->getRoot()->getChildren().size() == 0)
+        if (_ompf->getRoot()->getChildren().empty())
         {
-            return nullptr;
+            return iEntitySceneID::getInvalid();
         }
 
+        iEntityScenePtr scene = iEntitySystemModule::getInstance().createScene("ompf_model", iEntitySceneID::getInvalid(), false);
         createMaterials();
-        iNodePtr result = createNodeTree(nullptr, _ompf->getRoot()->getChildren()[0]);
-        linkNodes(_ompf->getRoot()->getChildren()[0]);
+        createEntityTree(scene, nullptr, _ompf->getRoot()->getChildren()[0]);
+        linkEntities(_ompf->getRoot()->getChildren()[0]);
 
-        return result;
+        return scene->getID();
     }
 
     void iModelDataIOOMPF::createMaterials()
@@ -372,22 +362,24 @@ namespace igor
 
     void iModelDataIOOMPF::exportData(const iParameters &parameters)
     {
-        iNodePtr node = parameters.getParameterValue<iNodePtr>(IGOR_RESOURCE_PARAM_NODE, nullptr);
+        iEntityPtr entity = parameters.getParameterValue<iEntityPtr>(IGOR_RESOURCE_PARAM_ENTITY, nullptr);
         const iaString filename = parameters.getParameterValue<iaString>(IGOR_RESOURCE_PARAM_SOURCE, "");
         const iSaveMode saveMode = parameters.getParameterValue<iSaveMode>(IGOR_RESOURCE_PARAM_EXPORT_MODE, iSaveMode::KeepExternals);
 
-        con_assert(node != nullptr, "zero pointer");
+        con_assert(entity != nullptr, "zero pointer");
         con_assert(!filename.isEmpty(), "empty string");
 
-        if (node != nullptr &&
-            !filename.isEmpty())
+        if (entity != nullptr && !filename.isEmpty())
         {
             _saveMode = saveMode;
             _filename = filename;
 
-            traverseTree(node);
+            exportEntityTree(entity, static_cast<OMPF::ompfBaseChunk *>(_ompf->getRoot()));
 
-            linkChunks(_ompf->getRoot()->getChildren()[0]);
+            if (!_ompf->getRoot()->getChildren().empty())
+            {
+                linkChunks(_ompf->getRoot()->getChildren()[0]);
+            }
 
             _ompf->saveFile(filename);
         }
@@ -397,218 +389,214 @@ namespace igor
         }
     }
 
-    void iModelDataIOOMPF::linkChunks(OMPF::ompfBaseChunk *currentChunk)
+    void iModelDataIOOMPF::exportEntityTree(iEntityPtr entity, OMPF::ompfBaseChunk *parentChunk)
     {
-        switch (currentChunk->getType())
+        if (entity == nullptr || parentChunk == nullptr)
         {
-        case OMPF::OMPFChunkType::ParticleSystem:
+            return;
+        }
+
+        auto *transform = entity->getComponent<iTransformComponent>();
+        auto *meshRender = entity->getComponent<iMeshRenderComponent>();
+        auto *meshRef = entity->getComponent<iMeshReferenceComponent>();
+        auto *emitter = entity->getComponent<iParticleEmitterComponent>();
+        auto *particleSystem = entity->getComponent<iParticleSystemComponent>();
+
+        OMPF::ompfBaseChunk *primaryChunk = nullptr;
+        bool recurseChildren = true;
+
+        if (meshRef != nullptr && _saveMode == iSaveMode::KeepExternals)
         {
-            OMPF::ompfParticleSystemChunk *particleSystemChunk = static_cast<OMPF::ompfParticleSystemChunk *>(currentChunk);
-            uint32 chunkID = particleSystemChunk->getID();
-            uint32 nodeID = getNodeID(chunkID);
-            iNodeParticleSystem *node = static_cast<iNodeParticleSystem *>(iNodeManager::getInstance().getNode(nodeID));
-            if (node != nullptr)
+            primaryChunk = static_cast<OMPF::ompfBaseChunk *>(createExternalReferenceChunk(meshRef));
+            recurseChildren = false;
+        }
+        else if (meshRender != nullptr && !meshRender->getMeshReferences().empty())
+        {
+            const auto &refs = meshRender->getMeshReferences();
+            if (refs.size() == 1)
             {
-                uint32 emitterNodeID = node->getEmitter();
-                if (emitterNodeID != iNode::INVALID_NODE_ID)
+                primaryChunk = static_cast<OMPF::ompfBaseChunk *>(createMeshChunk(refs[0]._mesh, refs[0]._material));
+            }
+            else
+            {
+                primaryChunk = static_cast<OMPF::ompfBaseChunk *>(_ompf->createGroupChunk());
+                for (size_t i = 0; i < refs.size(); ++i)
                 {
-                    uint32 emitterChunkID = getChunkID(emitterNodeID);
-                    particleSystemChunk->setEmitterChunkID(emitterChunkID);
+                    OMPF::ompfMeshChunk *mc = createMeshChunk(refs[i]._mesh, refs[i]._material);
+                    if (mc != nullptr)
+                    {
+                        mc->setName(entity->getName() + "_" + iaString::toString(i));
+                        primaryChunk->insertChunk(mc);
+                    }
                 }
             }
         }
-        break;
+        else if (emitter != nullptr)
+        {
+            primaryChunk = static_cast<OMPF::ompfBaseChunk *>(createEmitterChunk(emitter));
+        }
+        else if (particleSystem != nullptr)
+        {
+            primaryChunk = static_cast<OMPF::ompfBaseChunk *>(createParticleSystemChunk(particleSystem));
+        }
+        else if (transform != nullptr)
+        {
+            primaryChunk = static_cast<OMPF::ompfBaseChunk *>(createTransformChunk(transform));
+            transform = nullptr;
+        }
+        else
+        {
+            primaryChunk = static_cast<OMPF::ompfBaseChunk *>(_ompf->createGroupChunk());
         }
 
-        auto iter = currentChunk->getChildren().begin();
-        while (iter != currentChunk->getChildren().end())
+        if (primaryChunk == nullptr)
         {
-            linkChunks((*iter));
-            iter++;
+            primaryChunk = static_cast<OMPF::ompfBaseChunk *>(_ompf->createGroupChunk());
         }
-    }
 
-    void iModelDataIOOMPF::preTraverse()
-    {
-        con_assert(_chunkStack.size() == 0, "stack should be empty");
-        _chunkStack.push_back((OMPF::ompfBaseChunk *)_ompf->getRoot());
-    }
-
-    void iModelDataIOOMPF::postTraverse()
-    {
-        _chunkStack.pop_back();
-        if (_chunkStack.size() != 0)
+        OMPF::ompfBaseChunk *attachChunk = primaryChunk;
+        if (transform != nullptr)
         {
-            con_err("stack should be empty");
+            OMPF::ompfTransformChunk *xformChunk = createTransformChunk(transform);
+            xformChunk->setName(entity->getName());
+            parentChunk->insertChunk(xformChunk);
+            primaryChunk->setName(entity->getName());
+            xformChunk->insertChunk(primaryChunk);
+            attachChunk = xformChunk;
         }
-    }
-
-    bool iModelDataIOOMPF::preOrderVisit(iNodePtr node, iNodePtr nextSibling)
-    {
-        OMPF::ompfBaseChunk *nextChunk = nullptr;
-        bool callChildren = true;
-
-        switch (node->getType())
+        else
         {
-        case iNodeType::iNode:
-            nextChunk = static_cast<OMPF::ompfBaseChunk *>(_ompf->createGroupChunk());
-            break;
+            primaryChunk->setName(entity->getName());
+            parentChunk->insertChunk(primaryChunk);
+        }
 
-        case iNodeType::iNodeModel:
-            if (_saveMode == iSaveMode::KeepExternals)
+        _entityToChunk[entity->getID()] = primaryChunk->getID();
+        _chunkToEntity[primaryChunk->getID()] = entity;
+
+        if (recurseChildren)
+        {
+            for (auto child : entity->getChildren())
             {
-                nextChunk = static_cast<OMPF::ompfBaseChunk *>(createExternalReferenceChunk(static_cast<iNodeModel *>(node)));
-                callChildren = false;
+                exportEntityTree(child, attachChunk);
             }
-            break;
-
-        case iNodeType::iNodeMesh:
-            nextChunk = static_cast<OMPF::ompfBaseChunk *>(createMeshChunk(static_cast<iNodeMesh *>(node)));
-            break;
-
-        case iNodeType::iNodeTransform:
-            nextChunk = static_cast<OMPF::ompfBaseChunk *>(createTransformChunk(static_cast<iNodeTransform *>(node)));
-            break;
-
-        case iNodeType::iNodeEmitter:
-            nextChunk = static_cast<OMPF::ompfBaseChunk *>(createEmitterChunk(static_cast<iNodeEmitter *>(node)));
-            break;
-
-        case iNodeType::iNodeParticleSystem:
-            nextChunk = static_cast<OMPF::ompfBaseChunk *>(createParticleSystemChunk(static_cast<iNodeParticleSystem *>(node)));
-            break;
-
-        case iNodeType::iNodeRender:
-        case iNodeType::iNodeSkyBox:
-        case iNodeType::iSkyLightNode:
-        case iNodeType::iNodeCamera:
-        case iNodeType::iCelestialNode:
-        case iNodeType::iNodeLight:
-        case iNodeType::Undefined:
-        default:
-            con_warn("can't handle this type of node");
-            callChildren = false;
-            break;
         }
-
-        if (nullptr != nextChunk)
-        {
-            _nodeToChunk[node->getID()] = nextChunk->getID();
-            _chunkToNode[nextChunk->getID()] = node->getID();
-
-            nextChunk->setName(node->getName());
-            _chunkStack.back()->insertChunk(nextChunk);
-
-            _chunkStack.push_back(nextChunk);
-        }
-
-        return callChildren;
     }
 
-    void iModelDataIOOMPF::postOrderVisit(iNodePtr node)
+    void iModelDataIOOMPF::linkChunks(OMPF::ompfBaseChunk *currentChunk)
     {
-        if (node->getType() == iNodeType::iNodeModel)
+        if (currentChunk->getType() == OMPF::OMPFChunkType::ParticleSystem)
         {
-            if (_saveMode != iSaveMode::KeepExternals)
+            OMPF::ompfParticleSystemChunk *psChunk = static_cast<OMPF::ompfParticleSystemChunk *>(currentChunk);
+            iEntityPtr psEntity = getEntityByChunkID(psChunk->getID());
+            if (psEntity != nullptr)
             {
-                return;
+                auto *psComp = psEntity->getComponent<iParticleSystemComponent>();
+                if (psComp != nullptr && psComp->getEmitter().isValid())
+                {
+                    uint32 emitterChunkID = getChunkIDByEntityID(psComp->getEmitter());
+                    psChunk->setEmitterChunkID(emitterChunkID);
+                }
             }
         }
 
-        _chunkStack.pop_back();
+        for (auto child : currentChunk->getChildren())
+        {
+            linkChunks(child);
+        }
     }
 
-    OMPF::ompfExternalReferenceChunk *iModelDataIOOMPF::createExternalReferenceChunk(iNodeModel *node)
+    OMPF::ompfTransformChunk *iModelDataIOOMPF::createTransformChunk(iTransformComponent *component)
+    {
+        OMPF::ompfTransformChunk *result = _ompf->createTransformChunk();
+        iaMatrixd matrix = component->getTransform().getMatrix();
+        result->setMatrix(matrix);
+        return result;
+    }
+
+    OMPF::ompfExternalReferenceChunk *iModelDataIOOMPF::createExternalReferenceChunk(iMeshReferenceComponent *component)
     {
         OMPF::ompfExternalReferenceChunk *result = _ompf->createExternalReferenceChunk();
-        result->setReference(iResourceManager::getInstance().getRelativePath(node->getModelName()));
+        if (component->getModel() != nullptr)
+        {
+            result->setReference(iResourceManager::getInstance().getRelativePath(component->getModel()->getSource()));
+        }
         return result;
     }
 
-    iModelDataIO *iModelDataIOOMPF::createInstance()
-    {
-        iModelDataIOOMPF *result = new iModelDataIOOMPF();
-        return static_cast<iModelDataIO *>(result);
-    }
-
-    OMPF::ompfEmitterChunk *iModelDataIOOMPF::createEmitterChunk(iNodeEmitter *node)
+    OMPF::ompfEmitterChunk *iModelDataIOOMPF::createEmitterChunk(iParticleEmitterComponent *component)
     {
         OMPF::ompfEmitterChunk *result = _ompf->createEmitterChunk();
-        result->setSize(node->getSize());
-        result->setType(static_cast<OMPF::OMPFEmitterType>(node->getEmitterType()));
+        result->setSize(component->getSize());
+        result->setType(static_cast<OMPF::OMPFEmitterType>(component->getEmitterType()));
         return result;
     }
 
-    OMPF::ompfParticleSystemChunk *iModelDataIOOMPF::createParticleSystemChunk(iNodeParticleSystem *node)
+    OMPF::ompfParticleSystemChunk *iModelDataIOOMPF::createParticleSystemChunk(iParticleSystemComponent *component)
     {
         OMPF::ompfParticleSystemChunk *result = _ompf->createParticleSystemChunk();
-        result->setMaxParticleCount(node->getMaxParticleCount());
-        result->setLoop(node->isLooped());
+        iParticleSystem &ps = component->getParticleSystem();
+        result->setMaxParticleCount(component->getMaxParticleCount());
+        result->setLoop(component->isLooped());
 
         iaKeyFrameGraphColor4f colorGradient;
-        node->getColorGradient(colorGradient);
+        ps.getColorGradient(colorGradient);
         result->setColorGradient(colorGradient);
 
         iaKeyFrameGraphf emissionGradient;
-        node->getEmissionGradient(emissionGradient);
+        ps.getEmissionGradient(emissionGradient);
         result->setEmissionGradient(emissionGradient);
 
-        result->setVortexTorque(node->getVortexTorqueMin(), node->getVortexTorqueMax());
-        result->setVortexRange(node->getVortexRangeMin(), node->getVortexRangeMax());
-        result->setVortexCheckRange(node->getVortexCheckRange());
-        result->setTextureTiling(node->getTextureColumns(), node->getTextureRows());
+        result->setVortexTorque(ps.getVortexTorqueMin(), ps.getVortexTorqueMax());
+        result->setVortexRange(ps.getVortexRangeMin(), ps.getVortexRangeMax());
+        result->setVortexCheckRange(ps.getVortexCheckRange());
+        result->setTextureTiling(ps.getTextureColumns(), ps.getTextureRows());
 
         iaKeyFrameGraphVector2f startSizeGradient;
-        node->getStartSizeGradient(startSizeGradient);
+        ps.getStartSizeGradient(startSizeGradient);
         result->setStartSizeGradient(startSizeGradient);
 
         iaKeyFrameGraphf sizeScaleGradient;
-        node->getSizeScaleGradient(sizeScaleGradient);
+        ps.getSizeScaleGradient(sizeScaleGradient);
         result->setSizeScaleGradient(sizeScaleGradient);
 
-        iaKeyFrameGraphVector2f startVisibleTimeGradient;
-        node->getStartAgeGradient(startVisibleTimeGradient);
-        result->setStartAgeGradient(startVisibleTimeGradient);
+        iaKeyFrameGraphVector2f startAgeGradient;
+        ps.getStartAgeGradient(startAgeGradient);
+        result->setStartAgeGradient(startAgeGradient);
 
         iaKeyFrameGraphVector2f orientationRateGradient;
-        node->getStartOrientationRateGradient(orientationRateGradient);
+        ps.getStartOrientationRateGradient(orientationRateGradient);
         result->setStartOrientationRateGradient(orientationRateGradient);
 
         iaKeyFrameGraphVector2f orientationGradient;
-        node->getStartOrientationGradient(orientationGradient);
+        ps.getStartOrientationGradient(orientationGradient);
         result->setStartOrientationGradient(orientationGradient);
 
         iaKeyFrameGraphVector2f liftGradient;
-        node->getStartLiftGradient(liftGradient);
+        ps.getStartLiftGradient(liftGradient);
         result->setStartLiftGradient(liftGradient);
 
         iaKeyFrameGraphVector2f velocityGradient;
-        node->getStartVelocityGradient(velocityGradient);
+        ps.getStartVelocityGradient(velocityGradient);
         result->setStartVelocityGradient(velocityGradient);
 
-        result->setVortexToParticleRate(node->getVortexToParticleRate());
-        result->setVorticityConfinement(node->getVorticityConfinement());
+        result->setVortexToParticleRate(ps.getVortexToParticleRate());
+        result->setVorticityConfinement(ps.getVorticityConfinement());
+        result->setAirDrag(ps.getAirDrag());
+        result->setPeriodTime(ps.getPeriodTime());
+        result->setVelocityOriented(ps.getVelocityOriented());
 
-        result->setAirDrag(node->getAirDrag());
-        result->setPeriodTime(node->getPeriodTime());
-        result->setVelocityOriented(node->getVelocityOriented());
-
-        uint32 materialChunkID = getMaterialChunkID(node->getMaterial()->getID());
-        result->setMaterialChunkID(materialChunkID);
+        if (component->getMaterial() != nullptr)
+        {
+            uint32 materialChunkID = getMaterialChunkID(component->getMaterial()->getID());
+            result->setMaterialChunkID(materialChunkID);
+        }
 
         return result;
     }
 
-    OMPF::ompfMeshChunk *iModelDataIOOMPF::createMeshChunk(iNodeMesh *node)
+    OMPF::ompfMeshChunk *iModelDataIOOMPF::createMeshChunk(const iMeshPtr &mesh, const iMaterialPtr &material)
     {
-        if (node == nullptr)
-        {
-            return nullptr;
-        }
-
-        const iMeshPtr &mesh = node->getMesh();
-        if (mesh == nullptr ||
-            !mesh->hasRawData())
+        if (mesh == nullptr || !mesh->hasRawData())
         {
             con_err("no mesh data to export");
             return nullptr;
@@ -630,18 +618,12 @@ namespace igor
         result->setVertexData(reinterpret_cast<char *>(vertexData), vertexDataSize);
         result->setIndexData(reinterpret_cast<char *>(indexData), indexDataSize);
 
-        uint32 materialChunkID = getMaterialChunkID(node->getMaterial()->getID());
-        result->setMaterialChunkID(materialChunkID);
+        if (material != nullptr)
+        {
+            uint32 materialChunkID = getMaterialChunkID(material->getID());
+            result->setMaterialChunkID(materialChunkID);
+        }
 
-        return result;
-    }
-
-    OMPF::ompfTransformChunk *iModelDataIOOMPF::createTransformChunk(iNodeTransform *node)
-    {
-        OMPF::ompfTransformChunk *result = _ompf->createTransformChunk();
-        iaMatrixd matrix;
-        node->getMatrix(matrix);
-        result->setMatrix(matrix);
         return result;
     }
 
@@ -655,10 +637,9 @@ namespace igor
     uint32 iModelDataIOOMPF::getMaterialChunkID(const iMaterialID &materialID)
     {
         iMaterialPtr material = iResourceManager::getInstance().getResource<iMaterial>(materialID);
-
         if (material == nullptr)
         {
-            con_err("material id \"" << materialID << "\" not found");
+            con_err("material id "" << materialID << "" not found");
             return 0;
         }
 
@@ -671,42 +652,36 @@ namespace igor
         return _materialReferencesInUse[materialID]->getID();
     }
 
-    uint32 iModelDataIOOMPF::getNodeID(uint32 chunkID)
+    iEntityPtr iModelDataIOOMPF::getEntityByChunkID(uint32 chunkID)
     {
-        uint32 result = iNode::INVALID_NODE_ID;
-        if (chunkID != 0)
+        if (chunkID == 0)
         {
-            auto iter = _chunkToNode.find(chunkID);
-            if (iter != _chunkToNode.end())
-            {
-                result = (*iter).second;
-            }
-            else
-            {
-                con_err("chunk with ID " << chunkID << " not found");
-            }
+            return nullptr;
         }
 
-        return result;
+        auto iter = _chunkToEntity.find(chunkID);
+        if (iter != _chunkToEntity.end())
+        {
+            return iter->second;
+        }
+
+        return nullptr;
     }
 
-    uint32 iModelDataIOOMPF::getChunkID(uint32 nodeID)
+    uint32 iModelDataIOOMPF::getChunkIDByEntityID(const iEntityID &entityID)
     {
-        uint32 result = 0;
-        if (nodeID != 0)
+        if (!entityID.isValid())
         {
-            auto iter = _nodeToChunk.find(nodeID);
-            if (iter != _nodeToChunk.end())
-            {
-                result = (*iter).second;
-            }
-            else
-            {
-                con_err("node with ID " << nodeID << " not found");
-            }
+            return 0;
         }
 
-        return result;
+        auto iter = _entityToChunk.find(entityID);
+        if (iter != _entityToChunk.end())
+        {
+            return iter->second;
+        }
+
+        return 0;
     }
 
     iMaterialID iModelDataIOOMPF::getMaterialID(uint32 materialChunkID)
@@ -715,10 +690,10 @@ namespace igor
 
         if (materialChunkID != 0)
         {
-            auto materiIter = _materialMapping.find(materialChunkID);
-            if (materiIter != _materialMapping.end())
+            auto iter = _materialMapping.find(materialChunkID);
+            if (iter != _materialMapping.end())
             {
-                result = materiIter->second;
+                result = iter->second;
             }
             else
             {

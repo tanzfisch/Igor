@@ -1,6 +1,8 @@
-#include "OBJ2OMPF.h"
+// Igor game engine
+// (c) Copyright 2012-2026 by Martin A. Loga
+// see copyright notice in corresponding header file
 
-#include <list>
+#include "OBJ2OMPF.h"
 
 bool OBJ2OMPF::analyzeParam(int argc, char *argv[])
 {
@@ -41,59 +43,39 @@ bool OBJ2OMPF::analyzeParam(int argc, char *argv[])
     return true;
 }
 
-void OBJ2OMPF::setMaterialRecursive(iNodePtr node, iMaterialPtr material)
-{
-    if (node->getType() == iNodeType::iNodeMesh)
-    {
-        iNodeMesh *meshNode = static_cast<iNodeMesh *>(node);
-        meshNode->setMaterial(material);
-    }
-
-    if (node->hasChildren())
-    {
-        auto children = node->getChildren();
-        auto childIter = children.begin();
-        while (childIter != children.end())
-        {
-            setMaterialRecursive((*childIter), material);
-            childIter++;
-        }
-    }
-}
-
 void OBJ2OMPF::convert(int argc, char *argv[])
 {
-    if (analyzeParam(argc, argv))
+    if (!analyzeParam(argc, argv))
     {
-        iParameters parameters({{IGOR_RESOURCE_PARAM_SOURCE, _src},
-                                {IGOR_RESOURCE_PARAM_TYPE, IGOR_RESOURCE_MODEL},
-                                {IGOR_RESOURCE_PARAM_JOIN_VERTICES, _joinVertexes},
-                                {IGOR_RESOURCE_PARAM_GENERATE, true},
-                                {IGOR_RESOURCE_PARAM_KEEP_MESH, true},
-                                {IGOR_RESOURCE_PARAM_CACHE_MODE, iResourceCacheMode::Keep}});
-        iModelPtr model = iResourceManager::getInstance().loadResource<iModel>(parameters);
-        iNodeModel *modelNode = iNodeManager::getInstance().createNode<iNodeModel>();
-        modelNode->setModel(model);
+        return;
+    }
 
-        iScenePtr scene = iSceneFactory::getInstance().createScene();
-        scene->getRoot()->insertNode(modelNode);
+    iParameters parameters({{IGOR_RESOURCE_PARAM_SOURCE, _src},
+                            {IGOR_RESOURCE_PARAM_TYPE, IGOR_RESOURCE_MODEL},
+                            {IGOR_RESOURCE_PARAM_JOIN_VERTICES, _joinVertexes},
+                            {IGOR_RESOURCE_PARAM_GENERATE, true},
+                            {IGOR_RESOURCE_PARAM_KEEP_MESH, true},
+                            {IGOR_RESOURCE_PARAM_CACHE_MODE, iResourceCacheMode::Keep}});
+    iModelPtr model = iResourceManager::getInstance().loadResource<iModel>(parameters);
+    if (model == nullptr || !model->isValid())
+    {
+        con_err("failed to load "" << _src << """);
+        return;
+    }
 
-        while (modelNode->getChild("obj_root") == nullptr)
-        {
-            iResourceManager::getInstance().flush();
-            scene->handle();
-        }
+    iEntityPtr objRoot = model->getRootEntity();
+    if (objRoot == nullptr)
+    {
+        con_err("no root entity in "" << _src << """);
+        return;
+    }
 
-        iNodePtr objRoot = modelNode->getChild("obj_root");
-        if (objRoot && objRoot->getChildren().size() == 1)
-        {
-            iModelFactory::exportToFile(_dst, (*objRoot->getChildren().begin()), iSaveMode::EmbedExternals, "ompf");
-        }
-        else
-        {
-            iModelFactory::exportToFile(_dst, objRoot, iSaveMode::EmbedExternals, "ompf");
-        }
-
-        iSceneFactory::getInstance().destroyScene(scene);
+    if (objRoot->getChildren().size() == 1)
+    {
+        iModelFactory::exportToFile(_dst, objRoot->getChildren()[0], iSaveMode::EmbedExternals, "ompf");
+    }
+    else
+    {
+        iModelFactory::exportToFile(_dst, objRoot, iSaveMode::EmbedExternals, "ompf");
     }
 }

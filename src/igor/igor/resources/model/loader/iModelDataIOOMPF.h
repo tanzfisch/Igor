@@ -7,9 +7,9 @@
 //      /\_____\\ \____ \\ \____/ \ \_\   |       | /     \
 //  ____\/_____/_\/___L\ \\/___/___\/_/____\__  _/__\__ __/________________
 //                 /\____/                   ( (       ))
-//                 \/___/  game engine        ) )     ((
+//                 \_/__/                     ) )     ((
 //                                           (_(       \)
-// (c) Copyright 2012-2026 by Martin A. Loga
+//    (c) Copyright 2012-2026 by Martin A. Loga
 //
 // This library is free software; you can redistribute it and or modify it
 // under the terms of the GNU Lesser General Public License as published by
@@ -26,18 +26,18 @@
 //
 // contact: igorgameengine@protonmail.com
 
-#ifndef __IGOR_LOADERIGOR__
-#define __IGOR_LOADERIGOR__
+#ifndef IGOR_MODEL_DATA_IO_OMPF_H
+#define IGOR_MODEL_DATA_IO_OMPF_H
 
 #include <igor/resources/model/loader/iModelDataIO.h>
 #include <igor/resources/material/iMaterial.h>
-#include <igor/scene/traversal/iNodeVisitor.h>
+#include <igor/resources/mesh/iMesh.h>
 
 #include <iaux/data/iaString.h>
 using namespace iaux;
 
-#include <map>
 #include <unordered_map>
+#include <vector>
 
 namespace OMPF
 {
@@ -46,7 +46,6 @@ namespace OMPF
     class ompfExternalReferenceChunk;
     class ompfMeshChunk;
     class ompfEmitterChunk;
-    class ompfMaterialChunk;
     class ompfMaterialReferenceChunk;
     class ompfBaseChunk;
     class ompfParticleSystemChunk;
@@ -54,26 +53,24 @@ namespace OMPF
 
 namespace igor
 {
+    class iTransformComponent;
+    class iMeshRenderComponent;
+    class iMeshReferenceComponent;
+    class iParticleEmitterComponent;
+    class iParticleSystemComponent;
 
-    class iNodeTransform;
-    class iNodeModel;
-    class iNodeMesh;
-    class iNodeEmitter;
-    class iNodeParticleSystem;
+    /*! entity-based OMPF model loader and exporter
 
-    /*! OMPF loader
-
-    Uses ompf library to load ompf models
+    Uses ompf library to load and save ompf models as entity hierarchies
     */
-    class iModelDataIOOMPF : public iModelDataIO, public iNodeVisitor
+    class iModelDataIOOMPF : public iModelDataIO
     {
-
     public:
-        /*! does nothing
+        /*! init members
          */
         iModelDataIOOMPF();
 
-        /*! does nothing
+        /*! clean up
          */
         virtual ~iModelDataIOOMPF();
 
@@ -83,185 +80,168 @@ namespace igor
         */
         static iModelDataIO *createInstance();
 
-        /*! loads or generates data based on given parameters
+        /*! loads OMPF file into a new entity scene
 
-        \param parameters key values pairs determine what to load or generate
+        \param parameters key value pairs determining what to load
+        \returns entity scene id containing imported entities or invalid id on failure
         */
-        iNodePtr importData(const iParameters &parameters) override;
+        iEntitySceneID importData(const iParameters &parameters) override;
 
-        /*! save node and underlying tree to filesystem
+        /*! saves entity and underlying hierarchy to an OMPF file
 
         \param parameters export parameters
         */
         void exportData(const iParameters &parameters) override;
 
     private:
-        /*! the ompf loader it self
+        /*! the ompf serializer instance
          */
         OMPF::OMPF *_ompf = nullptr;
 
-        /*! chunk stack used while traversing the node tree
-         */
-        std::vector<OMPF::ompfBaseChunk *> _chunkStack;
-
         /*! mode to use while exporting model data
          */
-        iSaveMode _saveMode;
+        iSaveMode _saveMode = iSaveMode::KeepExternals;
 
         /*! file name in use while exporting
-
-        needed to create relative paths to referenced resources
-        */
+         */
         iaString _filename;
 
-        /*! maps chunk material id to material id
+        /*! maps chunk material id to material resource id
          */
         std::unordered_map<uint32, iMaterialID> _materialMapping;
 
-        /*! maps chunk id to node id
+        /*! maps ompf chunk id to imported or exported entity
          */
-        std::map<uint32, uint32> _chunkToNode;
+        std::unordered_map<uint32, iEntityPtr> _chunkToEntity;
 
-        /*! maps node id to chunk id
+        /*! maps entity id to ompf chunk id
          */
-        std::map<uint32, uint32> _nodeToChunk;
+        std::unordered_map<iEntityID, uint32> _entityToChunk;
 
-        /*! map of reference materials in use
+        /*! map of reference materials in use during export
          */
         std::unordered_map<iMaterialID, OMPF::ompfMaterialReferenceChunk *> _materialReferencesInUse;
 
-        /*! additional input parameter
-        */
+        /*! additional input parameters
+         */
         iParameters _parameters;
 
-        /*! handles start of traversal
-         */
-        virtual void preTraverse();
-
-        /*! creates materials based on what ompf delivered
+        /*! creates materials based on ompf material reference chunks
          */
         void createMaterials();
 
-        /*! creates material
+        /*! creates material from a material reference chunk
 
-        \param materialReferenceChunk the data to create the material with
+        \param materialReferenceChunk the chunk to load material from
         */
         void createMaterial(OMPF::ompfMaterialReferenceChunk *materialReferenceChunk);
 
-        /*! generates ompf chunks for every node
+        /*! recursively builds entity hierarchy from ompf chunks
 
-        handles node stack
-
-        \param node current node
+        \param scene destination entity scene
+        \param parent parent entity or nullptr for root
+        \param currentChunk current ompf chunk
+        \returns created entity
         */
-        bool preOrderVisit(iNodePtr node, iNodePtr nextSibling) override;
+        iEntityPtr createEntityTree(iEntityScenePtr scene, iEntityPtr parent, OMPF::ompfBaseChunk *currentChunk);
 
-        /*! handles node stack
-         */
-        void postOrderVisit(iNodePtr node) override;
+        /*! populates mesh render component on entity from mesh chunk
 
-        /*! handles end of traversal
-         */
-        void postTraverse() override;
+        \param entity destination entity
+        \param chunk source mesh chunk
+        */
+        void populateMeshEntity(iEntityPtr entity, OMPF::ompfBaseChunk *chunk);
 
-        /*! creates a model data tree out of ompf chunks
+        /*! populates particle system component on entity from particle system chunk
 
-        \param parent current model data node
+        \param entity destination entity
+        \param chunk source particle system chunk
+        */
+        void populateParticleSystemEntity(iEntityPtr entity, OMPF::ompfBaseChunk *chunk);
+
+        /*! links entity cross-references after import (e.g. particle system to emitter)
+
         \param currentChunk current ompf chunk
         */
-        iNodePtr createNodeTree(iNodePtr parent, OMPF::ompfBaseChunk *currentChunk);
+        void linkEntities(OMPF::ompfBaseChunk *currentChunk);
 
-        /*! creates mesh node from chunk
+        /*! recursively exports entity hierarchy into ompf chunks
 
-        \param chunk the chunk to create a mesh node from
-        \returns mesh node
+        \param entity current entity to export
+        \param parentChunk parent ompf chunk
         */
-        iNodePtr createMeshNode(OMPF::ompfBaseChunk *chunk);
+        void exportEntityTree(iEntityPtr entity, OMPF::ompfBaseChunk *parentChunk);
 
-        /*! creates particle system node from chunk
+        /*! links chunk cross-references after export (e.g. particle system to emitter)
 
-        \param chunk the chunk to create a particle system from
-        \returns particle system node
-        */
-        iNodePtr createParticleSystem(OMPF::ompfBaseChunk *chunk);
-
-        /*! creates transform chunk
-
-        \param node the node the chunk is created from
-        */
-        OMPF::ompfTransformChunk *createTransformChunk(iNodeTransform *node);
-
-        /*! creates external reference chunk
-
-        \param node the node the chunk is created from
-        */
-        OMPF::ompfExternalReferenceChunk *createExternalReferenceChunk(iNodeModel *node);
-
-        /*! creates mesh chunk
-
-        \param node the node the chunk is created from
-        */
-        OMPF::ompfMeshChunk *createMeshChunk(iNodeMesh *node);
-
-        /*! creates emitter chunk
-
-        \param node the node the chunk is created from
-        */
-        OMPF::ompfEmitterChunk *createEmitterChunk(iNodeEmitter *node);
-
-        /*! creates particle system chunk
-
-        \param node the node the chunk is created from
-        */
-        OMPF::ompfParticleSystemChunk *createParticleSystemChunk(iNodeParticleSystem *node);
-
-        /*! creates material reference chunk from given igor material
-
-        \param material the igor material
-        */
-        OMPF::ompfMaterialReferenceChunk *createMaterialReferenceChunk(iMaterialPtr material);
-
-        /*! \returns material chunk id for given material id
-
-        \param materialID the igor material id
-        */
-        uint32 getMaterialChunkID(const iMaterialID &materialID);
-
-        /*! \returns igor material ID
-
-        \param materialChunkID material chunk id
-        */
-        iMaterialID getMaterialID(uint32 materialChunkID);
-
-        /*! \returns node id based on chunk id
-
-        \param chunkID the chunk id
-        */
-        uint32 getNodeID(uint32 chunkID);
-
-        /*! \returns chunk id based on node id
-
-        \param nodeID the node id
-        */
-        uint32 getChunkID(uint32 nodeID);
-
-        /*! post chunk creation step that links chunk IDs with each other
-
-        \param currentChunk current chunk to process
+        \param currentChunk current ompf chunk
         */
         void linkChunks(OMPF::ompfBaseChunk *currentChunk);
 
-        /*! post node creation step that links node IDs with each other
+        /*! creates transform chunk from transform component
 
-        \param currentChunk current chunk to process
+        \param component source transform component
+        \returns created transform chunk
         */
-        void linkNodes(OMPF::ompfBaseChunk *currentChunk);
+        OMPF::ompfTransformChunk *createTransformChunk(iTransformComponent *component);
 
-        /*! clears internal material list
+        /*! creates external reference chunk from mesh reference component
+
+        \param component source mesh reference component
+        \returns created external reference chunk
+        */
+        OMPF::ompfExternalReferenceChunk *createExternalReferenceChunk(iMeshReferenceComponent *component);
+
+        /*! creates mesh chunk from mesh and material
+
+        \param mesh source mesh
+        \param material source material
+        \returns created mesh chunk or nullptr if mesh has no raw data
+        */
+        OMPF::ompfMeshChunk *createMeshChunk(const iMeshPtr &mesh, const iMaterialPtr &material);
+
+        /*! creates emitter chunk from particle emitter component
+
+        \param component source particle emitter component
+        \returns created emitter chunk
+        */
+        OMPF::ompfEmitterChunk *createEmitterChunk(iParticleEmitterComponent *component);
+
+        /*! creates particle system chunk from particle system component
+
+        \param component source particle system component
+        \returns created particle system chunk
+        */
+        OMPF::ompfParticleSystemChunk *createParticleSystemChunk(iParticleSystemComponent *component);
+
+        /*! creates material reference chunk
+
+        \param material source material
+        \returns created material reference chunk
+        */
+        OMPF::ompfMaterialReferenceChunk *createMaterialReferenceChunk(iMaterialPtr material);
+
+        /*! \returns material chunk id for given material resource id
+         */
+        uint32 getMaterialChunkID(const iMaterialID &materialID);
+
+        /*! \returns material resource id for given material chunk id
+         */
+        iMaterialID getMaterialID(uint32 materialChunkID);
+
+        /*! \returns entity for given chunk id or nullptr
+         */
+        iEntityPtr getEntityByChunkID(uint32 chunkID);
+
+        /*! \returns chunk id for given entity id or 0
+         */
+        uint32 getChunkIDByEntityID(const iEntityID &entityID);
+
+        /*! clears material cache
          */
         void clearMaterials();
     };
 
 } // namespace igor
 
-#endif
+#endif // IGOR_MODEL_DATA_IO_OMPF_H

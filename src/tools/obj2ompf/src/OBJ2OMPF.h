@@ -36,23 +36,21 @@ using namespace igor;
  */
 class OBJ2OMPF
 {
-
 public:
-    /*! converts obj (wavefront) file in to an ompf file
+    /*! converts obj (wavefront) file into an ompf file
 
-    \param src source model expected to be an wavefront file
-    \param dst destination file expected to have ompf as file extension
+    \param argc argument count
+    \param argv argument values
     */
     void convert(int argc, char *argv[]);
 
 private:
-    /*! sets the same material on all mesh nodes recursively
+    /*! parses command line arguments
 
-    \param node the current node
-    \param material the material to set
+    \param argc argument count
+    \param argv argument values
+    \returns true if arguments are valid
     */
-    void setMaterialRecursive(iNodePtr node, iMaterialPtr material);
-
     bool analyzeParam(int argc, char *argv[]);
 
     /*! if true vertices will be joined

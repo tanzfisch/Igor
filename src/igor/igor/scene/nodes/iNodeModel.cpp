@@ -154,7 +154,7 @@ namespace igor
 
         if (_model->isValid())
         {
-            insertNode(_model->getNodeCopy());
+            (void)_model;
 
             if (_material != nullptr)
             {
@@ -199,7 +199,7 @@ namespace igor
                 {
                     customInfo += L"true";
                     customInfo += L" nodeID:";
-                    customInfo += iaString::toString(_model->getNode()->getID());
+                    customInfo += iaString("0");
                 }
                 else
                 {

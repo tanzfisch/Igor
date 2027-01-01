@@ -218,7 +218,7 @@ void AssetBrowser::onUpdateGridView()
         if (model->isValid())
         {
             std::vector<iaString> meshPaths;
-            findMeshPaths(model->getNode(), "", meshPaths);
+            model->findMeshPaths(meshPaths);
 
             for (const auto &path : meshPaths)
             {

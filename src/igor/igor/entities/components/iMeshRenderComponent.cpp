@@ -5,6 +5,7 @@
 #include <igor/entities/components/iMeshRenderComponent.h>
 
 #include <igor/entities/components/iMeshReferenceComponent.h>
+#include <igor/entities/components/iTransformComponent.h>
 #include <igor/resources/iResourceManager.h>
 
 #include <stack>
@@ -58,18 +59,32 @@ namespace igor
         increaseVersion();
     }
 
-    void iMeshRenderComponent::findAndAddMeshs(iNodePtr node)
+    void iMeshRenderComponent::findAndAddMeshes(iEntityPtr entity, const iaMatrixd &parentMatrix)
     {
-        if (node->getType() == iNodeType::iNodeMesh)
+        if (entity == nullptr)
         {
-            iNodeMeshPtr meshNode = static_cast<iNodeMeshPtr>(node);
-            _meshReferences.emplace_back(meshNode->getMesh(), meshNode->getMaterial(), meshNode->getWorldMatrix());
+            return;
         }
 
-        const auto &children = node->getChildren();
-        for (const auto child : children)
+        iaMatrixd worldMatrix = parentMatrix;
+        if (auto *transform = entity->getComponent<iTransformComponent>())
         {
-            findAndAddMeshs(child);
+            worldMatrix *= transform->getTransform().getMatrix();
+        }
+
+        if (auto *meshComp = entity->getComponent<iMeshRenderComponent>())
+        {
+            for (const auto &ref : meshComp->getMeshReferences())
+            {
+                iaMatrixd offset = worldMatrix;
+                offset *= ref._offset;
+                _meshReferences.emplace_back(ref._mesh, ref._material, offset);
+            }
+        }
+
+        for (const auto child : entity->getChildren())
+        {
+            findAndAddMeshes(child, worldMatrix);
         }
 
         increaseVersion();
@@ -99,12 +114,16 @@ namespace igor
         }
 
         auto model = reference->getModel();
-        iNodePtr node = model->getNode();
+        iEntityPtr root = model->getRootEntity();
+        if (root == nullptr)
+        {
+            return false;
+        }
 
         const auto &meshPaths = reference->getMeshPaths();
         if (meshPaths.empty())
         {
-            findAndAddMeshs(node);
+            findAndAddMeshes(root, iaMatrixd());
         }
         else
         {
@@ -115,34 +134,60 @@ namespace igor
 
                 if (tokens.empty())
                 {
-                    con_err("invalid mesh path \"" << meshPath << "\"");
+                    con_err("invalid mesh path "" << meshPath << """);
                     continue;
                 }
 
-                if (node->getName() != *tokens.begin())
+                if (root->getName() != tokens[0])
                 {
                     continue;
+                }
+
+                iEntityPtr current = root;
+                iaMatrixd worldMatrix;
+                if (auto *rootTransform = current->getComponent<iTransformComponent>())
+                {
+                    worldMatrix *= rootTransform->getTransform().getMatrix();
                 }
 
                 bool fail = false;
-                for (int i = 1; i < tokens.size(); ++i)
+                for (size_t i = 1; i < tokens.size(); ++i)
                 {
-                    node = node->getChild(tokens[i]);
+                    iEntityPtr next = nullptr;
+                    for (const auto child : current->getChildren())
+                    {
+                        if (child->getName() == tokens[i])
+                        {
+                            next = child;
+                            break;
+                        }
+                    }
 
-                    if (node == nullptr)
+                    if (next == nullptr)
                     {
                         fail = true;
+                        break;
+                    }
+
+                    current = next;
+                    if (auto *transform = current->getComponent<iTransformComponent>())
+                    {
+                        worldMatrix *= transform->getTransform().getMatrix();
                     }
                 }
 
-                if (fail ||
-                    node->getType() != iNodeType::iNodeMesh)
+                auto *meshComp = (!fail && current != nullptr) ? current->getComponent<iMeshRenderComponent>() : nullptr;
+                if (meshComp == nullptr)
                 {
                     continue;
                 }
 
-                iNodeMeshPtr meshNode = static_cast<iNodeMeshPtr>(node);
-                _meshReferences.emplace_back(meshNode->getMesh(), meshNode->getMaterial(), meshNode->getWorldMatrix());
+                for (const auto &ref : meshComp->getMeshReferences())
+                {
+                    iaMatrixd offset = worldMatrix;
+                    offset *= ref._offset;
+                    _meshReferences.emplace_back(ref._mesh, ref._material, offset);
+                }
             }
         }
 

@@ -138,6 +138,22 @@
 #include <igor/entities/components/iGlobalBoundaryComponent.h>
 #include <igor/entities/components/iUserDataComponent.h>
 #include <igor/entities/components/iVoxelTerrainComponent.h>
+#include <igor/entities/components/iSkyBoxComponent.h>
+#include <igor/entities/components/iLODSwitchComponent.h>
+#include <igor/entities/components/iLODTriggerComponent.h>
+#include <igor/entities/components/iAudioSourceComponent.h>
+#include <igor/entities/components/iAudioListenerComponent.h>
+#include <igor/entities/components/iParticleEmitterComponent.h>
+#include <igor/entities/components/iParticleSystemComponent.h>
+#include <igor/entities/components/iPhysicsBodyComponent.h>
+#include <igor/entities/components/iWaterComponent.h>
+#include <igor/entities/systems/iSkyBoxSystem.h>
+#include <igor/entities/systems/iLODSystem.h>
+#include <igor/entities/systems/iAudioSystem.h>
+#include <igor/entities/systems/iParticleSimulationSystem.h>
+#include <igor/entities/systems/iParticleRenderSystem.h>
+#include <igor/entities/systems/iPhysicsSystem.h>
+#include <igor/entities/systems/iWaterSystem.h>
 #include <igor/entities/systems/iVoxelTerrainSystem.h>
 
 #include <igor/entities/traversal/iEntityToItemTraverser.h>

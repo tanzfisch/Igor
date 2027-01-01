@@ -39,6 +39,7 @@ const iaString IGOR_RESOURCE_PARAM_CACHE_MODE = "cacheMode";
 const iaString IGOR_RESOURCE_PARAM_PIXMAP = "pixmap";
 const iaString IGOR_RESOURCE_PARAM_SOURCE = "source";
 const iaString IGOR_RESOURCE_PARAM_NODE = "node";
+    const iaString IGOR_RESOURCE_PARAM_ENTITY = "entity";
 const iaString IGOR_RESOURCE_PARAM_EXPORT_MODE = "exportMode";
 const iaString IGOR_RESOURCE_PARAM_JOIN_VERTICES = "joinVertices";
 const iaString IGOR_RESOURCE_PARAM_SUB_TYPE = "subType";
