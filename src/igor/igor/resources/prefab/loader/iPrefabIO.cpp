@@ -28,6 +28,8 @@
 #include <igor/entities/components/iLODTriggerComponent.h>
 #include <igor/entities/components/iAudioSourceComponent.h>
 #include <igor/entities/components/iAudioListenerComponent.h>
+#include <igor/entities/components/iParticleEmitterComponent.h>
+#include <igor/entities/components/iParticleSystemComponent.h>
 
 #include <fstream>
 
@@ -1007,6 +1009,66 @@ namespace igor
         componentJson["activeListener"] = component->isActiveListener();
     }
 
+    static void readParticleEmitter(iEntityPtr entity, const json &componentJson)
+    {
+        auto component = new iParticleEmitterComponent();
+        if (componentJson.contains("emitterType"))
+        {
+            component->setEmitterType(static_cast<iEmitterType>(componentJson["emitterType"].get<int32>()));
+        }
+        if (componentJson.contains("size"))
+        {
+            component->setSize(componentJson["size"].get<float32>());
+        }
+        entity->addComponent(component);
+    }
+
+    static void writeParticleEmitter(json &componentJson, iParticleEmitterComponentPtr component)
+    {
+        componentJson["emitterType"] = static_cast<int32>(component->getEmitterType());
+        componentJson["size"] = component->getSize();
+    }
+
+    static void readParticleSystem(iEntityPtr entity, const json &componentJson)
+    {
+        auto component = new iParticleSystemComponent();
+        if (componentJson.contains("emitter"))
+        {
+            component->setEmitter(componentJson["emitter"].get<iaUUID>());
+        }
+        if (componentJson.contains("maxParticleCount"))
+        {
+            component->setMaxParticleCount(componentJson["maxParticleCount"].get<uint16>());
+        }
+        if (componentJson.contains("loop"))
+        {
+            component->setLoop(componentJson["loop"].get<bool>());
+        }
+        if (componentJson.contains("material"))
+        {
+            const iResourceID matID = componentJson["material"].get<iResourceID>();
+            if (matID.isValid())
+            {
+                component->setMaterial(iResourceManager::getInstance().loadResource<iMaterial>(matID));
+            }
+        }
+        entity->addComponent(component);
+    }
+
+    static void writeParticleSystem(json &componentJson, iParticleSystemComponentPtr component)
+    {
+        if (component->getEmitter().isValid())
+        {
+            componentJson["emitter"] = component->getEmitter();
+        }
+        componentJson["maxParticleCount"] = component->getMaxParticleCount();
+        componentJson["loop"] = component->isLooped();
+        if (component->getMaterial() != nullptr && component->getMaterial()->getID().isValid())
+        {
+            componentJson["material"] = component->getMaterial()->getID();
+        }
+    }
+
     void iPrefabIO::connectEntity(iEntityScenePtr scene, const json &entityJson)
     {
         if (!entityJson.contains("parent"))
@@ -1041,7 +1103,9 @@ namespace igor
             {"lodSwitch", readLODSwitch},
             {"lodTrigger", readLODTrigger},
             {"audioSource", readAudioSource},
-            {"audioListener", readAudioListener}};
+            {"audioListener", readAudioListener},
+            {"particleEmitter", readParticleEmitter},
+            {"particleSystem", readParticleSystem}};
 
         const iaString entityName = entityJson["name"].get<iaString>();
         const iEntityID entityID = entityJson["id"].get<iaUUID>();
@@ -1239,6 +1303,26 @@ namespace igor
                 json componentJson;
                 componentJson["componentType"] = "audioListener";
                 writeAudioListener(componentJson, audioListener);
+                componentsJson.push_back(componentJson);
+                continue;
+            }
+
+            iParticleEmitterComponentPtr particleEmitter = dynamic_cast<iParticleEmitterComponentPtr>(component);
+            if (particleEmitter != nullptr)
+            {
+                json componentJson;
+                componentJson["componentType"] = "particleEmitter";
+                writeParticleEmitter(componentJson, particleEmitter);
+                componentsJson.push_back(componentJson);
+                continue;
+            }
+
+            iParticleSystemComponentPtr particleSystem = dynamic_cast<iParticleSystemComponentPtr>(component);
+            if (particleSystem != nullptr)
+            {
+                json componentJson;
+                componentJson["componentType"] = "particleSystem";
+                writeParticleSystem(componentJson, particleSystem);
                 componentsJson.push_back(componentJson);
                 continue;
             }
