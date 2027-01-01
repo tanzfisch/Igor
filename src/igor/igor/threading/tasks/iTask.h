@@ -33,6 +33,8 @@
 #include <igor/physics/iPhysicsWorld.h>
 
 #include <iaux/system/iaMutex.h>
+
+#include <atomic>
 using namespace iaux;
 
 namespace igor
@@ -161,11 +163,11 @@ namespace igor
 
         zero is highest priority
         */
-        uint32 _priority = TASK_PRIORITY_DEFAULT;
+        std::atomic<uint32> _priority{TASK_PRIORITY_DEFAULT};
 
         /*! true: task is a repeating task; false: task will only be run once
         */
-        bool _isRepeating = false;
+        std::atomic<bool> _isRepeating{false};
 
         /*! optional pointer to window. only used by tasks that need the render context
         */
@@ -177,7 +179,7 @@ namespace igor
 
         /*! true: task is currently running
         */
-        bool _isRunning = true;
+        std::atomic<bool> _isRunning{true};
 
         /*! secure the task id generation
         */

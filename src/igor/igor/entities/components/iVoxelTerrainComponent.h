@@ -33,6 +33,7 @@
 #include <igor/entities/iEntity.h>
 #include <igor/resources/material/iMaterial.h>
 #include <igor/terrain/data/iVoxelBlock.h>
+#include <igor/terrain/iVoxelTerrainGenerator.h>
 #include <igor/terrain/operations/iVoxelOperation.h>
 #include <igor/terrain/tasks/iTaskGenerateVoxels.h>
 #include <igor/terrain/tasks/iTaskPropsOnVoxels.h>
@@ -48,6 +49,13 @@ using namespace iaux;
 
 namespace igor
 {
+    /*! texturing mode for voxel terrain
+    */
+    enum class iVoxelTerrainTexturingMode
+    {
+        Triplanar //!< triplanar mapping with one texture per projection (top, sides, bottom on units 0-2)
+    };
+
     /*! voxel terrain component
 
     Holds voxel terrain configuration, generator delegates, block hierarchy state,
@@ -62,6 +70,11 @@ namespace igor
         class iVectorHasher
         {
         public:
+            /*! calculates the hash of a voxel block address
+
+            \param key the voxel block address
+            \returns hash value of the address
+            */
             size_t operator()(iaVector3I const &key) const
             {
                 return (key._x << 1) ^ (key._y << 2) ^ (key._z << 3);
@@ -73,6 +86,12 @@ namespace igor
         class iVectorEqualFn
         {
         public:
+            /*! compares two voxel block addresses
+
+            \param t1 first voxel block address
+            \param t2 second voxel block address
+            \returns true if both addresses are equal
+            */
             bool operator()(iaVector3I const &t1, iaVector3I const &t2) const
             {
                 return t1 == t2;
@@ -88,7 +107,27 @@ namespace igor
         */
         static constexpr int32 VOXEL_BLOCK_OVERLAP = iVoxelBlock::VOXEL_BLOCK_OVERLAP;
 
-        /*! default ctor
+        /*! minimum supported number of LOD levels
+        */
+        static constexpr uint32 MIN_LOD_COUNT = 2;
+
+        /*! maximum supported number of LOD levels
+        */
+        static constexpr uint32 MAX_LOD_COUNT = 11;
+
+        /*! number of texture layers used by the three-textures mode
+        */
+        static constexpr uint32 LAYER_TEXTURE_COUNT = 3;
+
+        /*! largest per-axis discovery boundary (in lowest-LOD blocks) used for unbounded/infinite terrain
+
+        In iVoxelTerrainSystem, finite terrains use block coordinates [0, maxDiscoveryBoundaries) and infinite terrains use [-maxDiscoveryBoundaries, maxDiscoveryBoundaries); block coordinates are
+        multiplied by 2^(lowestLOD - lod) <= 1024 during neighbour checks, so 100000 stays well below
+        int64 overflow while covering ~3.28 billion voxels per axis at MAX_LOD_COUNT.
+        */
+        static constexpr int64 INFINITE_DISCOVERY_BOUNDARY = 100000;
+
+        /*! default ctor (uses built-in Perlin noise terrain generator)
         */
         iVoxelTerrainComponent();
 
@@ -118,6 +157,14 @@ namespace igor
         */
         static const iaString &getTypeName();
 
+        /*! \returns display name of component
+        */
+        static const iaString &getDisplayName();
+
+        /*! \returns category of component for use in UI
+         */
+        static const iaString &getCategory();
+
         /*! sets observer entity to track for LOD discovery and transitions
 
         \param observerID the observer entity id (e.g. camera or player)
@@ -137,6 +184,35 @@ namespace igor
         /*! \returns terrain material
         */
         iMaterialPtr getMaterial() const;
+
+        /*! sets the texturing mode
+
+        Takes effect after reset() or component load.
+
+        \param mode the texturing mode to use
+        */
+        void setTexturingMode(iVoxelTerrainTexturingMode mode);
+
+        /*! \returns the current texturing mode
+        */
+        iVoxelTerrainTexturingMode getTexturingMode() const;
+
+        /*! sets the texture resource ID for a terrain layer
+
+        In Triplanar mode, layers 0, 1, and 2 map to texture units 0 (top), 1 (sides), and 2 (bottom).
+        Pass an invalid iResourceID to clear the override and fall back to the material's own texture or white.
+        Takes effect after reset() or component load.
+
+        \param layer layer index in [0, LAYER_TEXTURE_COUNT)
+        \param textureID resource ID of the texture, or invalid to clear
+        */
+        void setLayerTexture(uint32 layer, const iResourceID &textureID);
+
+        /*! \returns the texture resource ID for a terrain layer, or invalid if unset or out of range
+
+        \param layer layer index in [0, LAYER_TEXTURE_COUNT)
+        */
+        const iResourceID &getLayerTexture(uint32 layer) const;
 
         /*! sets physics material ID
 
@@ -158,6 +234,15 @@ namespace igor
         */
         const iVoxelTerrainGenerateDelegate &getGenerateVoxelsDelegate() const;
 
+        /*! \returns the built-in terrain generator
+
+        The default constructed component generates its terrain with this generator.
+        After changing the generator's settings call reset() to regenerate the terrain.
+        Until then worker threads keep using the previous settings.
+        Use setGenerateVoxelsDelegate() to generate the terrain with a custom delegate instead.
+        */
+        const iVoxelTerrainGeneratorPtr &getTerrainGenerator() const;
+
         /*! sets props placement delegate
 
         \param delegate the delegate called on the main thread when a LOD 0 block is ready
@@ -167,6 +252,12 @@ namespace igor
         /*! \returns props placement delegate
         */
         const iVoxelTerrainPlacePropsDelegate &getPlacePropsDelegate() const;
+
+        /*! sets number of LOD levels and resets generated terrain blocks
+
+        \param lodCount number of LOD levels, allowed range is MIN_LOD_COUNT to MAX_LOD_COUNT (2-11)
+        */
+        void setLODCount(uint32 lodCount);
 
         /*! \returns number of LOD levels
         */
@@ -185,9 +276,38 @@ namespace igor
         */
         uint32 getLODRingRadius() const;
 
+        /*! sets the per-axis distance around the observer in which terrain blocks are streamed
+
+        The distance is measured in lowest-LOD blocks. A small Y value reduces the amount of streamed terrain
+        for mostly flat worlds; the number of top-level blocks grows with the product of the three axes.
+        Each axis is clamped to the range [1, INFINITE_DISCOVERY_BOUNDARY]. Finite terrains additionally clamp
+        discovery to their boundaries. Takes effect on the next update.
+
+        \param discoveryDistance minimum 1 per axis
+        */
+        void setDiscoveryDistance(const iaVector3I &discoveryDistance);
+
+        /*! \returns the per-axis discovery distance around the observer in lowest-LOD blocks
+
+        Defaults to (4, 4, 4). Until setDiscoveryDistance is called, all axes use the LOD ring radius plus 3.
+        */
+        const iaVector3I &getDiscoveryDistance() const;
+
+        /*! sets discovery boundaries in lowest-LOD block coordinates and resets generated terrain blocks
+
+        \param maxDiscoveryBoundaries positive per-axis discovery limit in lowest-LOD blocks
+        */
+        void setMaxDiscoveryBoundaries(const iaVector3I &maxDiscoveryBoundaries);
+
         /*! \returns discovery boundaries in lowest-LOD block coordinates
         */
         const iaVector3I &getMaxDiscoveryBoundaries() const;
+
+        /*! \returns true if the given entity ID is a runtime-generated voxel block entity owned by this terrain
+
+        \param entityID the entity ID to check
+        */
+        bool isBlockEntity(const iEntityID &entityID) const;
 
         /*! modifies voxel data by manipulating a box area
 
@@ -259,6 +379,21 @@ namespace igor
         */
         float64 getVoxelSize() const;
 
+        /*! calculates the world bounding sphere of the terrain
+
+        If the discovery boundaries are finite, the bounds cover the whole discovery area:
+        from the terrain origin to maxDiscoveryBoundaries lowest-LOD blocks along each axis.
+        The lowest-LOD block size is VOXEL_BLOCK_SIZE * 2^lowestLOD voxels, scaled by the voxel size.
+        The terrain origin is the entity position, or the nearest parent transform if the entity has none.
+
+        If the discovery boundaries are infinite (every axis at least INFINITE_DISCOVERY_BOUNDARY),
+        the bounds are the union of the currently existing blocks instead.
+
+        \param[out] sphere the world bounding sphere
+        \returns true if bounds were calculated, false if the terrain has no entity or an infinite terrain has no blocks yet
+        */
+        bool getWorldBounds(iaSphered &sphere) const;
+
         /*! \returns a set of info strings
         */
         std::vector<iaString> getInfo() const override;
@@ -272,9 +407,13 @@ namespace igor
         */
         uint32 _lowestLOD = 10;
 
-        /*! voxel block discovery distance in blocks
+        /*! voxel block discovery distance in lowest-LOD blocks per axis
         */
-        int64 _voxelBlockDiscoveryDistance = 6;
+        iaVector3I _voxelBlockDiscoveryDistance = iaVector3I(4, 4, 4);
+
+        /*! true if the discovery distance was set explicitly and no longer follows the LOD ring radius
+        */
+        bool _customDiscoveryDistance = false;
 
         /*! radius R of the clipmap rings in blocks of each LOD
         */
@@ -287,6 +426,14 @@ namespace igor
         /*! terrain material
         */
         iMaterialPtr _material;
+
+        /*! texturing mode
+        */
+        iVoxelTerrainTexturingMode _texturingMode = iVoxelTerrainTexturingMode::Triplanar;
+
+        /*! per-layer texture resource IDs for texturing modes that assign layer textures
+        */
+        iResourceID _layerTextures[LAYER_TEXTURE_COUNT] = {iResourceID::getInvalid(), iResourceID::getInvalid(), iResourceID::getInvalid()};
 
         /*! iso level used by contouring cubes in rescaled density space (0.0-1.0)
         */
@@ -309,6 +456,16 @@ namespace igor
         /*! voxel operations queue mutex
         */
         iaMutex _operationsQueueMutex;
+
+        /*! built-in terrain generator
+        */
+        iVoxelTerrainGeneratorPtr _terrainGenerator;
+
+        /*! snapshot of the built-in terrain generator used by worker threads
+
+        This instance is not changed after it was created.
+        */
+        iVoxelTerrainGeneratorPtr _activeTerrainGenerator;
 
         /*! delegate registered by application to generate voxel data
         */
@@ -341,6 +498,26 @@ namespace igor
         /*! dirty flag indicating rediscovery is needed
         */
         bool _dirtyDiscovery = true;
+
+        /*! creates the built-in terrain generator and its snapshot
+        */
+        void initTerrainGenerator();
+
+        /*! \returns true if the current voxel generation delegate uses the built-in terrain generator
+        */
+        bool usesBuiltInTerrainGenerator() const;
+
+        /*! takes a new snapshot of the built-in terrain generator and binds it if the built-in generator is in use
+        */
+        void applyTerrainGeneratorChanges();
+
+        /*! creates the fallback generated terrain material if the terrain shader is available
+        */
+        void createDefaultMaterial();
+
+        /*! applies the current texturing mode and layer textures to the terrain material
+        */
+        void applyTexturing();
 
         /*! initializes internal block maps
         */

@@ -91,6 +91,22 @@ namespace igor
          */
         bool isBoundingBoxVisible() const;
 
+        /*! defines if the octree is shown or not
+
+        \param octree if true octree is shown
+        */
+        void setOctreeVisible(bool octree = true);
+
+        /*! \returns true if octree is shown
+         */
+        bool isOctreeVisible() const;
+
+        /*! renders the given octree
+
+        \param octree the octree to render
+        */
+        void renderOctree(const iOctreed &octree);
+
     private: 
 
         /*! current frustum
@@ -139,7 +155,17 @@ namespace igor
 
         /*! flag if bounding boxes are drawn
          */
-        bool _showBoundingBoxes = false;        
+        bool _showBoundingBoxes = false;
+
+        /*! flag if octree is drawn
+         */
+        bool _showOctree = false;
+
+        /*! recursively draws octree nodes
+
+        \param node the current octree node
+        */
+        void renderOctreeNode(const std::shared_ptr<iOctreed::iOctreeNode> &node);        
 
         /*! renders all mesh material groups
          */

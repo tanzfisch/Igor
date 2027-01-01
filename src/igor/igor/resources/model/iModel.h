@@ -7,9 +7,9 @@
 //      /\_____\\ \____ \\ \____/ \ \_\   |       | /     \
 //  ____\/_____/_\/___L\ \\/___/___\/_/____\__  _/__\__ __/________________
 //                 /\____/                   ( (       ))
-//                 \/___/  game engine        ) )     ((
+//                 \_/__/                     ) )     ((
 //                                           (_(       \)
-// (c) Copyright 2012-2026 by Martin A. Loga
+//    (c) Copyright 2012-2026 by Martin A. Loga
 //
 // This library is free software; you can redistribute it and or modify it
 // under the terms of the GNU Lesser General Public License as published by
@@ -26,22 +26,24 @@
 //
 // contact: igorgameengine@protonmail.com
 
-#ifndef __IGOR_MODEL__
-#define __IGOR_MODEL__
+#ifndef IGOR_MODEL_H
+#define IGOR_MODEL_H
 
 #include <igor/resources/iResource.h>
-#include <igor/scene/nodes/iNode.h>
+#include <igor/entities/iEntityScene.h>
 
 #include <iaux/data/iaString.h>
 using namespace iaux;
 
+#include <vector>
+
 namespace igor
 {
-    /*! represents model data loaded or generated
+    /*! represents model data loaded or generated as an entity hierarchy
 
     available parameters:
 
-    - inherits all parameters from iResource    
+    - inherits all parameters from iResource
     - subType: type of loader/generator used to load/generate model
     */
     class IGOR_API iModel : public iResource
@@ -50,24 +52,42 @@ namespace igor
         friend class iModelDeleter;
 
     public:
-        /*! \returns copy to node tree data
-        */
-        iNodePtr getNodeCopy();
+        /*! \returns entity scene id holding this model's entity hierarchy
+         */
+        iEntitySceneID getSceneID() const;
 
-        /*! \returns pointer to node tree data
+        /*! \returns entity scene pointer holding this model's entity hierarchy
+         */
+        iEntityScenePtr getScene() const;
 
-        only use this if you know what you are doing
+        /*! \returns root entity of this model or nullptr if not loaded
+         */
+        iEntityPtr getRootEntity() const;
+
+        /*! collects slash-separated paths to all entities containing meshes
+
+        \param[out] meshPaths destination vector of mesh entity paths
         */
-        iNodePtr getNode();
+        void findMeshPaths(std::vector<iaString> &meshPaths) const;
 
     private:
-        /*! node data
-		*/
-        iNodePtr _node = nullptr;
+        /*! entity scene id holding model entities
+         */
+        iEntitySceneID _sceneID = iEntitySceneID::getInvalid();
 
-        /*! set node
-		*/
-        void setNode(iNodePtr node);
+        /*! sets the entity scene id
+
+        \param sceneID the entity scene id
+        */
+        void setSceneID(const iEntitySceneID &sceneID);
+
+        /*! recursively collects mesh entity paths
+
+        \param entity current entity
+        \param parentPath path accumulated from ancestors
+        \param[out] meshPaths destination vector
+        */
+        static void collectMeshPaths(iEntityPtr entity, const iaString &parentPath, std::vector<iaString> &meshPaths);
 
         /*! initializes member variables
 
@@ -76,15 +96,14 @@ namespace igor
         iModel(const iParameters &parameters);
 
         /*! dtor
-        */
+         */
         virtual ~iModel();
-
     };
 
     /*! definition of model pointer
-	*/
+     */
     typedef std::shared_ptr<iModel> iModelPtr;
 
 } // namespace igor
 
-#endif // __IGOR_MODEL__
+#endif // IGOR_MODEL_H

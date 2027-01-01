@@ -5,7 +5,6 @@
 #include <igor/system/iApplication.h>
 
 #include <igor/system/iWindow.h>
-#include <igor/scene/nodes/iNodeManager.h>
 #include <igor/system/iTimer.h>
 #include <igor/physics/iPhysics.h>
 #include <igor/resources/profiler/iProfiler.h>
@@ -94,8 +93,6 @@ namespace igor
 
             // only log the less noisy events for trace
             if (event.getEventType() != iEventType::iEventMouseMove &&
-                event.getEventType() != iEventType::iEventNodeAddedToScene &&
-                event.getEventType() != iEventType::iEventNodeRemovedFromScene &&
                 event.getEventType() != iEventType::iEventWindowResize)
             {
                 con_trace("dispatch event: " << event);
@@ -146,7 +143,6 @@ namespace igor
         IGOR_PROFILER_END(entities);
 
         IGOR_PROFILER_BEGIN(nodes);
-        iNodeManager::getInstance().onUpdate();
         IGOR_PROFILER_END(nodes);
 
         IGOR_PROFILER_BEGIN(physics);

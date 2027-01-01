@@ -92,7 +92,7 @@ namespace igor
         {
             if (!first)
             {
-                offsetPos += _spacing;
+                offsetPos += _spacing * getScale();
             }
 
             if (_layoutType == iWidgetBoxLayoutType::Vertical)
@@ -122,14 +122,32 @@ namespace igor
             _layoutType == iWidgetBoxLayoutType::Vertical &&
             _stretchIndex >= 0 && _stretchIndex < children.size())
         {
-            offsets[_stretchIndex].adjust(0, 0, 0, getActualHeight() - offsetPos);
+            const float32 extra = getActualHeight() - offsetPos;
+            offsets[_stretchIndex].adjust(0, 0, 0, extra);
+
+            if (extra > 0.0f)
+            {
+                for (uint32 i = _stretchIndex + 1; i < offsets.size(); ++i)
+                {
+                    offsets[i].adjust(0, extra, 0, 0);
+                }
+            }
         }
 
         if (getHorizontalAlignment() == iHorizontalAlignment::Stretch &&
             _layoutType == iWidgetBoxLayoutType::Horizontal &&
             _stretchIndex >= 0 && _stretchIndex < children.size())
         {
-            offsets[_stretchIndex].adjust(0, 0, getActualWidth() - offsetPos, 0);
+            const float32 extra = getActualWidth() - offsetPos;
+            offsets[_stretchIndex].adjust(0, 0, extra, 0);
+
+            if (extra > 0.0f)
+            {
+                for (uint32 i = _stretchIndex + 1; i < offsets.size(); ++i)
+                {
+                    offsets[i].adjust(extra, 0, 0, 0);
+                }
+            }
         }
     }
 

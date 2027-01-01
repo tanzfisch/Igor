@@ -56,7 +56,9 @@ namespace igor
 
             if (shader->getRenderState(iRenderState::Instanced) == iRenderStateValue::Off)
             {
-                materialGroup->_regular.emplace_back(mesh, transformComponent->getWorldMatrix(), material);
+                iaMatrixd matrix = transformComponent->getWorldMatrix();
+                matrix *= reference._offset;
+                materialGroup->_regular.emplace_back(mesh, matrix, material);
             }
             else
             {
@@ -111,9 +113,15 @@ namespace igor
         iaMatrixf srcMatrix;
         iaMatrixd dstMatrix;
 
-        // TODO make the bbox write in to depth buffer
         for (const auto &materialGroup : _materialGroups)
         {
+            for (const auto &regular : materialGroup._regular)
+            {
+                iRenderer::getInstance().setModelMatrix(regular._matrix);
+                const iAABoxd &bbox = regular._mesh->getBoundingBox();
+                iRenderer::getInstance().drawBox(bbox, iaColor4f(1.0, 1.0, 1.0, 0.5));
+            }
+
             for (const auto &pair : materialGroup._instancing)
             {
                 const iMeshPtr mesh = pair.first;
@@ -175,6 +183,49 @@ namespace igor
     bool iRenderEngine::isBoundingBoxVisible() const
     {
         return _showBoundingBoxes;
+    }
+
+    void iRenderEngine::setOctreeVisible(bool octree)
+    {
+        _showOctree = octree;
+    }
+
+    bool iRenderEngine::isOctreeVisible() const
+    {
+        return _showOctree;
+    }
+
+    void iRenderEngine::renderOctree(const iOctreed &octree)
+    {
+        if (!_showOctree || octree.getRoot() == nullptr)
+        {
+            return;
+        }
+
+        iaMatrixd identity;
+        iRenderer::getInstance().setModelMatrix(identity);
+        renderOctreeNode(octree.getRoot());
+    }
+
+    void iRenderEngine::renderOctreeNode(const std::shared_ptr<iOctreed::iOctreeNode> &node)
+    {
+        if (node == nullptr)
+        {
+            return;
+        }
+
+        const iaVector3d halfWidths(node->_cube._halfEdgeLength, node->_cube._halfEdgeLength, node->_cube._halfEdgeLength);
+        const iAABoxd box(node->_cube._center, halfWidths);
+        const iaColor4f color = node->_objects.empty() ? iaColor4f(0.3f, 0.6f, 1.0f, 0.25f) : iaColor4f(0.2f, 1.0f, 0.4f, 0.5f);
+        iRenderer::getInstance().drawBox(box, color);
+
+        for (int i = 0; i < 8; ++i)
+        {
+            if (node->_children[i] != nullptr)
+            {
+                renderOctreeNode(node->_children[i]);
+            }
+        }
     }
 
 } // namespace igor

@@ -26,7 +26,7 @@ static const std::vector<iAnyType> s_selectionTypes = {
     iAnyType::iaVector4d};
 
 UserControlComponentUserData::UserControlComponentUserData(const iEntitySceneID &scene, const iEntityID &entity, const iWidgetPtr parent)
-    : UserControlComponent(scene, entity, "User Data", parent)
+    : UserControlComponent(scene, entity, iUserDataComponent::getDisplayName(), parent)
 {
     _typeSelectionDialog = std::make_unique<iDialogDecisionBox>();
 }
@@ -41,6 +41,7 @@ void UserControlComponentUserData::onInit()
 
     iWidgetButtonPtr addButton = new iWidgetButton(buttonLayout);
     addButton->setText("add data field");
+    addButton->setTooltip("Adds a custom data field to this entity after you choose its type. Supported types are boolean, integer, floating-point number, text, and 2D, 3D or 4D vectors.");
     addButton->getClickEvent().add(iClickDelegate(this, &UserControlComponentUserData::onClickAdd));
 
     _dataLayout = new iWidgetBoxLayout(iWidgetBoxLayoutType::Vertical, _layout);
@@ -230,12 +231,18 @@ void UserControlComponentUserData::onUpdateUI()
 
         auto parameterControl = new iUserControlParameter(pair.second.getType(), parameterLayout);
         parameterControl->setName(pair.first);
+        parameterControl->setTooltip("Custom data field stored on this entity. Edit the name on the left and the value on the right.");
+        const auto &parameterWidgets = parameterControl->getChildren().front()->getChildren();
+        parameterWidgets[0]->setTooltip("Name used to look up this custom data field. The name cannot be empty or the same as another field on this component.");
+        parameterWidgets[1]->setTooltip("Data type of this custom field, chosen when the field was added.");
+        parameterWidgets[2]->setTooltip("Value stored in this custom data field, according to the displayed data type.");
         parameterControl->setValue(pair.second);
         parameterControl->setUserData(pair.first);
         parameterControl->getChangeEvent().add(iChangeDelegate(this, &UserControlComponentUserData::onParameterChanged));
         _parameterControls.push_back(parameterControl);
 
         auto deletebutton = new iWidgetButton(parameterLayout);
+        deletebutton->setTooltip("Removes this custom data field from the entity.");
         deletebutton->setIcon("igor_icon_delete");
         deletebutton->setUserData(pair.first);
         deletebutton->getClickEvent().add(iClickDelegate(this, &UserControlComponentUserData::onKeyDelete));

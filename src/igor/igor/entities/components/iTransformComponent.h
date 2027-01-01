@@ -68,9 +68,23 @@ namespace igor
          */
         static const iaString &getTypeName();
 
+        /*! \returns display name of component
+         */
+        static const iaString &getDisplayName();
+
+        /*! \returns category of component for use in UI
+         */
+        static const iaString &getCategory();
+
         /*! \returns world matrix
          */
         const iaMatrixd &getWorldMatrix() const;
+
+        /*! sets local position, orientation and scale from given matrix
+
+        \param matrix the matrix to decompose and apply
+        */
+        void setMatrix(const iaMatrixd &matrix);
 
         /*! sets translate on transform
 

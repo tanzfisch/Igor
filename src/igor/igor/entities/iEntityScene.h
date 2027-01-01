@@ -63,6 +63,14 @@ namespace igor
 		friend class iPrefabIO;
 
 	public:
+		/*! default half edge length of the octree created for a scene when no octree volume is given
+		*/
+		static constexpr float64 DEFAULT_OCTREE_HALF_EDGE = 1000000.0;
+
+		/*! default maximum depth of the octree created for a scene when no octree is given
+		*/
+		static constexpr uint32 DEFAULT_OCTREE_MAX_DEPTH = 20;
+
 		/*! ctor
 
 		\param name the name of the scene
@@ -184,6 +192,17 @@ namespace igor
 		/*! \returns list of systems running on this scene
 		 */
 		const std::vector<iaString> getSystems();
+
+		/*! \returns system for given type or nullptr if the system is not present
+		 */
+		template <typename T>
+		T *getSystem();
+
+		/*! \returns system instance by type name or nullptr if not present
+
+		\param systemName type name of the system to look up
+		*/
+		iEntitySystemPtr getSystem(const iaString &systemName);
 
 		/*! empty out scene
 		 */
@@ -394,6 +413,12 @@ namespace igor
 		void onActivate();
 
 	};
+
+	template <typename T>
+	T *iEntityScene::getSystem()
+	{
+		return static_cast<T *>(getSystem(T::getTypeName()));
+	}
 
 } // igor
 

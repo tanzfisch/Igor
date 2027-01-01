@@ -57,7 +57,7 @@ namespace igor
 
 		text that needs more space will automatically turn in to multi line text
 
-		\param width max width
+		\param width max width (unscaled, the UI scale is applied when measuring and drawing)
 		*/
         void setMaxTextWidth(int32 width);
 

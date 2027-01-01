@@ -61,6 +61,7 @@ void UserControlResourceSprite::onInit()
     layout->setVerticalAlignment(iVerticalAlignment::Top);
 
     _texture = new iUserControlTexture(layout);
+    _texture->setTooltip("Selects the texture used by this sprite.");
     _texture->setHorizontalAlignment(iHorizontalAlignment::Center);
     _texture->setMinSize(256, 256);
     _texture->getChangeEvent().add(iChangeDelegate(this, &UserControlResourceSprite::onUpdateTexture));

@@ -70,7 +70,7 @@ namespace igor
 
 		\param closeDelegate delegate called after dialog was closed
         \param purpose the purpose that drives the appearance and script of the dialog
-		\param path the path to start with
+		\param path the path to start with. In save mode this can be a file that does not exist yet
         \param extensions list of extension to show in dialog. If empty all extensions are allowed
 		*/
         void open(iDialogCloseDelegate dialogCloseDelegate, iFileDialogPurpose purpose = iFileDialogPurpose::Load, const iaString &path = "", const std::vector<iaString> &extensions = std::vector<iaString>());

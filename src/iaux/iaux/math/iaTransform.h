@@ -120,6 +120,13 @@ namespace iaux
          */
         const iaMatrix<T> getMatrix() const;
 
+        /*! decomposes a transformation matrix into translation, rotation and scale
+
+        \param matrix the transformation matrix to decompose
+        \returns the decomposed transform
+        */
+        static iaTransform<T> fromMatrix(const iaMatrix<T> &matrix);
+
         /*! the equivalent of setting an identity matrix
          */
         void identity();

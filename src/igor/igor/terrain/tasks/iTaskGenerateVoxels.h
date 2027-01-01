@@ -42,6 +42,7 @@ using namespace iaux;
 namespace igor
 {
     class iVoxelData;
+    class iVoxelTerrainGenerator;
 
     /*! voxel block information
 
@@ -111,12 +112,24 @@ namespace igor
         */
         void setIsoLevel(float64 isoLevel);
 
+        /*! keeps the built-in terrain generator alive for the duration of the task
+
+        Set before adding the task to the task manager.
+
+        \param terrainGenerator the terrain generator used by the generate delegate
+        */
+        void setTerrainGenerator(const std::shared_ptr<iVoxelTerrainGenerator> &terrainGenerator);
+
     protected:
         /*! runs the task
         */
         void run() override;
 
     private:
+        /*! keeps the built-in terrain generator alive while the task runs
+        */
+        std::shared_ptr<iVoxelTerrainGenerator> _terrainGenerator;
+
         /*! delegate that generates the voxels
         */
         iVoxelTerrainGenerateDelegate _generateVoxelsDelegate;

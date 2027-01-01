@@ -29,6 +29,18 @@ namespace igor
         return name;
     }
 
+    const iaString &iTransformComponent::getDisplayName()
+    {
+        static const iaString name("Transform");
+        return name;
+    }
+
+    const iaString &iTransformComponent::getCategory()
+    {
+        static const iaString category("Transform");
+        return category;
+    }
+
     iEntityComponentPtr iTransformComponent::getCopy()
     {
         iTransformComponent *component = new iTransformComponent();
@@ -39,6 +51,20 @@ namespace igor
     const iaMatrixd &iTransformComponent::getWorldMatrix() const
     {
         return _worldMatrix;
+    }
+
+    void iTransformComponent::setMatrix(const iaMatrixd &matrix)
+    {
+        const iaTransformd decomposed = iaTransformd::fromMatrix(matrix);
+        if (_transform != decomposed)
+        {
+            _transform = decomposed;
+            increaseVersion();
+            if (_entity != nullptr)
+            {
+                _entity->setDirtyHierarchy();
+            }
+        }
     }
 
     void iTransformComponent::setPosition(const iaVector3d &position)

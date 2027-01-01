@@ -5,6 +5,7 @@
 #include <igor/entities/traversal/iEntityCopyTraverser.h>
 
 #include <igor/entities/components/iPrefabComponent.h>
+#include <igor/entities/components/iVoxelTerrainComponent.h>
 #include <igor/entities/iEntitySystemModule.h>
 
 namespace igor
@@ -42,6 +43,15 @@ namespace igor
     bool iEntityCopyTraverser::preOrderVisit(iEntityPtr entity)
     {
         _entityStack.push_back(_currentEntity);
+
+        if (entity->hasParent())
+        {
+            auto parentTerrain = entity->getParent()->getComponent<iVoxelTerrainComponent>();
+            if (parentTerrain != nullptr && parentTerrain->isBlockEntity(entity->getID()))
+            {
+                return false;
+            }
+        }
 
         iEntityPtr copy = _targetScene->createEntity(entity, _copyIDs);
         copy->setParent(_currentEntity);

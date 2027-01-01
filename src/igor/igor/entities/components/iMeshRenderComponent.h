@@ -32,7 +32,6 @@
 #include <igor/entities/iEntity.h>
 #include <igor/resources/mesh/iMesh.h>
 #include <igor/resources/material/iMaterial.h>
-#include <igor/scene/nodes/iNodeMesh.h>
 
 #include <iaux/math/iaMatrix.h>
 using namespace iaux;
@@ -78,6 +77,14 @@ namespace igor
          */
         static const iaString &getTypeName();
 
+        /*! \returns display name of component
+         */
+        static const iaString &getDisplayName();
+
+        /*! \returns category of component for use in UI
+         */
+        static const iaString &getCategory();
+
         /*! adds mesh to render component
 
         \param mesh the mesh to add
@@ -93,6 +100,16 @@ namespace igor
         /*! \returns all mesh references
          */
         const std::vector<iMeshReference> &getMeshReferences() const;
+
+        /*! overrides the material on all mesh references
+
+        \param material the material to apply
+        */
+        void setMaterial(iMaterialPtr material);
+
+        /*! \returns combined local-space bounding box of all meshes including offsets
+         */
+        iAABoxd getBoundingBox() const;
 
         /*! \returns a set of info strings
          */
@@ -125,7 +142,7 @@ namespace igor
 
         \param node the current node to traverse
         */
-        void findAndAddMeshs(iNodePtr node);
+        void findAndAddMeshes(iEntityPtr entity, const iaMatrixd &parentMatrix);
     };
 
     /*! mesh render component pointer definition

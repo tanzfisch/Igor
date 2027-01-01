@@ -26,16 +26,15 @@
 //
 // contact: igorgameengine@protonmail.com
 
-#ifndef IGOR_PARTICLES_EXAMPLE_H
-#define IGOR_PARTICLES_EXAMPLE_H
+#ifndef __PARTICLES_EXAMPLE__
+#define __PARTICLES_EXAMPLE__
 
 #include <ExampleBase.h>
 
 /*! the particles example class
-*/
+ */
 class Particles : public ExampleBase
 {
-
 public:
     /*! init
 
@@ -44,65 +43,69 @@ public:
     Particles(iWindowPtr window);
 
     /*! does nothing
-    */
+     */
     ~Particles() = default;
 
 private:
-    /*! id to transform node used for manipulating the heading of the camera
-    */
-    uint64 _cameraHeading = iNode::INVALID_NODE_ID;
+    /*! entity scene id
+     */
+    iEntitySceneID _sceneID = iEntitySceneID::getInvalid();
 
-    /*! id to transform node used for manipulating the pitch of the camera
-    */
-    uint64 _cameraPitch = iNode::INVALID_NODE_ID;
+    /*! camera heading entity id
+     */
+    iEntityID _cameraHeading = iEntityID::getInvalid();
 
-    /*! id to transform node used for manipulating the distance of the camera to the origin
-    */
-    uint64 _cameraTranslation = iNode::INVALID_NODE_ID;
+    /*! camera pitch entity id
+     */
+    iEntityID _cameraPitch = iEntityID::getInvalid();
 
-    /*! timer handle to control the movement of the light source over time
-    */
+    /*! camera translation entity id
+     */
+    iEntityID _cameraTranslation = iEntityID::getInvalid();
+
+    /*! timer handle to animate emitters
+     */
     iTimerHandle *_animationTimingHandle = nullptr;
 
-    /*! particles material
-    */
+    /*! particles shader
+     */
     iShaderPtr _shader;
 
-    /*! ids of particle systems
-    */
-    std::vector<uint64> _particleSystemIDs;
+    /*! entity ids of particle systems
+     */
+    std::vector<iEntityID> _particleSystemIDs;
 
-    /*! id of circle emitter transform id
-    */
-    uint64 _circleEmitterTransformID = iNode::INVALID_NODE_ID;
+    /*! entity id of circle emitter
+     */
+    iEntityID _circleEmitterID = iEntityID::getInvalid();
 
-    /*! id of wave emitter transform id
-    */
-    uint64 _waveEmitterTransformID = iNode::INVALID_NODE_ID;
+    /*! entity id of wave emitter
+     */
+    iEntityID _waveEmitterID = iEntityID::getInvalid();
 
-    /*! creates the dot shaped particle system
-    */
-    void createDotParticleSystem();
+    /*! creates dot shaped particle system
+     */
+    void createDotParticleSystem(iEntityScenePtr scene);
 
     /*! creates smoke particle system
-    */
-    void createSmokeParticleSystem();
+     */
+    void createSmokeParticleSystem(iEntityScenePtr scene);
 
     /*! creates ring shaped particle system
-    */
-    void createRingParticleSystem();
+     */
+    void createRingParticleSystem(iEntityScenePtr scene);
 
-    /*! crates a particle system with a wave shaped emitter
-    */
-    void createWaveParticleSystem();
+    /*! creates wave shaped particle system
+     */
+    void createWaveParticleSystem(iEntityScenePtr scene);
 
-    /*! crates a fontain look alike particle system
-    */
-    void createFontainParticleSystem();
+    /*! creates fountain particle system
+     */
+    void createFontainParticleSystem(iEntityScenePtr scene);
 
-    /*! crates a fire particle system
-    */
-    void createFireParticleSystem();
+    /*! creates fire particle system
+     */
+    void createFireParticleSystem(iEntityScenePtr scene);
 
     /*! called by timer
 
@@ -137,16 +140,16 @@ private:
     bool onMouseWheelEvent(iEventMouseWheel &event);
 
     /*! init example
-    */
+     */
     void onInit() override;
 
     /*! deinit example
-    */
+     */
     void onDeinit() override;
 
     /*! \returns help screen string
-    */
-    iaString getHelpString() override;      
+     */
+    iaString getHelpString() override;
 };
 
-#endif // IGOR_PARTICLES_EXAMPLE_H
+#endif // __PARTICLES_EXAMPLE__

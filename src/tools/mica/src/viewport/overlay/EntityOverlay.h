@@ -70,6 +70,10 @@ public:
      */
     virtual void setEntity(const iEntitySceneID &entitySceneID, const iEntityID &entityID);
 
+    /*! updates the overlay after the write protection of its entity changed
+     */
+    void refreshWriteProtection();
+
     /*! reset entity
     */
     void resetEntity();
@@ -119,6 +123,21 @@ public:
     */
     virtual bool onKeyDown(const iEventKeyDown &event);
 
+    /*! calculates the rotation angle between two mouse rays
+
+    \param center center of the rotation ring
+    \param axis normalized axis of rotation
+    \param radius radius of the rotation ring
+    \param fromOrigin origin of the previous mouse ray
+    \param fromDirection direction of the previous mouse ray
+    \param toOrigin origin of the current mouse ray
+    \param toDirection direction of the current mouse ray
+    \returns signed rotation angle in radians
+     */
+    static float64 calcRotationAngle(const iaVector3d &center, const iaVector3d &axis, float64 radius,
+        const iaVector3d &fromOrigin, const iaVector3d &fromDirection,
+        const iaVector3d &toOrigin, const iaVector3d &toDirection);
+
     /*! \returns current overlay mode
      */
     OverlayMode getOverlayMode() const;
@@ -148,6 +167,10 @@ private:
      */
     bool _active = false;
 
+    /*! true if the overlay is hidden because its entity is write protected
+     */
+    bool _hiddenByWriteProtection = false;
+
 protected:    
 
     /*! \returns true if mode in combination with a given entity can be handled by this node overlay
@@ -170,6 +193,17 @@ protected:
     /*! create ring mesh
      */
     iMeshPtr createRingMesh();
+
+    /*! rotates an entity according to mouse movement around the displayed ring
+
+    \param event the mouse move event
+    \param center center of the displayed rotation ring
+    \param scale uniform scale of the displayed rotation ring
+    \param localAxis local axis of the selected ring
+    \param transform the transform to manipulate
+     */
+    void rotateByMouse(const iEventMouseMove &event, const iaVector3d &center, float64 scale,
+        const iaVector3d &localAxis, iTransformComponentPtr transform);
 
     /*! create cylinder mesh
      */

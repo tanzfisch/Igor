@@ -7,7 +7,7 @@
 #include <igor/entities/components/iSphereComponent.h>
 
 UserControlComponentSphere::UserControlComponentSphere(const iEntitySceneID &scene, const iEntityID &entity, const iWidgetPtr parent)
-    : UserControlComponent(scene, entity, "Sphere", parent)
+    : UserControlComponent(scene, entity, iSphereComponent::getDisplayName(), parent)
 {
 }
 
@@ -22,6 +22,7 @@ void UserControlComponentSphere::onInit()
     radiusLayout->setStretchIndex(1);
     iWidgetLabelPtr labelRadius = new iWidgetLabel(radiusLayout);
     labelRadius->setText("Radius");
+    labelRadius->setTooltip("Radius of the 3D sphere in world units. The octree uses this sphere as the entity's bounds for spatial queries.");
     labelRadius->setMinWidth(MICA_REGULAR_LABEL_SIZE);
     labelRadius->setHorizontalAlignment(iHorizontalAlignment::Left);
 
@@ -34,10 +35,12 @@ void UserControlComponentSphere::onInit()
     offsetLayout->setStretchIndex(1);
     iWidgetLabelPtr labelOffset = new iWidgetLabel(offsetLayout);
     labelOffset->setText("Offset");
+    labelOffset->setTooltip("X, Y and Z offset added to the entity's world position to get the center of the sphere. The offset is in world units and is not rotated with the entity.");
     labelOffset->setMinWidth(MICA_REGULAR_LABEL_SIZE);
     labelOffset->setHorizontalAlignment(iHorizontalAlignment::Left);
 
     _offset = new iUserControlVector(3, offsetLayout);
+    _offset->setTooltip("X, Y and Z offset added to the entity's world position to get the center of the sphere. The offset is in world units and is not rotated with the entity.");
     _offset->setHorizontalAlignment(iHorizontalAlignment::Stretch);
     _offset->getChangeEvent().add(iChangeDelegate(this, &UserControlComponentSphere::onValueChanged));
 }
@@ -70,6 +73,7 @@ void UserControlComponentSphere::onUpdateUI()
     _ignoreUpdate = true;
 
     _radius->setText(iaString::toString(component->getRadius(), 4));
+    _radius->setTooltip("Radius of the 3D sphere in world units. The octree uses this sphere as the entity's bounds for spatial queries.");
     _offset->setValue(0, component->getOffset()._x);
     _offset->setValue(1, component->getOffset()._y);
     _offset->setValue(2, component->getOffset()._z);

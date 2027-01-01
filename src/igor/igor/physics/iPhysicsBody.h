@@ -30,9 +30,9 @@
 #define __IGOR_PHYSICSBODY__
 
 #include <igor/iDefines.h>
-#include <igor/scene/nodes/iNode.h>
 #include <igor/physics/iPhysicsMaterial.h>
 
+#include <igor/entities/iEntityScene.h>
 #include <iaux/data/iaIDGenerator.h>
 #include <iaux/system/iaEvent.h>
 #include <iaux/math/iaMatrix.h>
@@ -45,7 +45,6 @@ using namespace iaux;
 namespace igor
 {
 
-    class iNodeTransform;
     class iPhysicsBody;
 
     /*! physics body id defintion
@@ -160,11 +159,21 @@ namespace igor
         */
         const iaVector3d &getOmega() const;
 
-        /*! \returns transform node id
 
-        returns zero if body is not bound to a transform node
+        /*! binds this physics body to an entity
+
+        \param sceneID entity scene ID
+        \param entityID entity ID
         */
-        uint32 getTransformNodeID() const;
+        void bindEntity(const iEntitySceneID &sceneID, const iEntityID &entityID);
+
+        /*! \returns bound entity scene ID
+         */
+        const iEntitySceneID &getEntitySceneID() const;
+
+        /*! \returns bound entity ID
+         */
+        const iEntityID &getEntityID() const;
 
         /*! sets material id
 
@@ -247,7 +256,14 @@ namespace igor
 
         /*! bound transform node
         */
-        uint32 _transformNodeID = iNode::INVALID_NODE_ID;
+
+        /*! bound entity scene ID
+         */
+        iEntitySceneID _entitySceneID = iEntitySceneID::getInvalid();
+
+        /*! bound entity ID
+         */
+        iEntityID _entityID = iEntityID::getInvalid();
 
         /*! updates the transform node matrix by physics event
 
@@ -302,7 +318,6 @@ namespace igor
 
         \param transformNode the transform node to bind to this body
         */
-        void bindTransformNode(iNodeTransform *transformNode);
     };
 
 } // namespace igor

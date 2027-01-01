@@ -50,6 +50,10 @@ namespace igor
 
 	void iDialogDecisionBox::onInitUI(const iaString &title, const iaString &message, const std::vector<iaString> &selectionTexts, int32 preSelection, iDialogDecisionBoxStyle style)
 	{
+		clearChildren();
+		_radioButtons.clear();
+		_selectBox = nullptr;
+
 		con_assert_sticky(preSelection == -1 || preSelection < selectionTexts.size(), "index out range");
 
 		setTitle(title);

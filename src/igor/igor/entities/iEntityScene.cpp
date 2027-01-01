@@ -4,6 +4,8 @@
 
 #include <igor/entities/iEntityScene.h>
 
+#include <algorithm>
+
 #include <igor/entities/iEntitySystemModule.h>
 #include <igor/entities/systems/iCameraSystem.h>
 #include <igor/renderer/iRenderer.h>
@@ -151,6 +153,11 @@ namespace igor
             _mutex.unlock();
 
             iEntitySystemModule::getInstance().getDestroyEntityEvent()(entity);
+
+            _processQueueMutex.lock();
+            _processQueue.erase(std::remove(_processQueue.begin(), _processQueue.end(), entity), _processQueue.end());
+            _processQueueMutex.unlock();
+
             delete entity;
         }
 
@@ -192,6 +199,15 @@ namespace igor
         }
 
         _mutex.lock();
+        if (!copyID)
+        {
+            while (_entities.find(entity->getID()) != _entities.end() ||
+                   (_root != nullptr && entity->getID() == _root->getID()))
+            {
+                entity->_id = iEntityID();
+            }
+        }
+
         if (_entities.find(entity->getID()) != _entities.end())
         {
             con_err("Entity id collision " << entity->getID() << " with " << _entities[entity->getID()]->getName());            
@@ -222,6 +238,15 @@ namespace igor
         }
 
         _mutex.lock();
+        if (!id.isValid())
+        {
+            while (_entities.find(entity->getID()) != _entities.end() ||
+                   (_root != nullptr && entity->getID() == _root->getID()))
+            {
+                entity->_id = iEntityID();
+            }
+        }
+
         if (_entities.find(entity->getID()) != _entities.end())
         {
             con_err("Entity id collision " << entity->getID() << " with " << _entities[entity->getID()]->getName());            
@@ -354,6 +379,31 @@ namespace igor
                 pair.second->onEntityStructureChanged(entity);
             }
         }
+    }
+
+    iEntitySystemPtr iEntityScene::getSystem(const iaString &systemName)
+    {
+        iEntitySystemPtr result = nullptr;
+
+        _systemsMutex.lock();
+        for (const auto &stage : _systems)
+        {
+            for (const auto &entry : stage)
+            {
+                if (entry.first == systemName)
+                {
+                    result = entry.second;
+                    break;
+                }
+            }
+            if (result != nullptr)
+            {
+                break;
+            }
+        }
+        _systemsMutex.unlock();
+
+        return result;
     }
 
     const std::vector<iaString> iEntityScene::getSystems()

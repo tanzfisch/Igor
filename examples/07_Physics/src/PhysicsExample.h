@@ -35,7 +35,6 @@
  */
 class PhysicsExample : public ExampleBase
 {
-
 public:
     /*! init
 
@@ -48,19 +47,23 @@ public:
     ~PhysicsExample() = default;
 
 private:
-    /*! camera heading transform
+    /*! entity scene id
      */
-    iNodeTransform *_cameraHeading = nullptr;
+    iEntitySceneID _sceneID = iEntitySceneID::getInvalid();
 
-    /*! camera pitch transform
+    /*! camera heading entity id
      */
-    iNodeTransform *_cameraPitch = nullptr;
+    iEntityID _cameraHeading = iEntityID::getInvalid();
 
-    /*! camera distance to origin transform
+    /*! camera pitch entity id
      */
-    iNodeTransform *_cameraTranslation = nullptr;
+    iEntityID _cameraPitch = iEntityID::getInvalid();
 
-    /*! list of physics bodies create for later cleanup
+    /*! camera translation entity id
+     */
+    iEntityID _cameraTranslation = iEntityID::getInvalid();
+
+    /*! list of manually created physics bodies for cleanup
      */
     std::vector<uint64> _bodyIDs;
 

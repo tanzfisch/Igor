@@ -32,7 +32,7 @@
 #include <ExampleBase.h>
 
 /*! example for playing back sound
-*/
+ */
 class ExampleSound : public ExampleBase
 {
 public:
@@ -43,24 +43,28 @@ public:
     ExampleSound(iWindowPtr window);
 
     /*! nothing to do
-    */
+     */
     ~ExampleSound() = default;
 
 private:
+    /*! entity scene id
+     */
+    iEntitySceneID _sceneID = iEntitySceneID::getInvalid();
+
     /*! sound resource beep
-    */
+     */
     iSoundPtr _soundBeep;
 
     /*! sound resource left right
-    */
+     */
     iSoundPtr _soundLeftRight;
 
-    /*! the transform the manipulates the audio source position
-    */
-    iNodeID _rotate = iNode::INVALID_NODE_ID;
+    /*! entity id of rotating parent
+     */
+    iEntityID _rotateEntityID = iEntityID::getInvalid();
 
     /*! timer handle to control the movement of the cat
-    */
+     */
     iTimerHandle *_timerHandle = nullptr;
 
     /*! triggered by timer
@@ -70,11 +74,11 @@ private:
     void onUpdate(const iaTime &time);
 
     /*! initialize example
-    */
+     */
     void onInit() override;
 
     /*! deinitialize example
-    */
+     */
     void onDeinit() override;
 };
 

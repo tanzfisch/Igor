@@ -4,6 +4,7 @@
 
 #include <igor/renderer/buffers/iIndexBuffer.h>
 
+#include <igor/renderer/iRenderer.h>
 #include <igor/renderer/utils/iRendererUtils.h>
 
 namespace igor
@@ -24,6 +25,12 @@ namespace igor
     {
         _dynamic = indices == nullptr;
 
+        if (!iRenderer::isGPUResourcesEnabled())
+        {
+            _indexBufferObject = 0;
+            return;
+        }
+
         glCreateBuffers(1, &_indexBufferObject);
         GL_CHECK_ERROR();
 
@@ -33,18 +40,33 @@ namespace igor
 
     iIndexBuffer::~iIndexBuffer()
     {
+        if (!iRenderer::isGPUResourcesEnabled())
+        {
+            return;
+        }
+
         glDeleteBuffers(1, &_indexBufferObject);
         GL_CHECK_ERROR();
     }
 
     void iIndexBuffer::bind()
     {
+        if (!iRenderer::isGPUResourcesEnabled())
+        {
+            return;
+        }
+
         glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, _indexBufferObject);
         GL_CHECK_ERROR();
     }
 
     void iIndexBuffer::setData(uint32 size, const void *indexData)
     {
+        if (!iRenderer::isGPUResourcesEnabled())
+        {
+            return;
+        }
+
         glNamedBufferSubData(_indexBufferObject, 0, size, indexData);
         GL_CHECK_ERROR();
     }

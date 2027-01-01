@@ -1,3 +1,36 @@
 {
-    "projectName": "Example Voxels"
+    "projectName": "Example Voxels",
+    "projectScene": {
+        "id": "72e4-ecfd-b780-963c",
+        "octree": {
+            "maxDepth": 16,
+            "splitThreshold": 8,
+            "volume": {
+                "center": {
+                    "x": 0.0,
+                    "y": 0.0,
+                    "z": 0.0
+                },
+                "halfEdgeLength": 100000.0
+            }
+        },
+        "systems": [
+            "igor_script_system",
+            "igor_animation_system",
+            "igor_velocity_system",
+            "igor_voxel_terrain_system",
+            "igor_transform_system",
+            "igor_camera_system",
+            "igor_mesh_render_system",
+            "igor_light_system",
+            "igor_sprite_render_system"
+        ]
+    },
+    "scenes": [
+        {
+            "active": true,
+            "id": "b7fc-8adc-a2cc-7b42",
+            "name": "main"
+        }
+    ]
 }

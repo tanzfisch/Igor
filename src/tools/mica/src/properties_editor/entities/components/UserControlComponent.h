@@ -88,6 +88,12 @@ protected:
     */
     iWidgetBoxLayoutPtr _buttonlayout = nullptr;
 
+    /*! remembers whether this component type is collapsed for the current session
+
+    \param source the component's group box
+    */
+    void onCollapseChanged(iWidgetPtr source);
+
     /*! delete button was clicked
 
     \param source the source widget

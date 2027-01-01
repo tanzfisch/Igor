@@ -7,9 +7,9 @@
 //      /\_____\\ \____ \\ \____/ \ \_\   |       | /     \
 //  ____\/_____/_\/___L\ \\/___/___\/_/____\__  _/__\__ __/________________
 //                 /\____/                   ( (       ))
-//                 \/___/  game engine        ) )     ((
+//                 \_/__/                     ) )     ((
 //                                           (_(       \)
-// (c) Copyright 2012-2026 by Martin A. Loga
+//    (c) Copyright 2012-2026 by Martin A. Loga
 //
 // This library is free software; you can redistribute it and or modify it
 // under the terms of the GNU Lesser General Public License as published by
@@ -34,7 +34,6 @@
 
 namespace igor
 {
-
     class iModelDataIO;
 
     IGOR_FUNCTION_POINTER(iCreateModelDataIOInstance, iModelDataIO *, ());
@@ -47,35 +46,36 @@ namespace igor
 
     public:
         /*! init members
-        */
+         */
         iModelFactory();
 
         /*! registers generator
 
-        \param generator generator to register
+        \param identifier format identifier or extension
+        \param functionPointer factory function to register
         */
         static void registerModelDataIO(const iaString &identifier, iCreateModelDataIOInstance functionPointer);
 
         /*! unregisters generator
 
-        \param generator generator to unregister
+        \param identifier format identifier or extension
         */
         static void unregisterModelDataIO(const iaString &identifier);
 
-        /*! export node graph to file
+        /*! exports entity hierarchy to file
+
         \param filename the file to export to
-        \param node the root node of the node graph to export
+        \param entity the root entity of the hierarchy to export
         \param saveMode the mode to handle external references
         \param formatIdentifier name of type to export with (if not specified the file extension will be used)
-         */
-        // TODO not sure if this should stay here. Maybe we need some interface for exports in iResourceManager
-        static void exportToFile(const iaString &filename, iNodePtr node, iSaveMode saveMode = iSaveMode::KeepExternals, const iaString &formatIdentifier = "");
+        */
+        static void exportToFile(const iaString &filename, iEntityPtr entity, iSaveMode saveMode = iSaveMode::KeepExternals, const iaString &formatIdentifier = "");
 
     private:
         /*! figures out what format we are dealing with and creates a loader for it
 
-        \param filename file name of model to be loaded
-        \returns format identifier
+        \param identifier format identifier
+        \returns model data io instance
         */
         static std::unique_ptr<iModelDataIO> getModelDataIO(const iaString &identifier);
 

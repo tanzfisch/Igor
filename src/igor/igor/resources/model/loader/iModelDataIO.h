@@ -7,9 +7,9 @@
 //      /\_____\\ \____ \\ \____/ \ \_\   |       | /     \
 //  ____\/_____/_\/___L\ \\/___/___\/_/____\__  _/__\__ __/________________
 //                 /\____/                   ( (       ))
-//                 \/___/  game engine        ) )     ((
+//                 \_/__/                     ) )     ((
 //                                           (_(       \)
-// (c) Copyright 2012-2026 by Martin A. Loga
+//    (c) Copyright 2012-2026 by Martin A. Loga
 //
 // This library is free software; you can redistribute it and or modify it
 // under the terms of the GNU Lesser General Public License as published by
@@ -26,10 +26,10 @@
 //
 // contact: igorgameengine@protonmail.com
 
-#ifndef __IGOR_MODELDATAIO__
-#define __IGOR_MODELDATAIO__
+#ifndef IGOR_MODEL_DATA_IO_H
+#define IGOR_MODEL_DATA_IO_H
 
-#include <igor/scene/nodes/iNode.h>
+#include <igor/entities/iEntityScene.h>
 #include <igor/data/iParameters.h>
 
 #include <iaux/data/iaString.h>
@@ -37,64 +37,65 @@ using namespace iaux;
 
 namespace igor
 {
-
-    /*! pure abstract interface for node tree loaders
-	*/
+    /*! pure abstract interface for entity-based model loaders and exporters
+     */
     class IGOR_API iModelDataIO
     {
     public:
         /*! \returns name of loader
-        */
+         */
         const iaString &getName();
 
         /*! \returns identifier or file extension
-        */
+         */
         const iaString &getIdentifier();
 
-        /*! loads or generates data based on given parameters
+        /*! loads or generates entity model data based on given parameters
 
-        \param parameters key values pairs determine what to load or generate
+        \param parameters key value pairs determining what to load or generate
+        \returns entity scene id containing the imported hierarchy or invalid id on failure
         */
-        virtual iNodePtr importData(const iParameters &parameters);
+        virtual iEntitySceneID importData(const iParameters &parameters);
 
-        /*! save node and underlying tree to filesystem
+        /*! saves entity and underlying hierarchy to filesystem
 
-		\param parameters export parameters
-		*/
+        \param parameters export parameters
+        */
         virtual void exportData(const iParameters &parameters);
 
         /*! specialized version of importData
 
         \param filename the filename to load
+        \returns entity scene id containing the imported hierarchy
         */
-        iNodePtr importData(const iaString &filename);
+        iEntitySceneID importData(const iaString &filename);
 
         /*! specialized version of exportData
 
         \param filename the output file name
-        \param node the source node to export
+        \param entity the source entity to export
         \param saveMode how to handle external references during export
         */
-        void exportData(const iaString &filename, iNodePtr node, iSaveMode saveMode = iSaveMode::KeepExternals);
+        void exportData(const iaString &filename, iEntityPtr entity, iSaveMode saveMode = iSaveMode::KeepExternals);
 
         /*! does nothing
-		*/
+         */
         iModelDataIO() = default;
 
         /*! does nothing
-		*/
+         */
         virtual ~iModelDataIO() = default;
 
     protected:
         /*! name of loader
-        */
+         */
         iaString _name;
 
         /*! data identifier or file extension
-        */
+         */
         iaString _identifier;
     };
 
 } // namespace igor
 
-#endif
+#endif // IGOR_MODEL_DATA_IO_H

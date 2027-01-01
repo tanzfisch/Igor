@@ -57,9 +57,6 @@ namespace igor
         iEventWindowOpen,
         iEventWindowResize,
 
-        iEventNodeAddedToScene,
-        iEventNodeRemovedFromScene,
-        iEventSceneSelectionChanged,
 
         iEventFileCreated,
         iEventFileDeleted,

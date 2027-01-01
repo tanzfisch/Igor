@@ -113,6 +113,20 @@ namespace igor
         */
         virtual void open(iDialogCloseDelegate dialogCloseDelegate = iDialogCloseDelegate(), bool modal = false, bool reset = true) override;
 
+        /*! opens this menu as a drop down directly below a widget
+
+        the menu opens above the widget if there is not enough space below it.
+        the menu and its sub menus stay within the desktop and sub menus open on hover
+
+        \param anchor the widget to anchor the menu to
+        \param dialogCloseDelegate the delegate to call after the dialog was closed
+        */
+        void openBelow(iWidgetPtr anchor, iDialogCloseDelegate dialogCloseDelegate = iDialogCloseDelegate());
+
+        /*! closes the dialog and, for a drop down, all of its sub menus
+        */
+        void close() override;
+
         /*! clears the widget back to default
         */
         void clear() override;
@@ -125,6 +139,56 @@ namespace igor
         /*! true if dialog has actions, callbacks or sub menus in it
         */
         bool _hasEntries = false;
+
+        /*! true if this menu is part of a drop down anchored to a widget
+        */
+        bool _dropDown = false;
+
+        /*! widget the drop down is anchored to
+        */
+        iWidgetID _anchor = IGOR_INVALID_ID;
+
+        /*! menu dialog that contains this menu as a sub menu
+        */
+        iWidgetID _parentMenuDialog = IGOR_INVALID_ID;
+
+        /*! menu widget that owns this dialog
+        */
+        iWidgetID _ownerMenu = IGOR_INVALID_ID;
+
+        /*! closes the whole drop down this menu belongs to
+
+        \param returnState the return state of the root menu
+        */
+        void closeDropDown(iDialogReturnState returnState);
+
+        /*! shows the sub menu indicator on all entries of a drop down
+        */
+        void prepareDropDown();
+
+        /*! \returns the sub menu dialogs of this menu
+        */
+        std::vector<iWidgetMenuPtr> getSubMenus() const;
+
+        /*! places the dialog and keeps drop downs within the desktop
+        */
+        void updateAlignment(int32 clientWidth, int32 clientHeight) override;
+
+        /*! opens sub menus of a drop down when hovering their entries
+        */
+        void onMouseMove(const iEventMouseMove &event) override;
+
+        /*! keeps a drop down sub menu open when clicking its parent menu
+        */
+        bool onMouseKeyUp(const iEventMouseKeyUp &event) override;
+
+        /*! \returns true if this menu or one of its open sub menus contains the position
+        */
+        bool containsDropDownPoint(const iaVector2f &position) const;
+
+        /*! closes a drop down when escape is pressed
+        */
+        bool onKeyDown(const iEventKeyDown &event) override;
 
         /*! handle mouse off click event
 

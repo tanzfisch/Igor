@@ -12,11 +12,25 @@
 #include <igor/resources/iResourceManager.h>
 #include <igor/resources/profiler/iProfiler.h>
 
+#include <atomic>
 #include <deque>
 #include <sstream>
 
 namespace igor
 {
+
+    static std::atomic<bool> s_gpuResourcesEnabled{true};
+
+    void iRenderer::setGPUResourcesEnabled(bool enabled)
+    {
+        s_gpuResourcesEnabled = enabled;
+    }
+
+    bool iRenderer::isGPUResourcesEnabled()
+    {
+        return s_gpuResourcesEnabled;
+    }
+
     static const uint32 MAX_POINT_VERTICES = 10000;
 
     static const uint32 MAX_LINES = 10000;
@@ -1983,6 +1997,23 @@ namespace igor
         GLuint fbo;
         GLuint colorRenderBuffer;
         GLuint depthRenderBuffer;
+
+        if (!iRenderer::isGPUResourcesEnabled())
+        {
+            iRenderTargetID id = 1;
+            while (_data->_renderTargets.find(id) != _data->_renderTargets.end())
+            {
+                id++;
+            }
+
+            iRendererTarget renderTarget;
+            renderTarget._renderTargetType = renderTargetType;
+            renderTarget._frameBufferObject = id;
+            renderTarget._hasDepth = useDepthBuffer;
+            _data->_renderTargets[id] = renderTarget;
+            return id;
+        }
+
         glGenFramebuffers(1, &fbo);
 
         glBindFramebuffer(GL_FRAMEBUFFER, fbo);
@@ -2045,6 +2076,12 @@ namespace igor
         auto iter = _data->_renderTargets.find(id);
         if (iter != _data->_renderTargets.end())
         {
+            if (!iRenderer::isGPUResourcesEnabled())
+            {
+                _data->_renderTargets.erase(iter);
+                return;
+            }
+
             iRendererTarget renderTarget = (*iter).second;
 
             glDeleteRenderbuffers(1, (GLuint *)&renderTarget._colorBuffer);

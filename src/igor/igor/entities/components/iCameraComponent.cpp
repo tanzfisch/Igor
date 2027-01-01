@@ -23,6 +23,18 @@ namespace igor
         return name;
     }
 
+    const iaString &iCameraComponent::getDisplayName()
+    {
+        static const iaString name("Camera");
+        return name;
+    }
+
+    const iaString &iCameraComponent::getCategory()
+    {
+        static const iaString category("Rendering");
+        return category;
+    }
+
     iEntityComponentPtr iCameraComponent::getCopy()
     {
         iCameraComponent *component = new iCameraComponent();

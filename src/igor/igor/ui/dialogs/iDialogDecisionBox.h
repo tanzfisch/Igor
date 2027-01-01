@@ -83,6 +83,8 @@ namespace igor
          */
         std::vector<iWidgetCheckBoxPtr> _radioButtons;
 
+        /*! select box used when the choices are presented as a dropdown list
+         */
         iWidgetSelectBoxPtr _selectBox = nullptr;
 
         /*! handles ok button clicked event

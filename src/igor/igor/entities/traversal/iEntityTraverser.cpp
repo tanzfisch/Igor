@@ -4,7 +4,6 @@
 
 #include <igor/entities/traversal/iEntityTraverser.h>
 
-#include <igor/scene/nodes/iNode.h>
 #include <iaux/system/iaConsole.h>
 
 namespace igor

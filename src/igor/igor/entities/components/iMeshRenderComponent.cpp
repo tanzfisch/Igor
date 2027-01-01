@@ -5,6 +5,7 @@
 #include <igor/entities/components/iMeshRenderComponent.h>
 
 #include <igor/entities/components/iMeshReferenceComponent.h>
+#include <igor/entities/components/iTransformComponent.h>
 #include <igor/resources/iResourceManager.h>
 
 #include <stack>
@@ -26,6 +27,18 @@ namespace igor
         static const iaString name("igor_mesh_render_component");
         return name;
     }    
+
+    const iaString& iMeshRenderComponent::getDisplayName()
+    {
+        static const iaString name("Mesh Renderer");
+        return name;
+    }
+
+    const iaString& iMeshRenderComponent::getCategory()
+    {
+        static const iaString category("Rendering");
+        return category;
+    }
 
     iEntityComponentPtr iMeshRenderComponent::getCopy()
     {
@@ -52,18 +65,32 @@ namespace igor
         increaseVersion();
     }
 
-    void iMeshRenderComponent::findAndAddMeshs(iNodePtr node)
+    void iMeshRenderComponent::findAndAddMeshes(iEntityPtr entity, const iaMatrixd &parentMatrix)
     {
-        if (node->getType() == iNodeType::iNodeMesh)
+        if (entity == nullptr)
         {
-            iNodeMeshPtr meshNode = static_cast<iNodeMeshPtr>(node);
-            _meshReferences.emplace_back(meshNode->getMesh(), meshNode->getMaterial(), meshNode->getWorldMatrix());
+            return;
         }
 
-        const auto &children = node->getChildren();
-        for (const auto child : children)
+        iaMatrixd worldMatrix = parentMatrix;
+        if (auto *transform = entity->getComponent<iTransformComponent>())
         {
-            findAndAddMeshs(child);
+            worldMatrix *= transform->getTransform().getMatrix();
+        }
+
+        if (auto *meshComp = entity->getComponent<iMeshRenderComponent>())
+        {
+            for (const auto &ref : meshComp->getMeshReferences())
+            {
+                iaMatrixd offset = worldMatrix;
+                offset *= ref._offset;
+                _meshReferences.emplace_back(ref._mesh, ref._material, offset);
+            }
+        }
+
+        for (const auto child : entity->getChildren())
+        {
+            findAndAddMeshes(child, worldMatrix);
         }
 
         increaseVersion();
@@ -93,12 +120,16 @@ namespace igor
         }
 
         auto model = reference->getModel();
-        iNodePtr node = model->getNode();
+        iEntityPtr root = model->getRootEntity();
+        if (root == nullptr)
+        {
+            return false;
+        }
 
         const auto &meshPaths = reference->getMeshPaths();
         if (meshPaths.empty())
         {
-            findAndAddMeshs(node);
+            findAndAddMeshes(root, iaMatrixd());
         }
         else
         {
@@ -109,34 +140,60 @@ namespace igor
 
                 if (tokens.empty())
                 {
-                    con_err("invalid mesh path \"" << meshPath << "\"");
+                    con_err("invalid mesh path "" << meshPath << """);
                     continue;
                 }
 
-                if (node->getName() != *tokens.begin())
+                if (root->getName() != tokens[0])
                 {
                     continue;
+                }
+
+                iEntityPtr current = root;
+                iaMatrixd worldMatrix;
+                if (auto *rootTransform = current->getComponent<iTransformComponent>())
+                {
+                    worldMatrix *= rootTransform->getTransform().getMatrix();
                 }
 
                 bool fail = false;
-                for (int i = 1; i < tokens.size(); ++i)
+                for (size_t i = 1; i < tokens.size(); ++i)
                 {
-                    node = node->getChild(tokens[i]);
+                    iEntityPtr next = nullptr;
+                    for (const auto child : current->getChildren())
+                    {
+                        if (child->getName() == tokens[i])
+                        {
+                            next = child;
+                            break;
+                        }
+                    }
 
-                    if (node == nullptr)
+                    if (next == nullptr)
                     {
                         fail = true;
+                        break;
+                    }
+
+                    current = next;
+                    if (auto *transform = current->getComponent<iTransformComponent>())
+                    {
+                        worldMatrix *= transform->getTransform().getMatrix();
                     }
                 }
 
-                if (fail ||
-                    node->getType() != iNodeType::iNodeMesh)
+                auto *meshComp = (!fail && current != nullptr) ? current->getComponent<iMeshRenderComponent>() : nullptr;
+                if (meshComp == nullptr)
                 {
                     continue;
                 }
 
-                iNodeMeshPtr meshNode = static_cast<iNodeMeshPtr>(node);
-                _meshReferences.emplace_back(meshNode->getMesh(), meshNode->getMaterial(), meshNode->getWorldMatrix());
+                for (const auto &ref : meshComp->getMeshReferences())
+                {
+                    iaMatrixd offset = worldMatrix;
+                    offset *= ref._offset;
+                    _meshReferences.emplace_back(ref._mesh, ref._material, offset);
+                }
             }
         }
 
@@ -146,6 +203,73 @@ namespace igor
     const std::vector<iMeshReference> &iMeshRenderComponent::getMeshReferences() const
     {
         return _meshReferences;
+    }
+
+    void iMeshRenderComponent::setMaterial(iMaterialPtr material)
+    {
+        for (auto &reference : _meshReferences)
+        {
+            reference._material = material;
+        }
+        increaseVersion();
+    }
+
+    iAABoxd iMeshRenderComponent::getBoundingBox() const
+    {
+        iAABoxd result;
+        bool hasAny = false;
+
+        for (const auto &reference : _meshReferences)
+        {
+            if (reference._mesh == nullptr)
+            {
+                continue;
+            }
+
+            const iAABoxd &meshBox = reference._mesh->getBoundingBox();
+            iaVector3d corners[8];
+            const iaVector3d &c = meshBox._center;
+            const iaVector3d &h = meshBox._halfWidths;
+
+            corners[0] = reference._offset * iaVector3d(c._x - h._x, c._y - h._y, c._z - h._z);
+            corners[1] = reference._offset * iaVector3d(c._x + h._x, c._y - h._y, c._z - h._z);
+            corners[2] = reference._offset * iaVector3d(c._x - h._x, c._y + h._y, c._z - h._z);
+            corners[3] = reference._offset * iaVector3d(c._x + h._x, c._y + h._y, c._z - h._z);
+            corners[4] = reference._offset * iaVector3d(c._x - h._x, c._y - h._y, c._z + h._z);
+            corners[5] = reference._offset * iaVector3d(c._x + h._x, c._y - h._y, c._z + h._z);
+            corners[6] = reference._offset * iaVector3d(c._x - h._x, c._y + h._y, c._z + h._z);
+            corners[7] = reference._offset * iaVector3d(c._x + h._x, c._y + h._y, c._z + h._z);
+
+            iaVector3d minPt = corners[0];
+            iaVector3d maxPt = corners[0];
+            for (int i = 1; i < 8; ++i)
+            {
+                minPt._x = std::min(minPt._x, corners[i]._x);
+                minPt._y = std::min(minPt._y, corners[i]._y);
+                minPt._z = std::min(minPt._z, corners[i]._z);
+                maxPt._x = std::max(maxPt._x, corners[i]._x);
+                maxPt._y = std::max(maxPt._y, corners[i]._y);
+                maxPt._z = std::max(maxPt._z, corners[i]._z);
+            }
+
+            if (!hasAny)
+            {
+                result._center = (minPt + maxPt) * 0.5;
+                result._halfWidths = (maxPt - minPt) * 0.5;
+                hasAny = true;
+            }
+            else
+            {
+                const iaVector3d curMin = result._center - result._halfWidths;
+                const iaVector3d curMax = result._center + result._halfWidths;
+                const iaVector3d mergedMin(std::min(curMin._x, minPt._x), std::min(curMin._y, minPt._y), std::min(curMin._z, minPt._z));
+                const iaVector3d mergedMax(std::max(curMax._x, maxPt._x), std::max(curMax._y, maxPt._y), std::max(curMax._z, maxPt._z));
+                result._center = (mergedMin + mergedMax) * 0.5;
+                result._halfWidths = (mergedMax - mergedMin) * 0.5;
+            }
+        }
+
+        return result;
     }
 
     std::vector<iaString> iMeshRenderComponent::getInfo() const

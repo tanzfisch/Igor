@@ -1,0 +1,286 @@
+// Igor game engine
+// (c) Copyright 2012-2026 by Martin A. Loga
+// see copyright notice in corresponding header file
+
+#include <igor/entities/components/iWaterComponent.h>
+
+#include <igor/renderer/iRenderer.h>
+#include <igor/resources/iResourceManager.h>
+#include <igor/resources/shader/iShader.h>
+#include <igor/resources/texture/iTextureFactory.h>
+
+namespace igor
+{
+    iEntityComponentPtr iWaterComponent::createInstance()
+    {
+        return new iWaterComponent();
+    }
+
+    const iaString &iWaterComponent::getTypeName()
+    {
+        static const iaString name("igor_water_component");
+        return name;
+    }
+
+    const iaString &iWaterComponent::getDisplayName()
+    {
+        static const iaString name("Water");
+        return name;
+    }
+
+    const iaString &iWaterComponent::getCategory()
+    {
+        static const iaString category("Environment");
+        return category;
+    }
+
+    iEntityComponentPtr iWaterComponent::getCopy()
+    {
+        auto copy = new iWaterComponent();
+        copy->_parameters = _parameters;
+        copy->_discRadius = _discRadius;
+        copy->_radialRings = _radialRings;
+        copy->_angularSegments = _angularSegments;
+        copy->_deepColor = _deepColor;
+        copy->_shallowColor = _shallowColor;
+        copy->_foamColor = _foamColor;
+        return copy;
+    }
+
+    void iWaterComponent::setWindSpeed(float64 windSpeed)
+    {
+        _parameters._windSpeed = windSpeed;
+        _spectrumDirty = true;
+        increaseVersion();
+    }
+
+    float64 iWaterComponent::getWindSpeed() const
+    {
+        return _parameters._windSpeed;
+    }
+
+    void iWaterComponent::setWindDirection(float64 windDirection)
+    {
+        _parameters._windDirection = windDirection;
+        _spectrumDirty = true;
+        increaseVersion();
+    }
+
+    float64 iWaterComponent::getWindDirection() const
+    {
+        return _parameters._windDirection;
+    }
+
+    void iWaterComponent::setFetch(float64 fetch)
+    {
+        _parameters._fetch = fetch;
+        _spectrumDirty = true;
+        increaseVersion();
+    }
+
+    float64 iWaterComponent::getFetch() const
+    {
+        return _parameters._fetch;
+    }
+
+    void iWaterComponent::setDepth(float64 depth)
+    {
+        _parameters._depth = depth;
+        _spectrumDirty = true;
+        increaseVersion();
+    }
+
+    float64 iWaterComponent::getDepth() const
+    {
+        return _parameters._depth;
+    }
+
+    void iWaterComponent::setChoppiness(float64 choppiness)
+    {
+        _parameters._choppiness = choppiness;
+        increaseVersion();
+    }
+
+    float64 iWaterComponent::getChoppiness() const
+    {
+        return _parameters._choppiness;
+    }
+
+    void iWaterComponent::setAmplitudeScale(float64 amplitudeScale)
+    {
+        _parameters._amplitudeScale = amplitudeScale;
+        _spectrumDirty = true;
+        increaseVersion();
+    }
+
+    float64 iWaterComponent::getAmplitudeScale() const
+    {
+        return _parameters._amplitudeScale;
+    }
+
+    void iWaterComponent::setPatchSize(float64 patchSize)
+    {
+        _parameters._patchSize = patchSize;
+        _spectrumDirty = true;
+        increaseVersion();
+    }
+
+    float64 iWaterComponent::getPatchSize() const
+    {
+        return _parameters._patchSize;
+    }
+
+    void iWaterComponent::setResolution(uint32 resolution)
+    {
+        _parameters._resolution = resolution;
+        _spectrumDirty = true;
+        increaseVersion();
+    }
+
+    uint32 iWaterComponent::getResolution() const
+    {
+        return _parameters._resolution;
+    }
+
+    void iWaterComponent::setDiscRadius(float64 radius)
+    {
+        _discRadius = radius;
+        _meshDirty = true;
+        increaseVersion();
+    }
+
+    float64 iWaterComponent::getDiscRadius() const
+    {
+        return _discRadius;
+    }
+
+    void iWaterComponent::setRadialRings(uint32 rings)
+    {
+        _radialRings = rings;
+        _meshDirty = true;
+        increaseVersion();
+    }
+
+    uint32 iWaterComponent::getRadialRings() const
+    {
+        return _radialRings;
+    }
+
+    void iWaterComponent::setAngularSegments(uint32 segments)
+    {
+        _angularSegments = segments;
+        _meshDirty = true;
+        increaseVersion();
+    }
+
+    uint32 iWaterComponent::getAngularSegments() const
+    {
+        return _angularSegments;
+    }
+
+    void iWaterComponent::setDeepColor(const iaColor3f &color)
+    {
+        _deepColor = color;
+        increaseVersion();
+    }
+
+    const iaColor3f &iWaterComponent::getDeepColor() const
+    {
+        return _deepColor;
+    }
+
+    void iWaterComponent::setShallowColor(const iaColor3f &color)
+    {
+        _shallowColor = color;
+        increaseVersion();
+    }
+
+    const iaColor3f &iWaterComponent::getShallowColor() const
+    {
+        return _shallowColor;
+    }
+
+    void iWaterComponent::setFoamColor(const iaColor3f &color)
+    {
+        _foamColor = color;
+        increaseVersion();
+    }
+
+    const iaColor3f &iWaterComponent::getFoamColor() const
+    {
+        return _foamColor;
+    }
+
+    void iWaterComponent::ensureSimulation()
+    {
+        if (_simulation == nullptr)
+        {
+            _simulation = std::make_unique<iOceanSimulation>(_parameters);
+            _spectrumDirty = false;
+        }
+        else if (_spectrumDirty)
+        {
+            _simulation->setParameters(_parameters);
+            _spectrumDirty = false;
+        }
+    }
+
+    float64 iWaterComponent::sampleHeight(float64 worldX, float64 worldZ)
+    {
+        ensureSimulation();
+        return _simulation->sampleHeight(worldX, worldZ);
+    }
+
+    void iWaterComponent::render(float64 timeSeconds, float64 waterHeightY)
+    {
+        ensureSimulation();
+        _simulation->update(timeSeconds);
+
+        if (_meshDirty || _discMesh == nullptr)
+        {
+            _discMesh = iOceanSimulation::buildRadialDiscMesh(_discRadius, _radialRings, _angularSegments);
+            _meshDirty = false;
+        }
+
+        if (_material == nullptr)
+        {
+            iShaderPtr waterShader = iResourceManager::getInstance().loadResource<iShader>("igor_shader_material_water");
+            iParameters params({{IGOR_RESOURCE_PARAM_TYPE, IGOR_RESOURCE_MATERIAL},
+                                {IGOR_RESOURCE_PARAM_GENERATE, true},
+                                {IGOR_RESOURCE_PARAM_SHADER, waterShader}});
+            _material = iResourceManager::getInstance().loadResource<iMaterial>(params);
+        }
+
+        if (_material == nullptr || _material->getShader() == nullptr || _discMesh == nullptr)
+        {
+            return;
+        }
+
+        iTexturePtr dispTex = iTextureFactory::pixmapToTexture(_simulation->createDisplacementPixmap());
+        iTexturePtr normTex = iTextureFactory::pixmapToTexture(_simulation->createNormalFoamPixmap());
+
+        _material->setTexture(dispTex, 0);
+        _material->setTexture(normTex, 1);
+        _material->setAmbient(_deepColor);
+        _material->setDiffuse(_shallowColor);
+        _material->setSpecular(iaColor3f(1.0f, 1.0f, 1.0f));
+        _material->setEmissive(_foamColor);
+        _material->setShininess(static_cast<float32>(_parameters._patchSize));
+        _material->setAlpha(static_cast<float32>(_simulation->getDisplacementEncodingRange()));
+
+        const iaMatrixd &camMatrix = iRenderer::getInstance().getCamMatrix();
+        iaMatrixd model;
+        model.translate(iaVector3d(camMatrix._pos._x, waterHeightY, camMatrix._pos._z));
+
+        iRenderer::getInstance().setModelMatrix(model);
+        iRenderer::getInstance().setShader(_material->getShader());
+        iRenderer::getInstance().drawMesh(_discMesh, _material);
+    }
+
+    std::vector<iaString> iWaterComponent::getInfo() const
+    {
+        std::vector<iaString> result = iEntityComponent::getInfo();
+        result.push_back(iaString("Wind: ") + iaString::toString(_parameters._windSpeed) + " m/s Depth: " + iaString::toString(_parameters._depth) + " m");
+        return result;
+    }
+}

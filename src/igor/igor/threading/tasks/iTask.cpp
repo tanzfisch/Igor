@@ -64,7 +64,7 @@ namespace igor
 
     uint32 iTask::getPriority()
     {
-        return _priority;
+        return _priority.load();
     }
 
     iTaskContext iTask::getContext()
@@ -90,7 +90,7 @@ namespace igor
 
     void iTask::setPriority(uint32 priority)
     {
-        _priority = priority;
+        _priority.store(priority);
     }
 
 }; // namespace igor

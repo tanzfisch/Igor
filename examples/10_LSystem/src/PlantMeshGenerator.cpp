@@ -5,13 +5,11 @@
 #include "PlantMeshGenerator.h"
 
 #include <igor/generation/iLSystem.h>
-#include <igor/scene/nodes/iNodeManager.h>
-#include <igor/scene/nodes/iNodeMesh.h>
-#include <igor/scene/nodes/iNodeLODSwitch.h>
+#include <igor/entities/iEntitySystemModule.h>
+#include <igor/entities/components/iMeshRenderComponent.h>
 
 #include <igor/resources/material/iMaterial.h>
 #include <igor/resources/iResourceManager.h>
-#include <igor/scene/nodes/iNodeTransform.h>
 using namespace igor;
 
 PlantMeshGenerator::PlantMeshGenerator()
@@ -30,7 +28,7 @@ iModelDataIO *PlantMeshGenerator::createInstance()
     return static_cast<iModelDataIO *>(result);
 }
 
-iNodePtr PlantMeshGenerator::importData(const iParameters &parameters)
+iEntitySceneID PlantMeshGenerator::importData(const iParameters &parameters)
 {
     const iaString &sectionName = parameters.getParameterValue<iaString>("name", "");
     iLSystem *lSystem = parameters.getParameterValue<iLSystem *>("lsystem", nullptr);
@@ -45,7 +43,8 @@ iNodePtr PlantMeshGenerator::importData(const iParameters &parameters)
     _segmentLength = parameters.getParameterValue<float32>("segmentLength", 0.25f);
     _segmentAngle = parameters.getParameterValue<float32>("segmentAngle", 0.25f);
 
-    iNodePtr result = iNodeManager::getInstance().createNode<iNode>();
+    iEntityScenePtr scene = iEntitySystemModule::getInstance().createScene("plant_model", iEntitySceneID::getInvalid(), false);
+    iEntityPtr result = scene->createEntity("plant_root");
 
     _rand.setSeed(parameters.getParameterValue<uint64>(IGOR_RESOURCE_PARAM_SEED, 1234));
     iaString sentence = lSystem->generate(axiom, iterations, _rand.getNext());
@@ -57,9 +56,10 @@ iNodePtr PlantMeshGenerator::importData(const iParameters &parameters)
 
     if (meshTrunk != nullptr)
     {
-        iNodeMesh *meshNodeTrunk = iNodeManager::getInstance().createNode<iNodeMesh>();
-        meshNodeTrunk->setMesh(meshTrunk);
-
+        iEntityPtr meshEntTrunk = scene->createEntity("plant_trunk");
+        meshEntTrunk->setParent(result);
+        auto *meshCompTrunk = meshEntTrunk->addComponent(new iMeshRenderComponent());
+        
         iParameters param({{IGOR_RESOURCE_PARAM_TYPE, IGOR_RESOURCE_MATERIAL},
                            {IGOR_RESOURCE_PARAM_GENERATE, true},
                            {IGOR_RESOURCE_PARAM_AMBIENT, trunkColor},
@@ -70,17 +70,17 @@ iNodePtr PlantMeshGenerator::importData(const iParameters &parameters)
                            {IGOR_RESOURCE_PARAM_SHADER, shader}});
         iMaterialPtr material = iResourceManager::getInstance().loadResource<iMaterial>(param);
 
-        meshNodeTrunk->setMaterial(material);
-        result->insertNode(meshNodeTrunk);
+        meshCompTrunk->addMesh(meshTrunk, material);
     }
 
     iMeshPtr meshFlowers = _meshBuilderFlowers.createMesh();
 
     if (meshFlowers != nullptr)
     {
-        iNodeMesh *meshNodeFlowers = iNodeManager::getInstance().createNode<iNodeMesh>();
-        meshNodeFlowers->setMesh(meshFlowers);
-
+        iEntityPtr meshEntFlowers = scene->createEntity("plant_flowers");
+        meshEntFlowers->setParent(result);
+        auto *meshCompFlowers = meshEntFlowers->addComponent(new iMeshRenderComponent());
+        
         iParameters param({{IGOR_RESOURCE_PARAM_TYPE, IGOR_RESOURCE_MATERIAL},
                            {IGOR_RESOURCE_PARAM_GENERATE, true},
                            {IGOR_RESOURCE_PARAM_AMBIENT, flowerColor},
@@ -91,17 +91,17 @@ iNodePtr PlantMeshGenerator::importData(const iParameters &parameters)
                            {IGOR_RESOURCE_PARAM_SHADER, shader}});
         iMaterialPtr material = iResourceManager::getInstance().loadResource<iMaterial>(param);
 
-        meshNodeFlowers->setMaterial(material);
-        result->insertNode(meshNodeFlowers);
+        meshCompFlowers->addMesh(meshFlowers, material);
     }
 
     iMeshPtr meshBuds = _meshBuilderBuds.createMesh();
 
     if (meshBuds != nullptr)
     {
-        iNodeMesh *meshNodeBuds = iNodeManager::getInstance().createNode<iNodeMesh>();
-        meshNodeBuds->setMesh(meshBuds);
-
+        iEntityPtr meshEntBuds = scene->createEntity("plant_buds");
+        meshEntBuds->setParent(result);
+        auto *meshCompBuds = meshEntBuds->addComponent(new iMeshRenderComponent());
+        
         iParameters param({{IGOR_RESOURCE_PARAM_TYPE, IGOR_RESOURCE_MATERIAL},
                            {IGOR_RESOURCE_PARAM_GENERATE, true},
                            {IGOR_RESOURCE_PARAM_AMBIENT, budColor},
@@ -111,8 +111,7 @@ iNodePtr PlantMeshGenerator::importData(const iParameters &parameters)
                            {IGOR_RESOURCE_PARAM_SHININESS, 100.0f},
                            {IGOR_RESOURCE_PARAM_SHADER, shader}});
         iMaterialPtr material = iResourceManager::getInstance().loadResource<iMaterial>(param);
-        meshNodeBuds->setMaterial(material);
-        result->insertNode(meshNodeBuds);
+        meshCompBuds->addMesh(meshBuds, material);
     }
 
     _meshBuilderLeaves.calcNormals();
@@ -120,9 +119,10 @@ iNodePtr PlantMeshGenerator::importData(const iParameters &parameters)
 
     if (meshLeafs != nullptr)
     {
-        iNodeMesh *meshNodeLeafs = iNodeManager::getInstance().createNode<iNodeMesh>();
-        meshNodeLeafs->setMesh(meshLeafs);
-
+        iEntityPtr meshEntLeafs = scene->createEntity("plant_leafs");
+        meshEntLeafs->setParent(result);
+        auto *meshCompLeafs = meshEntLeafs->addComponent(new iMeshRenderComponent());
+        
         iParameters param({{IGOR_RESOURCE_PARAM_TYPE, IGOR_RESOURCE_MATERIAL},
                            {IGOR_RESOURCE_PARAM_GENERATE, true},
                            {IGOR_RESOURCE_PARAM_AMBIENT, leafColor},
@@ -132,11 +132,10 @@ iNodePtr PlantMeshGenerator::importData(const iParameters &parameters)
                            {IGOR_RESOURCE_PARAM_SHININESS, 100.0f},
                            {IGOR_RESOURCE_PARAM_SHADER, shader}});
         iMaterialPtr material = iResourceManager::getInstance().loadResource<iMaterial>(param);
-        meshNodeLeafs->setMaterial(material);
-        result->insertNode(meshNodeLeafs);
+        meshCompLeafs->addMesh(meshLeafs, material);
     }
 
-    return result;
+    return scene->getID();
 }
 
 void PlantMeshGenerator::generateMesh(iJoint *joint)

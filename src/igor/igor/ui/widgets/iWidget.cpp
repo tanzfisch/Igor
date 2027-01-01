@@ -1005,6 +1005,7 @@ namespace igor
             "iWidgetSelectBox",
             "iWidgetSlider",
             "iWidgetSpacer",
+        "iWidgetTabs",
             "iWidgetLineTextEdit",
             "iWidgetTextEdit",
             "iWidgetSplitter",

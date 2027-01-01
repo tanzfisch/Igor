@@ -25,6 +25,18 @@ namespace igor
         return name;
     }
 
+    const iaString &iSphereComponent::getDisplayName()
+    {
+        static const iaString name("Sphere");
+        return name;
+    }
+
+    const iaString &iSphereComponent::getCategory()
+    {
+        static const iaString category("Physics");
+        return category;
+    }
+
     float64 iSphereComponent::getRadius() const
     {
         return _radius;

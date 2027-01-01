@@ -4,6 +4,8 @@
 
 #include "LightOverlay.h"
 
+#include <cmath>
+
 LightOverlay::LightOverlay(iViewPtr view)
     : EntityOverlay(view)
 {
@@ -23,7 +25,7 @@ bool LightOverlay::accepts(OverlayMode mode, iEntityPtr entity)
 
 void LightOverlay::onInit()
 {
-    getView()->getRenderEvent().add(iPreRenderDelegate(this, &LightOverlay::onPreRender));
+    getView()->getPreRenderEvent().add(iPreRenderDelegate(this, &LightOverlay::onPreRender));
 
     iShaderPtr shader = iResourceManager::getInstance().loadResource<iShader>("igor_shader_material_transform_overlay_base");
     iParameters paramMaterial({
@@ -256,7 +258,16 @@ void LightOverlay::onUpdate()
         return;
     }
 
-    auto camTransformComp = entityScene->getActiveCamera()->getComponent<iTransformComponent>();
+    auto camera = getView()->getCamera();
+    if (camera == nullptr)
+    {
+        return;
+    }
+    auto camTransformComp = camera->getComponent<iTransformComponent>();
+    if (camTransformComp == nullptr)
+    {
+        return;
+    }
     auto lightIconTransformComp = _lightIcon->getComponent<iTransformComponent>();
     auto lightRaysTransformComp = _lightRays->getComponent<iTransformComponent>();
     auto modifierTransformComp = _lightModifier->getComponent<iTransformComponent>();
@@ -266,19 +277,36 @@ void LightOverlay::onUpdate()
     case iLightType::Directional:
     {
         auto camMatrix = camTransformComp->getWorldMatrix();
-        const auto lightToCamPos = camMatrix._pos + camMatrix._depth * -10.0;
+
+        float64 distance = 10.0;
+        auto cameraComp = camera->getComponent<iCameraComponent>();
+        if (cameraComp != nullptr &&
+            cameraComp->getProjectionType() == iProjectionType::Perspective)
+        {
+            const float64 nearPlane = cameraComp->getNearPlane();
+            const float64 farPlane = cameraComp->getFarPlane();
+            if (nearPlane > 0.0 &&
+                farPlane > nearPlane &&
+                (distance * 0.6 <= nearPlane || distance * 1.4 >= farPlane))
+            {
+                distance = std::sqrt(nearPlane * farPlane);
+            }
+        }
+
+        const float64 lightScale = distance / 10.0;
+        const auto lightToCamPos = camMatrix._pos + camMatrix._depth * -distance;
         lightIconTransformComp->setPosition(lightToCamPos);
         lightIconTransformComp->setOrientation(camTransformComp->getWorldOrientation());
-        lightIconTransformComp->setScale(iaVector3d(1.0, 1.0, 1.0));
+        lightIconTransformComp->setScale(iaVector3d(lightScale, lightScale, lightScale));
 
         _lightRays->setActive(true);
         lightRaysTransformComp->setPosition(lightToCamPos);
         lightRaysTransformComp->setOrientation(transformComp->getWorldOrientation());
-        lightRaysTransformComp->setScale(iaVector3d(1.0, 1.0, 1.0));
+        lightRaysTransformComp->setScale(iaVector3d(lightScale, lightScale, lightScale));
 
         modifierTransformComp->setPosition(lightToCamPos);
         modifierTransformComp->setOrientation(transformComp->getWorldOrientation());
-        modifierTransformComp->setScale(iaVector3d(1.0, 1.0, 1.0));
+        modifierTransformComp->setScale(iaVector3d(lightScale, lightScale, lightScale));
     }
     break;
 
@@ -314,24 +342,24 @@ void LightOverlay::createRotateModifier(iMeshPtr &ringMesh, iMeshPtr &cylinderMe
     _rotateModifier->setParent(_lightModifier);
 
     iEntityPtr xRingTransform = entityScene->createEntity("overlay.light.modifier.rotate.x");
-    xRingTransform->addComponent(new iTransformComponent(iaVector3d(-0.05, -0.05, -0.05), iaQuaterniond::fromEuler(0, 0, -M_PI * 0.5)));
-    xRingTransform->addComponent(new iSphereComponent(1.0));
+    xRingTransform->addComponent(new iTransformComponent(iaVector3d(), iaQuaterniond::fromEuler(0, 0, -M_PI * 0.5)));
+    xRingTransform->addComponent(new iSphereComponent(2.5));
     xRingTransform->addComponent(new iOctreeComponent());
     auto xMeshRenderComponent = xRingTransform->addComponent(new iMeshRenderComponent());
     xMeshRenderComponent->addMesh(ringMesh, _red);
     xRingTransform->setParent(_rotateModifier);
 
     iEntityPtr yRingTransform = entityScene->createEntity("overlay.light.modifier.rotate.y");
-    yRingTransform->addComponent(new iTransformComponent(iaVector3d(-0.05, -0.05, -0.05), iaQuaterniond(), iaVector3d(0.99, 1.0, 0.99)));
-    yRingTransform->addComponent(new iSphereComponent(1.0));
+    yRingTransform->addComponent(new iTransformComponent(iaVector3d(), iaQuaterniond(), iaVector3d(0.99, 1.0, 0.99)));
+    yRingTransform->addComponent(new iSphereComponent(2.5));
     yRingTransform->addComponent(new iOctreeComponent());
     auto yMeshRenderComponent = yRingTransform->addComponent(new iMeshRenderComponent());
     yMeshRenderComponent->addMesh(ringMesh, _green);
     yRingTransform->setParent(_rotateModifier);
 
     iEntityPtr zRingTransform = entityScene->createEntity("overlay.light.modifier.rotate.z");
-    zRingTransform->addComponent(new iTransformComponent(iaVector3d(-0.05, -0.05, -0.05), iaQuaterniond::fromEuler(M_PI * 0.5, 0, 0), iaVector3d(0.98, 1.0, 0.98)));
-    zRingTransform->addComponent(new iSphereComponent(1.0));
+    zRingTransform->addComponent(new iTransformComponent(iaVector3d(), iaQuaterniond::fromEuler(M_PI * 0.5, 0, 0), iaVector3d(0.98, 1.0, 0.98)));
+    zRingTransform->addComponent(new iSphereComponent(2.5));
     zRingTransform->addComponent(new iOctreeComponent());
     auto zMeshRenderComponent = zRingTransform->addComponent(new iMeshRenderComponent());
     zMeshRenderComponent->addMesh(ringMesh, _blue);
@@ -477,7 +505,7 @@ bool LightOverlay::onMouseMoveEvent(const iEventMouseMove &event)
         return false;
     }
 
-    auto camera = entityScene->getActiveCamera();
+    auto camera = getView()->getCamera();
     if (camera == nullptr)
     {
         return false;
@@ -490,6 +518,20 @@ bool LightOverlay::onMouseMoveEvent(const iEventMouseMove &event)
     }
 
     const iaMatrixd &camWorldMatrix = camTransformComp->getWorldMatrix();
+    if (getOverlayMode() == OverlayMode::Rotate)
+    {
+        onUpdate();
+        auto iter = std::find(_rotateIDs.begin(), _rotateIDs.end(), _selectionID);
+        if (iter != _rotateIDs.end())
+        {
+            static const iaVector3d axes[] = {{1, 0, 0}, {0, 1, 0}, {0, 0, 1}};
+            const iaVector3d center = _lightModifier->getComponent<iTransformComponent>()->getPosition();
+            const float64 scale = _lightModifier->getComponent<iTransformComponent>()->getScale()._x;
+            rotateByMouse(event, center, scale, axes[std::distance(_rotateIDs.begin(), iter)], entityTransformComp);
+        }
+        return false;
+    }
+
     iaVector2d fromd = event.getLastPosition().convert<float64>();
     iaVector2d tod = event.getPosition().convert<float64>();
 
@@ -508,7 +550,6 @@ bool LightOverlay::onMouseMoveEvent(const iEventMouseMove &event)
     case OverlayMode::None:
         break;
     case OverlayMode::Rotate:
-        rotate(from, to, entityTransformComp);
         break;
     case OverlayMode::Scale:
         break;
@@ -533,27 +574,4 @@ void LightOverlay::translate(const iaVector3d &vec, iTransformComponentPtr trans
 
     iaVector3d translate = transform->getOrientation().rotate(vec.project(axis[axisIndex])) * transform->getScale();
     transform->setPosition(transform->getPosition() + translate);
-}
-
-void LightOverlay::rotate(const iaVector3d &localFrom, const iaVector3d &localTo, iTransformComponentPtr transform)
-{
-    auto iter = std::find(_rotateIDs.begin(), _rotateIDs.end(), _selectionID);
-    if (iter == _rotateIDs.end())
-    {
-        return;
-    }
-
-    int axisIndex = std::distance(_rotateIDs.begin(), iter);
-    static const iaVector3d axis[] = {{1, 0, 0}, {0, 1, 0}, {0, 0, 1}};
-    const iaVector3d localAxis = axis[axisIndex];
-
-    const auto projectedFrom = localFrom - (localAxis * localFrom.dot(localAxis));
-    const auto projectedTo = localTo - (localAxis * localTo.dot(localAxis));
-
-    float64 angle = projectedFrom.angle(projectedTo) * 20;
-
-    angle = ((projectedFrom % projectedTo).dot(localAxis) < 0) ? -angle : angle;
-
-    const iaQuaterniond q = iaQuaterniond::fromAxisAngle(localAxis, angle);
-    transform->setOrientation(transform->getOrientation() * q);
 }

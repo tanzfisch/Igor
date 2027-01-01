@@ -164,6 +164,7 @@ namespace igor
 
             _hscroll -= 1.0f / (child->getActualWidth() / SCROLL_STEPPING);
             _hscroll = std::min(0.0f, _hscroll);
+            _change(this);
 
             return true;
         }
@@ -175,6 +176,7 @@ namespace igor
 
             _hscroll += 1.0f / (child->getActualWidth() / SCROLL_STEPPING);
             _hscroll = std::max(1.0f, _hscroll);
+            _change(this);
 
             return true;
         }
@@ -186,6 +188,7 @@ namespace igor
 
             _vscroll -= 1.0f / (child->getActualHeight() / SCROLL_STEPPING);
             _vscroll = std::max(0.0f, _vscroll);
+            _change(this);
 
             return true;
         }
@@ -197,6 +200,7 @@ namespace igor
 
             _vscroll += 1.0f / (child->getActualHeight() / SCROLL_STEPPING);
             _vscroll = std::min(1.0f, _vscroll);
+            _change(this);
 
             return true;
         }
@@ -224,8 +228,13 @@ namespace igor
         {
             if (!_children.empty())
             {
-                _hscroll += static_cast<float32>(iMouse::getInstance().getDeltaPosition()._x) / static_cast<float32>(calcHorizontalScrollSpace() - _hscrollButton._rectangle._width);
-                _hscroll = std::max(0.0f, std::min(1.0f, _hscroll));
+                const int32 track = calcHorizontalScrollSpace() - _hscrollButton._rectangle._width;
+                if (track > 0)
+                {
+                    _hscroll += static_cast<float32>(iMouse::getInstance().getDeltaPosition()._x) / static_cast<float32>(track);
+                    _hscroll = std::max(0.0f, std::min(1.0f, _hscroll));
+                    _change(this);
+                }
             }
         }
 
@@ -233,8 +242,13 @@ namespace igor
         {
             if (!_children.empty())
             {
-                _vscroll += static_cast<float32>(iMouse::getInstance().getDeltaPosition()._y) / static_cast<float32>(calcVerticalScrollSpace() - _vscrollButton._rectangle._height);
-                _vscroll = std::max(0.0f, std::min(1.0f, _vscroll));
+                const int32 track = calcVerticalScrollSpace() - _vscrollButton._rectangle._height;
+                if (track > 0)
+                {
+                    _vscroll += static_cast<float32>(iMouse::getInstance().getDeltaPosition()._y) / static_cast<float32>(track);
+                    _vscroll = std::max(0.0f, std::min(1.0f, _vscroll));
+                    _change(this);
+                }
             }
         }
 
@@ -346,12 +360,32 @@ namespace igor
 
     void iWidgetScroll::setHorizontalScroll(float32 value)
     {
-        _hscroll = std::max(0.0f, std::min(1.0f, value));
+        const float32 clamped = std::max(0.0f, std::min(1.0f, value));
+        if (_hscroll != clamped)
+        {
+            _hscroll = clamped;
+            _change(this);
+        }
     }
 
     void iWidgetScroll::setVerticalScroll(float32 value)
     {
-        _vscroll = std::max(0.0f, std::min(1.0f, value));
+        const float32 clamped = std::max(0.0f, std::min(1.0f, value));
+        if (_vscroll != clamped)
+        {
+            _vscroll = clamped;
+            _change(this);
+        }
+    }
+
+    float32 iWidgetScroll::getHorizontalScroll() const
+    {
+        return _hscroll;
+    }
+
+    float32 iWidgetScroll::getVerticalScroll() const
+    {
+        return _vscroll;
     }
 
     bool iWidgetScroll::onMouseWheel(const iEventMouseWheel &event)
@@ -376,6 +410,7 @@ namespace igor
         {
             _vscroll -= event.getWheelDelta() * (1.0f / (child->getActualHeight() / SCROLL_STEPPING));
             _vscroll = std::max(0.0f, std::min(1.0f, _vscroll));
+            _change(this);
 
             return true;
         }
@@ -383,6 +418,7 @@ namespace igor
         {
             _hscroll -= event.getWheelDelta() * (1.0f / (child->getActualWidth() / SCROLL_STEPPING));
             _hscroll = std::max(0.0f, std::min(1.0f, _hscroll));
+            _change(this);
 
             return true;
         }
@@ -448,8 +484,10 @@ namespace igor
         if (_vscrollActive) // v scrollbar
         {
             int32 scrollspace = calcVerticalScrollSpace();
+            const int32 minThumbHeight = std::min(scrollspace, _scrollbarWidth);
+            const int32 thumbHeight = std::max(minThumbHeight, static_cast<int32>((static_cast<float32>(getActualHeight()) / static_cast<float32>(childHeight)) * static_cast<float32>(scrollspace)));
 
-            _vscrollButton._rectangle.setHeight(static_cast<int32>((static_cast<float32>(getActualHeight()) / static_cast<float32>(childHeight)) * static_cast<float32>(scrollspace)));
+            _vscrollButton._rectangle.setHeight(thumbHeight);
             _vscrollButton._rectangle.setX(getActualPosX() + getActualWidth() - _scrollbarWidth - 2);
             _vscrollButton._rectangle.setY(getActualPosY() + static_cast<int32>(static_cast<float32>(scrollspace - _vscrollButton._rectangle.getHeight()) * _vscroll + 3.0f + static_cast<float32>(_scrollbarWidth)));
             _vscrollButton._rectangle.setWidth(_scrollbarWidth);
@@ -458,8 +496,10 @@ namespace igor
         if (_hscrollActive) // h scrollbar
         {
             int32 scrollspace = calcHorizontalScrollSpace();
+            const int32 minThumbWidth = std::min(scrollspace, _scrollbarWidth);
+            const int32 thumbWidth = std::max(minThumbWidth, static_cast<int32>((static_cast<float32>(getActualWidth()) / static_cast<float32>(childWidth)) * static_cast<float32>(scrollspace)));
 
-            _hscrollButton._rectangle.setWidth(static_cast<int32>((static_cast<float32>(getActualWidth()) / static_cast<float32>(childWidth)) * static_cast<float32>(scrollspace)));
+            _hscrollButton._rectangle.setWidth(thumbWidth);
             _hscrollButton._rectangle.setX(getActualPosX() + static_cast<int32>(static_cast<float32>(scrollspace - _hscrollButton._rectangle.getWidth()) * _hscroll + 4.0f + static_cast<float32>(_scrollbarWidth)));
             _hscrollButton._rectangle.setY(getActualPosY() + getActualHeight() - _scrollbarWidth - 2);
             _hscrollButton._rectangle.setHeight(_scrollbarWidth);
@@ -651,7 +691,7 @@ namespace igor
         // begin rendering
         iWidgetManager::getInstance().getTheme()->drawBackgroundFrame(getActualRect(), _widgetState, isEnabled());
 
-        iaColor4f dark(0.3f, 0.3f, 0.3f, 1.0f);
+        iaColor4f dark(0.145f, 0.145f, 0.149f, 1.0f);
 
         // render scroll bars
         if (_vscrollActive && _hscrollActive) // hv scroll bars

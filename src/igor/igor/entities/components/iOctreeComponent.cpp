@@ -6,6 +6,7 @@
 
 #include <igor/data/iIntersection.h>
 #include <igor/entities/components/iSphereComponent.h>
+#include <igor/entities/components/iMeshRenderComponent.h>
 #include <igor/entities/components/iTransformComponent.h>
 #include <igor/entities/iEntityScene.h>
 
@@ -24,6 +25,18 @@ namespace igor
     {
         static const iaString name("igor_octree_component");
         return name;
+    }
+
+    const iaString &iOctreeComponent::getDisplayName()
+    {
+        static const iaString name("Octree");
+        return name;
+    }
+
+    const iaString &iOctreeComponent::getCategory()
+    {
+        static const iaString category("Spatial");
+        return category;
     }
 
     iOctreeComponent::iOctreeComponent(iOctreed::ObjectPtr object)
@@ -63,6 +76,18 @@ namespace igor
             {
                 center += sphereComponent->getOffset();
                 radius = sphereComponent->getRadius();
+            }
+            else
+            {
+                auto meshComponent = entity->getComponent<iMeshRenderComponent>();
+                if (meshComponent != nullptr && !meshComponent->getMeshReferences().empty())
+                {
+                    const iAABoxd bbox = meshComponent->getBoundingBox();
+                    const iaVector3d &scale = transform->getWorldScale();
+                    const float64 maxScale = std::max({std::abs(scale._x), std::abs(scale._y), std::abs(scale._z)});
+                    center += transform->getWorldOrientation().rotate(bbox._center * scale);
+                    radius = bbox._halfWidths.length() * maxScale;
+                }
             }
 
             if (iIntersection::intersects(center, octree.getVolume()))

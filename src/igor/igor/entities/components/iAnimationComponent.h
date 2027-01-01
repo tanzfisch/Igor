@@ -60,6 +60,14 @@ namespace igor
          */
         static const iaString &getTypeName();
 
+        /*! \returns display name of component
+         */
+        static const iaString &getDisplayName();
+
+        /*! \returns category of component for use in UI
+         */
+        static const iaString &getCategory();
+
         /*! adds clip to animation
         */
         void addClip(iClipPtr clip);

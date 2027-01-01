@@ -36,6 +36,7 @@
 #include "properties_editor/PropertiesEditor.h"
 #include "viewport/Viewport.h"
 #include "settings/Settings.h"
+#include "voxel_terrain_editor/VoxelTerrainEditor.h"
 
 /*! ui layer handling all widget things
  */
@@ -67,6 +68,10 @@ private:
     /*! settings dialog
     */
     Settings *_settings = nullptr;
+
+    /*! voxel terrain editor dialog
+     */
+    VoxelTerrainEditor *_voxelTerrainEditor = nullptr;
 
     /*! the asset browser
      */

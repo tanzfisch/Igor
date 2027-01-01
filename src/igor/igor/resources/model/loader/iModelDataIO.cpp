@@ -9,7 +9,6 @@ using namespace iaux;
 
 namespace igor
 {
-
     const iaString &iModelDataIO::getName()
     {
         return _name;
@@ -20,30 +19,29 @@ namespace igor
         return _identifier;
     }
 
-    iNodePtr iModelDataIO::importData(const iaString &filename)
+    iEntitySceneID iModelDataIO::importData(const iaString &filename)
     {
-        iParameters parameters({{IGOR_RESOURCE_PARAM_TYPE, IGOR_RESOURCE_MODEL},
-                                {IGOR_RESOURCE_PARAM_SOURCE, filename}});
+        iParameters parameters({{IGOR_RESOURCE_PARAM_SOURCE, filename}});
         return importData(parameters);
     }
 
-    iNodePtr iModelDataIO::importData(const iParameters &parameters)
+    iEntitySceneID iModelDataIO::importData(const iParameters &parameters)
     {
-        con_err("import functionality is not supported by \"" << _name << "\" [" << _identifier << "]");
-        return nullptr;
+        con_err("importData not implemented for " << _name);
+        return iEntitySceneID::getInvalid();
     }
 
-    void iModelDataIO::exportData(const iaString &filename, iNodePtr node, iSaveMode saveMode)
+    void iModelDataIO::exportData(const iaString &filename, iEntityPtr entity, iSaveMode saveMode)
     {
         iParameters parameters({{IGOR_RESOURCE_PARAM_SOURCE, filename},
-                                {IGOR_RESOURCE_PARAM_NODE, node},
+                                {IGOR_RESOURCE_PARAM_ENTITY, entity},
                                 {IGOR_RESOURCE_PARAM_EXPORT_MODE, saveMode}});
         exportData(parameters);
     }
 
     void iModelDataIO::exportData(const iParameters &parameters)
     {
-        con_err("export functionality is not supported by \"" << _name << "\" [" << _identifier << "]");
+        con_err("exportData not implemented for " << _name);
     }
 
 } // namespace igor

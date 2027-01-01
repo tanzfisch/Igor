@@ -31,6 +31,7 @@
 
 #include <igor/ui/widgets/iWidgetPicture.h>
 #include <igor/ui/widgets/iWidgetSpacer.h>
+#include <igor/ui/widgets/iWidgetTabs.h>
 #include <igor/ui/widgets/iWidgetButton.h>
 #include <igor/ui/widgets/iWidgetLabel.h>
 #include <igor/ui/widgets/iWidgetCheckBox.h>
@@ -79,6 +80,12 @@ namespace igor
         \param widget the widget to draw
         */
         virtual void draw(iWidgetSpacerPtr widget) = 0;
+
+        /*! draw widget tabs
+
+        \param widget the widget to draw
+        */
+        virtual void draw(iWidgetTabsPtr widget) = 0;
 
         /*! draw widget button
 

@@ -4,6 +4,7 @@
 
 #include <igor/renderer/buffers/iVertexArray.h>
 
+#include <igor/renderer/iRenderer.h>
 #include <igor/renderer/utils/iRendererUtils.h>
 
 namespace igor
@@ -22,14 +23,23 @@ namespace igor
 
     iVertexArray::iVertexArray()
     {
+        if (!iRenderer::isGPUResourcesEnabled())
+        {
+            _vertexArrayObject = 0;
+            return;
+        }
+
         glCreateVertexArrays(1, &_vertexArrayObject);
         GL_CHECK_ERROR();
     }
 
     iVertexArray::~iVertexArray()
     {
-        glDeleteVertexArrays(1, &_vertexArrayObject);
-        GL_CHECK_ERROR();
+        if (iRenderer::isGPUResourcesEnabled())
+        {
+            glDeleteVertexArrays(1, &_vertexArrayObject);
+            GL_CHECK_ERROR();
+        }
     }
 
     uint32 iVertexArray::getVertexCount() const
@@ -61,14 +71,20 @@ namespace igor
 
     void iVertexArray::bind() const
     {
-        glBindVertexArray(_vertexArrayObject);
-        GL_CHECK_ERROR();
+        if (iRenderer::isGPUResourcesEnabled())
+        {
+            glBindVertexArray(_vertexArrayObject);
+            GL_CHECK_ERROR();
+        }
     }
 
     void iVertexArray::unbind()
     {
-        glBindVertexArray(INVALID_BUFFER_ID);
-        GL_CHECK_ERROR();
+        if (iRenderer::isGPUResourcesEnabled())
+        {
+            glBindVertexArray(INVALID_BUFFER_ID);
+            GL_CHECK_ERROR();
+        }
     }
 
     void iVertexArray::addVertexBuffer(const iVertexBufferPtr &vertexBuffer)
@@ -87,17 +103,20 @@ namespace igor
             case iShaderDataType::Float3:
             case iShaderDataType::Float4:
             {
-                glEnableVertexArrayAttrib(_vertexArrayObject, _totalComponentCount);
-                GL_CHECK_ERROR();
-                glVertexArrayAttribBinding(_vertexArrayObject, _totalComponentCount, bindingIndex);
-                GL_CHECK_ERROR();
-                glVertexArrayAttribFormat(_vertexArrayObject,
-                                          _totalComponentCount,
-                                          component.getComponentCount(),
-                                          iRendererUtils::convertType(component._type),
-                                          component._normalized ? GL_TRUE : GL_FALSE,
-                                          component._offset);
-                GL_CHECK_ERROR();                                          
+                if (iRenderer::isGPUResourcesEnabled())
+                {
+                    glEnableVertexArrayAttrib(_vertexArrayObject, _totalComponentCount);
+                    GL_CHECK_ERROR();
+                    glVertexArrayAttribBinding(_vertexArrayObject, _totalComponentCount, bindingIndex);
+                    GL_CHECK_ERROR();
+                    glVertexArrayAttribFormat(_vertexArrayObject,
+                                              _totalComponentCount,
+                                              component.getComponentCount(),
+                                              iRendererUtils::convertType(component._type),
+                                              component._normalized ? GL_TRUE : GL_FALSE,
+                                              component._offset);
+                    GL_CHECK_ERROR();                                          
+                }
                 _totalComponentCount++;
                 break;
             }
@@ -107,17 +126,20 @@ namespace igor
             case iShaderDataType::Int4:
             case iShaderDataType::Boolean:
             {
-                glEnableVertexArrayAttrib(_vertexArrayObject, _totalComponentCount);
-                GL_CHECK_ERROR();
-                glVertexArrayAttribBinding(_vertexArrayObject, _totalComponentCount, bindingIndex);
-                GL_CHECK_ERROR();
-                glVertexArrayAttribFormat(_vertexArrayObject,
-                                          _totalComponentCount,
-                                          component.getComponentCount(),
-                                          iRendererUtils::convertType(component._type),
-                                          component._normalized ? GL_TRUE : GL_FALSE,
-                                          component._offset);
-                GL_CHECK_ERROR();
+                if (iRenderer::isGPUResourcesEnabled())
+                {
+                    glEnableVertexArrayAttrib(_vertexArrayObject, _totalComponentCount);
+                    GL_CHECK_ERROR();
+                    glVertexArrayAttribBinding(_vertexArrayObject, _totalComponentCount, bindingIndex);
+                    GL_CHECK_ERROR();
+                    glVertexArrayAttribFormat(_vertexArrayObject,
+                                              _totalComponentCount,
+                                              component.getComponentCount(),
+                                              iRendererUtils::convertType(component._type),
+                                              component._normalized ? GL_TRUE : GL_FALSE,
+                                              component._offset);
+                    GL_CHECK_ERROR();
+                }
                 _totalComponentCount++;
                 break;
             }
@@ -127,20 +149,29 @@ namespace igor
                 uint8_t count = component.getComponentCount();
                 for (uint8_t i = 0; i < count; i++)
                 {
-                    glEnableVertexArrayAttrib(_vertexArrayObject, _totalComponentCount);
-                    glVertexArrayAttribBinding(_vertexArrayObject, _totalComponentCount, bindingIndex);
+                    if (iRenderer::isGPUResourcesEnabled())
+                    {
+                        glEnableVertexArrayAttrib(_vertexArrayObject, _totalComponentCount);
+                        glVertexArrayAttribBinding(_vertexArrayObject, _totalComponentCount, bindingIndex);
+                    }
 
                     const uint32 offset = component._offset + sizeof(float) * count * i;
 
-                    glVertexArrayAttribFormat(_vertexArrayObject,
-                                          _totalComponentCount,
-                                          component.getComponentCount(),
-                                          iRendererUtils::convertType(component._type),
-                                          component._normalized ? GL_TRUE : GL_FALSE,
-                                          offset);
+                    if (iRenderer::isGPUResourcesEnabled())
+                    {
+                        glVertexArrayAttribFormat(_vertexArrayObject,
+                                              _totalComponentCount,
+                                              component.getComponentCount(),
+                                              iRendererUtils::convertType(component._type),
+                                              component._normalized ? GL_TRUE : GL_FALSE,
+                                              offset);
+                    }
 
-                    glVertexArrayBindingDivisor(_vertexArrayObject, _totalComponentCount, 1);
-                    GL_CHECK_ERROR();
+                    if (iRenderer::isGPUResourcesEnabled())
+                    {
+                        glVertexArrayBindingDivisor(_vertexArrayObject, _totalComponentCount, 1);
+                        GL_CHECK_ERROR();
+                    }
                     _totalComponentCount++;
                 }
                 break;
@@ -150,16 +181,22 @@ namespace igor
             }
         }
 
-        glVertexArrayVertexBuffer(_vertexArrayObject, bindingIndex, vertexBuffer->_vertexBufferObject, 0, layout.getStride());
-        GL_CHECK_ERROR();
+        if (iRenderer::isGPUResourcesEnabled())
+        {
+            glVertexArrayVertexBuffer(_vertexArrayObject, bindingIndex, vertexBuffer->_vertexBufferObject, 0, layout.getStride());
+            GL_CHECK_ERROR();
+        }
 
         _vertexBuffers.push_back(vertexBuffer);
     }
 
     void iVertexArray::setIndexBuffer(const iIndexBufferPtr &indexBuffer)
     {
-        glVertexArrayElementBuffer(_vertexArrayObject, indexBuffer->_indexBufferObject);
-        GL_CHECK_ERROR();
+        if (iRenderer::isGPUResourcesEnabled())
+        {
+            glVertexArrayElementBuffer(_vertexArrayObject, indexBuffer->_indexBufferObject);
+            GL_CHECK_ERROR();
+        }
         _indexBuffer = indexBuffer;
     }
 

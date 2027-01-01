@@ -71,7 +71,7 @@ public:
     \param sectionname name of tile section
     \return parameter tile parameters
     */
-    iNodePtr importData(const iParameters &parameters) override;
+    iEntitySceneID importData(const iParameters &parameters) override;
 
     /*! initialize members
      */

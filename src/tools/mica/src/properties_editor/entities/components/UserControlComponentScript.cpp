@@ -7,7 +7,7 @@
 #include <igor/entities/components/iScriptComponent.h>
 
 UserControlComponentScript::UserControlComponentScript(const iEntitySceneID &scene, const iEntityID &entity, const iWidgetPtr parent)
-    : UserControlComponent(scene, entity, "Script", parent)
+    : UserControlComponent(scene, entity, iScriptComponent::getDisplayName(), parent)
 {
     setAcceptDrop(true);
 }
@@ -64,6 +64,7 @@ void UserControlComponentScript::onUpdateUI()
         iWidgetBoxLayoutPtr scriptLayout = new iWidgetBoxLayout(iWidgetBoxLayoutType::Horizontal, _scriptLayout);
         iWidgetButtonPtr editButton = new iWidgetButton(scriptLayout);
         editButton->setText("edit");
+        editButton->setTooltip("Opens the script source in the editor configured for Mica, or in the system's default application. This button is only available for scripts that have a source file.");
         editButton->setEnabled(script._script->hasSource());
         editButton->setUserData(script._script->getID());
         editButton->setMinWidth(MICA_REGULAR_LABEL_SIZE);
@@ -72,6 +73,7 @@ void UserControlComponentScript::onUpdateUI()
         editButton->getClickEvent().add(iClickDelegate(this, &UserControlComponentScript::onClickEditEvent));
 
         auto userControlScript = new iUserControlScript(scriptLayout);
+        userControlScript->setTooltip("Script attached to this entity that defines its behavior. Drop another script resource onto this component to add it.");
         userControlScript->setID(script._script->getID());
     }
 

@@ -35,7 +35,7 @@ namespace igor
 			float32 fontSize = iWidgetManager::getInstance().getTheme()->getFontSize();
 
 			minWidth = (int32)iWidgetManager::getInstance().getTheme()->getFont()->measureWidth(_text, fontSize);
-			minHeight = (int32)iWidgetManager::getInstance().getTheme()->getFont()->measureHeight(_text, fontSize, (float32)_maxTextWidth);
+			minHeight = (int32)iWidgetManager::getInstance().getTheme()->getFont()->measureHeight(_text, fontSize, (float32)_maxTextWidth * getScale());
 		}
 
 		updateMinSize(minWidth, minHeight);

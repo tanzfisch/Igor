@@ -64,8 +64,8 @@ namespace iaux
 
         /*! ctor with byte string
 
-        \param text byte string
-        \param length if input string is not zero terminated or a custom length is needed
+        \param text UTF-8 encoded byte string, independent of the current locale
+        \param length number of bytes to copy, excluding the terminating zero, or INVALID_POSITION for the whole string
         */
         iaString(const char *text, const int64 length = INVALID_POSITION);
 
@@ -361,7 +361,7 @@ namespace iaux
          */
         const wchar_t *getData() const;
 
-        /*! returns null terminated byte string
+        /*! returns null terminated UTF-8 byte string
 
         \param buffer pre allocated buffer to write the string to
         \param size size of preallocated buffer
@@ -658,10 +658,10 @@ namespace iaux
         */
         void setData(const wchar_t *text, const int64 size = INVALID_POSITION);
 
-        /*! converts byte string to unicode string
+        /*! converts UTF-8 byte string to unicode string
 
         \param text the data to set
-        \param size the size of the buffer
+        \param size number of bytes to convert, excluding the terminating zero, or INVALID_POSITION for the whole string
         */
         void setData(const char *text, const int64 size = INVALID_POSITION);
 

@@ -1,0 +1,150 @@
+{
+    "entityScene": {
+        "entities": [
+            {
+                "active": true,
+                "components": [
+                    {
+                        "ambient": {
+                            "b": 0.699999988079071,
+                            "g": 0.699999988079071,
+                            "r": 0.699999988079071
+                        },
+                        "componentType": "light",
+                        "diffuse": {
+                            "b": 0.8999999761581421,
+                            "g": 0.8999999761581421,
+                            "r": 0.8999999761581421
+                        },
+                        "specular": {
+                            "b": 1.0,
+                            "g": 1.0,
+                            "r": 1.0
+                        },
+                        "type": 0
+                    },
+                    {
+                        "componentType": "transform",
+                        "orientation": {
+                            "x": -0.5043690204620368,
+                            "y": -1.2876794338226323,
+                            "z": 0.5701421499252327
+                        },
+                        "position": {
+                            "x": 0.0,
+                            "y": 0.0,
+                            "z": 0.0
+                        },
+                        "scale": {
+                            "x": 1.0,
+                            "y": 1.0,
+                            "z": 1.0
+                        }
+                    }
+                ],
+                "id": "6b50-502c-5ea0-9e4b",
+                "name": "sun"
+            },
+            {
+                "active": true,
+                "components": [
+                    {
+                        "componentType": "voxelTerrain",
+                        "discoveryDistance": [
+                            6,
+                            6,
+                            6
+                        ],
+                        "generator": {
+                            "basinDepth": 78.0,
+                            "caveDepthFade": 0.0,
+                            "caveEntranceStrength": 1.0,
+                            "caveMaxDepth": 0.0,
+                            "caveMaxHeightOffset": 0.0,
+                            "caveMinDepth": -2.0,
+                            "caveMinHeightOffset": -6.0,
+                            "caveOctaves": 2,
+                            "caveScale": 0.03,
+                            "caveSeedOffset": 0,
+                            "caveStrength": 0.0,
+                            "caveStyle": "spaghetti",
+                            "caveThreshold": 0.45,
+                            "caveVerticalStretch": 0.85,
+                            "caveWidth": 0.24,
+                            "cellBasinDepth": 15.0,
+                            "cellCoverage": 0.38,
+                            "cellHeight": 118.0,
+                            "cellProfile": "none",
+                            "cellRadialCarve": 0.62,
+                            "cellRimWidth": 0.11,
+                            "cellSize": 165.0,
+                            "cellWallSteepness": 2.8,
+                            "cellWeight": 0.0,
+                            "channelBankHeight": 5.2,
+                            "channelDepth": 4.6,
+                            "channelScale": 0.0024,
+                            "channelWeight": 0.0,
+                            "derivativeDamping": 0.0,
+                            "detailFalloff": 0.0,
+                            "detailMaxAmplitude": 0.0,
+                            "domainWarp": 0.0,
+                            "frequency": 0.008,
+                            "gullyDetail": 0.45,
+                            "gullyScale": 0.006,
+                            "gullyStrength": 0.0,
+                            "heightExponent": 1.4,
+                            "lacunarity": 2.05,
+                            "maskCoverage": 0.39,
+                            "maskScale": 0.00095,
+                            "maskStrength": 0.0,
+                            "maxHeight": 48.0,
+                            "minHeight": 8.0,
+                            "noiseMode": "simplePerlin",
+                            "notchDepth": 0.0,
+                            "notchHeight": 2.6,
+                            "octaves": 4,
+                            "overhangScale": 0.036,
+                            "overhangStrength": 0.0,
+                            "persistence": 0.5,
+                            "ridgeFeedbackLimit": 0.0,
+                            "ridgeSharpness": 1.6,
+                            "ridgeWeight": 0.0,
+                            "sculptOnlyCells": true,
+                            "seaLevel": 0.0,
+                            "seed": 1337,
+                            "shelfDepth": 2.6,
+                            "shelfWidth": 0.11,
+                            "shoreApronWidth": 0.07,
+                            "slopeWarp": 0.0,
+                            "terraceStepHeight": 22.0,
+                            "terraceStrength": 0.0,
+                            "verticalWarp": 0.0,
+                            "verticalWarpScale": 0.015,
+                            "warp2Amplitude": 0.0,
+                            "warp2Scale": 2.0,
+                            "warpOctaves": 1,
+                            "warpPersistence": 0.5,
+                            "warpScale": 0.55,
+                            "warpType": "gradient"
+                        },
+                        "isoLevel": 0.5,
+                        "lodCount": 5,
+                        "lodRingRadius": 1,
+                        "maxDiscoveryBoundaries": [
+                            4,
+                            2,
+                            4
+                        ],
+                        "physicsMaterialID": 0,
+                        "texturingMode": "triplanar",
+                        "voxelSizeExponent": 0
+                    }
+                ],
+                "id": "97f2-2687-4584-3c81",
+                "name": "terrain"
+            }
+        ],
+        "id": "ad9c-306e-735d-21bf",
+        "name": ""
+    }
+}

@@ -383,13 +383,13 @@ namespace igor
             maxPos._z = std::max(maxPos._z, vertex._z);
         }
 
-        bbox._center.set(minPos._x + maxPos._x * 0.5,
-                         minPos._y + maxPos._y * 0.5,
-                         minPos._z + maxPos._z * 0.5);
+        bbox._center.set((minPos._x + maxPos._x) * 0.5,
+                         (minPos._y + maxPos._y) * 0.5,
+                         (minPos._z + maxPos._z) * 0.5);
 
-        bbox._halfWidths.set(maxPos._x - minPos._x * 0.5,
-                             maxPos._y - minPos._y * 0.5,
-                             maxPos._z - minPos._z * 0.5);
+        bbox._halfWidths.set((maxPos._x - minPos._x) * 0.5,
+                             (maxPos._y - minPos._y) * 0.5,
+                             (maxPos._z - minPos._z) * 0.5);
     }
 
     void iMeshBuilder::cleanup()

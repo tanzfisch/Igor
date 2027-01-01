@@ -49,6 +49,7 @@
 #include <igor/generation/iContouringCubes.h>
 #include <igor/generation/iLSystem.h>
 #include <igor/generation/iPerlinNoise.h>
+#include <igor/generation/iNoise.h>
 
 #include <igor/renderer/iRenderer.h>
 #include <igor/renderer/iView.h>
@@ -79,28 +80,6 @@
 #include <igor/resources/script/iScriptEngine.h>
 #include <igor/resources/script/iScript.h>
 
-#include <igor/scene/iScene.h>
-#include <igor/scene/iSceneFactory.h>
-#include <igor/scene/nodes/iNode.h>
-#include <igor/scene/nodes/iNodeAudioListener.h>
-#include <igor/scene/nodes/iNodeAudioSource.h>
-#include <igor/scene/nodes/iNodeCamera.h>
-#include <igor/scene/nodes/iNodeEmitter.h>
-#include <igor/scene/nodes/iNodeLight.h>
-#include <igor/scene/nodes/iNodeLODSwitch.h>
-#include <igor/scene/nodes/iNodeLODTrigger.h>
-#include <igor/scene/nodes/iNodeManager.h>
-#include <igor/scene/nodes/iNodeMesh.h>
-#include <igor/scene/nodes/iNodeModel.h>
-#include <igor/scene/nodes/iNodeParticleSystem.h>
-#include <igor/scene/nodes/iNodePhysics.h>
-#include <igor/scene/nodes/iNodeSkyBox.h>
-#include <igor/scene/nodes/iNodeSwitch.h>
-#include <igor/scene/nodes/iNodeTransform.h>
-#include <igor/scene/nodes/iNodeWater.h>
-#include <igor/scene/traversal/iNodeVisitorBoundings.h>
-#include <igor/scene/traversal/iNodeVisitorPrintTree.h>
-#include <igor/scene/traversal/iNodeVisitorRenderColorID.h>
 
 #include <igor/system/iApplication.h>
 #include <igor/system/iClipboard.h>
@@ -114,7 +93,6 @@
 #include <igor/events/iEventKeyboard.h>
 #include <igor/events/iEventMouse.h>
 #include <igor/events/iEventWindow.h>
-#include <igor/events/iEventScene.h>
 #include <igor/events/iEventFilesystem.h>
 
 #include <igor/entities/iEntity.h>
@@ -137,6 +115,22 @@
 #include <igor/entities/components/iGlobalBoundaryComponent.h>
 #include <igor/entities/components/iUserDataComponent.h>
 #include <igor/entities/components/iVoxelTerrainComponent.h>
+#include <igor/entities/components/iSkyBoxComponent.h>
+#include <igor/entities/components/iLODSwitchComponent.h>
+#include <igor/entities/components/iLODTriggerComponent.h>
+#include <igor/entities/components/iAudioSourceComponent.h>
+#include <igor/entities/components/iAudioListenerComponent.h>
+#include <igor/entities/components/iParticleEmitterComponent.h>
+#include <igor/entities/components/iParticleSystemComponent.h>
+#include <igor/entities/components/iPhysicsBodyComponent.h>
+#include <igor/entities/components/iWaterComponent.h>
+#include <igor/entities/systems/iSkyBoxSystem.h>
+#include <igor/entities/systems/iLODSystem.h>
+#include <igor/entities/systems/iAudioSystem.h>
+#include <igor/entities/systems/iParticleSimulationSystem.h>
+#include <igor/entities/systems/iParticleRenderSystem.h>
+#include <igor/entities/systems/iPhysicsSystem.h>
+#include <igor/entities/systems/iWaterSystem.h>
 #include <igor/entities/systems/iVoxelTerrainSystem.h>
 
 #include <igor/entities/traversal/iEntityToItemTraverser.h>
@@ -147,6 +141,8 @@
 
 #include <igor/terrain/data/iVoxelBlock.h>
 #include <igor/terrain/data/iVoxelData.h>
+#include <igor/terrain/iVoxelTerrainGenerator.h>
+#include <igor/terrain/iVoxelTerrainPreview.h>
 #include <igor/terrain/tasks/iTaskGenerateVoxels.h>
 #include <igor/terrain/tasks/iTaskGenerateVoxelMesh.h>
 #include <igor/terrain/tasks/iTaskPropsOnVoxels.h>
@@ -193,6 +189,7 @@
 #include <igor/ui/widgets/iWidgetSelectBox.h>
 #include <igor/ui/widgets/iWidgetSlider.h>
 #include <igor/ui/widgets/iWidgetSpacer.h>
+#include <igor/ui/widgets/iWidgetTabs.h>
 #include <igor/ui/widgets/iWidgetLineTextEdit.h>
 #include <igor/ui/widgets/iWidgetTextEdit.h>
 #include <igor/ui/widgets/iWidgetSplitter.h>

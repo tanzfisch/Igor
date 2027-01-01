@@ -45,9 +45,9 @@ public:
     */
     UserControlEntity(iEntitySceneID sceneID, iEntityID entityID, const iWidgetPtr parent = nullptr);
 
-    /*! does nothing
+    /*! unregisters from the entity changed event
      */
-    ~UserControlEntity() = default;
+    ~UserControlEntity();
 
     /*! \returns scene id
      */
@@ -82,6 +82,10 @@ private:
      */
     bool _ignoreUpdate = false;    
 
+    /*! listener for changes of write protection
+     */
+    uint64 _writeProtectionListener = 0;
+
     /*! components layout
      */
     iWidgetBoxLayoutPtr _componentsLayout = nullptr;
@@ -102,13 +106,9 @@ private:
     */
     iWidgetButtonPtr _addComponent = nullptr;
     
-    /*! indexed type indices
+    /*! drop down menu for selecting a component type
     */
-    std::vector<std::type_index> _typeIndices;
-
-    /*! component type selection dialog
-    */
-    std::unique_ptr<iDialogDecisionBox> _componentSelectionDialog;
+    std::unique_ptr<iDialogMenu> _componentMenu;
 
     /*! called on add component button clicked
 
@@ -128,15 +128,21 @@ private:
     */
     void onActiveChanged(iWidgetPtr source);
 
-    /*! called when component type selection dialog closed
+    /*! called when a component type was selected from the drop down menu
+
+    \param source the selected menu entry
     */
-    void onDialogClosed(iDialogPtr source);
+    void onComponentSelected(iWidgetPtr source);
 
     /*! called when entity changed
 
     \param entity the given entity that changed
     */
     void onEntityChanged(iEntityPtr entity);
+
+    /*! disables editing while the entity is write protected
+     */
+    void updateWriteProtection();
 };
 
 #endif // USERCONTROL_ENTITY_H

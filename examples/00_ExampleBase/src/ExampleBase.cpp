@@ -36,22 +36,6 @@ ExampleBase::ExampleBase(iWindowPtr window, const iaString &name, bool createBas
         _viewOrtho.getRenderEvent().add(iRenderDelegate(this, &ExampleBase::onRenderOrtho));
         getWindow()->addView(&_viewOrtho, getZIndex() + 1);
 
-        /*if (!skyBoxTexture.isEmpty())
-        {
-            // create a skybox
-            iNodeSkyBox *skyBoxNode = iNodeManager::getInstance().createNode<iNodeSkyBox>();            
-            // create a material for the sky box because the default material for all iNodeRender and deriving classes has no textures and uses depth test
-            iShaderPtr skyboxShader = iResourceManager::getInstance().loadResource<iShader>("igor_shader_material_skybox");
-            iParameters paramSkybox({{IGOR_RESOURCE_PARAM_TYPE, IGOR_RESOURCE_MATERIAL},
-                                     {IGOR_RESOURCE_PARAM_GENERATE, true},
-                                     {IGOR_RESOURCE_PARAM_SHADER, skyboxShader},
-                                     {IGOR_RESOURCE_PARAM_TEXTURE0, iResourceManager::getInstance().requestResource<iTexture>(skyBoxTexture)}});
-            _materialSkyBox = iResourceManager::getInstance().loadResource<iMaterial>(paramSkybox);
-            // set that material
-            skyBoxNode->setMaterial(_materialSkyBox);
-            // and add it to the scene
-            getScene()->getRoot()->insertNode(skyBoxNode);
-        }*/
 
         // init fonts
         _outlineFont = iTextureFont::create(iResourceManager::getInstance().loadResource<iTexture>("igor_font_default_outline"));

@@ -63,6 +63,10 @@ namespace igor
 
     void iDialogGraph::onInitUI()
     {
+        clearChildren();
+        _axisNumberChooser.clear();
+        _graph = nullptr;
+
         setHorizontalAlignment(iHorizontalAlignment::Center);
         setVerticalAlignment(iVerticalAlignment::Center);
 

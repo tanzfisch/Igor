@@ -68,6 +68,11 @@ namespace igor
         }
     }
 
+    void iTaskGenerateVoxels::setTerrainGenerator(const std::shared_ptr<iVoxelTerrainGenerator> &terrainGenerator)
+    {
+        _terrainGenerator = terrainGenerator;
+    }
+
     void iTaskGenerateVoxels::setIsoLevel(float64 isoLevel)
     {
         _checkIsoLevel = true;

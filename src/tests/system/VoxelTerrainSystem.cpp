@@ -19,6 +19,7 @@
 
 #include <atomic>
 #include <chrono>
+#include <limits>
 #include <thread>
 
 #include "../common/TestVoxelGenerator.h"
@@ -235,6 +236,8 @@ namespace
                 lodCount,
                 ringOrSetup,
                 bounds));
+            const int64 previousDefaultDiscovery = static_cast<int64>(ringOrSetup) + 5;
+            _terrain->setDiscoveryDistance(iaVector3I(previousDefaultDiscovery, previousDefaultDiscovery, previousDefaultDiscovery));
             _terrain->setObserver(_observer->getID());
 
             _scene->addSystem(iTransformSystem::getTypeName());
@@ -1720,5 +1723,1027 @@ IAUX_TEST(VoxelTerrainTests, VoxelSizeWorldToVoxelRaycastAndEdit)
     IAUX_EXPECT_EQUAL(terrainComp->getVoxelDensity(iaVector3I(16, 0, 16)), 255);
     IAUX_EXPECT_EQUAL(terrainComp->getVoxelDensity(iaVector3I(24, 5, 16)), 255);
 
+    fixture.stop();
+}
+
+IAUX_TEST(VoxelTerrainNegativeTests, ObserverInNegativeSpaceStreamsNegativeBlocks)
+{
+    SystemTestFixture fixture;
+    fixture.start("vt_negative_stream_test", 100000.0);
+    iEntityScenePtr scene = fixture._scene;
+
+    iEntityPtr observer = scene->createEntity("observer");
+    observer->addComponent(new iTransformComponent(iaVector3d(-300.0, 20.0, -300.0)));
+
+    TestVoxelGenerator gen;
+    iEntityPtr terrainEntity = scene->createEntity("terrain");
+    terrainEntity->addComponent(new iTransformComponent(iaVector3d(0.0, 0.0, 0.0)));
+    auto terrainComp = terrainEntity->addComponent(new iVoxelTerrainComponent(
+        iVoxelTerrainGenerateDelegate(&gen, &TestVoxelGenerator::generateFlatPlane),
+        iVoxelTerrainPlacePropsDelegate(),
+        3,
+        1));
+    terrainComp->setObserver(observer->getID());
+
+    fixture.createSystem<iTransformSystem>();
+    fixture.createSystem<iVoxelTerrainSystem>();
+    scene->addSystem(iTransformSystem::getTypeName());
+    scene->addSystem(iVoxelTerrainSystem::getTypeName());
+
+    const auto &blocks = terrainComp->*get(VoxelBlocksMapTag());
+    bool negativeLowest = false;
+    for (int i = 0; i < 3000; ++i)
+    {
+        fixture.frame();
+        negativeLowest = false;
+        for (const auto &pair : blocks)
+        {
+            const iVoxelBlock *block = pair.second.get();
+            if (block->_lod + 1 == terrainComp->getLODCount() && block->_positionInLOD._x < 0 && block->_positionInLOD._z < 0)
+            {
+                negativeLowest = true;
+            }
+        }
+        if (negativeLowest && i > 2500)
+        {
+            break;
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(5));
+    }
+    IAUX_EXPECT_TRUE(negativeLowest);
+
+    bool negativeNamed = false;
+    bool negativeEntityPlaced = true;
+    size_t namedBlocks = 0;
+    for (const auto &pair : blocks)
+    {
+        const iVoxelBlock *block = pair.second.get();
+        if (!block->_entityID.isValid())
+        {
+            continue;
+        }
+        iEntityPtr entity = scene->getEntity(block->_entityID);
+        if (entity == nullptr)
+        {
+            continue;
+        }
+        namedBlocks++;
+        std::vector<iaString> parts;
+        entity->getName().split("_", parts);
+        if (parts.size() != 6 || parts[0] != "voxel" || parts[1] != "block" || parts[5] != iaString("lod") + iaString::toString(block->_lod))
+        {
+            negativeEntityPlaced = false;
+            continue;
+        }
+        if (parts[2] != iaString::toString(block->_positionInLOD._x) ||
+            parts[3] != iaString::toString(block->_positionInLOD._y) ||
+            parts[4] != iaString::toString(block->_positionInLOD._z))
+        {
+            negativeEntityPlaced = false;
+        }
+        if (block->_positionInLOD._x < 0 || block->_positionInLOD._z < 0)
+        {
+            negativeNamed = true;
+            const auto transform = entity->getComponent<iTransformComponent>();
+            const float64 blockSize = static_cast<float64>(block->_size);
+            if (transform == nullptr ||
+                std::abs(transform->getPosition()._x - static_cast<float64>(block->_positionInLOD._x) * blockSize) > 1e-6 ||
+                std::abs(transform->getPosition()._z - static_cast<float64>(block->_positionInLOD._z) * blockSize) > 1e-6)
+            {
+                negativeEntityPlaced = false;
+            }
+        }
+    }
+    IAUX_EXPECT_TRUE(namedBlocks > 0);
+    IAUX_EXPECT_TRUE(negativeNamed);
+    IAUX_EXPECT_TRUE(negativeEntityPlaced);
+
+    IAUX_EXPECT_EQUAL(terrainComp->getVoxelDensity(iaVector3I(-300, 4, -300)), 255);
+    IAUX_EXPECT_EQUAL(terrainComp->getVoxelDensity(iaVector3I(-300, 20, -300)), 0);
+    bool lod0NegativeOne = false;
+    for (const auto &pair : blocks)
+    {
+        const iVoxelBlock *b = pair.second.get();
+        if (b->_lod == 0 && b->_positionInLOD == iaVector3I(-1, 0, -1) && b->_voxelData != nullptr)
+        {
+            lod0NegativeOne = true;
+        }
+    }
+    if (lod0NegativeOne)
+    {
+        IAUX_EXPECT_EQUAL(terrainComp->getVoxelDensity(iaVector3I(-1, 4, -1)), 255);
+    }
+
+    fixture.stop();
+}
+
+IAUX_TEST(VoxelTerrainNegativeTests, NegativeParentAndChildBlockKeysMatch)
+{
+    SystemTestFixture fixture;
+    fixture.start("vt_negative_keys_test", 100000.0);
+    iEntityScenePtr scene = fixture._scene;
+
+    iEntityPtr observer = scene->createEntity("observer");
+    observer->addComponent(new iTransformComponent(iaVector3d(-300.0, 20.0, -300.0)));
+
+    TestVoxelGenerator gen;
+    iEntityPtr terrainEntity = scene->createEntity("terrain");
+    terrainEntity->addComponent(new iTransformComponent(iaVector3d(0.0, 0.0, 0.0)));
+    auto terrainComp = terrainEntity->addComponent(new iVoxelTerrainComponent(
+        iVoxelTerrainGenerateDelegate(&gen, &TestVoxelGenerator::generateFlatPlane),
+        iVoxelTerrainPlacePropsDelegate(),
+        3,
+        1));
+    terrainComp->setObserver(observer->getID());
+
+    fixture.createSystem<iTransformSystem>();
+    fixture.createSystem<iVoxelTerrainSystem>();
+    scene->addSystem(iTransformSystem::getTypeName());
+    scene->addSystem(iVoxelTerrainSystem::getTypeName());
+
+    const auto &blocks = terrainComp->*get(VoxelBlocksMapTag());
+    for (int i = 0; i < 3000; ++i)
+    {
+        fixture.frame();
+        std::this_thread::sleep_for(std::chrono::milliseconds(5));
+    }
+
+    size_t checked = 0;
+    size_t mismatches = 0;
+    for (const auto &pair : blocks)
+    {
+        const iVoxelBlock *block = pair.second.get();
+        if (block->_lod + 1 >= terrainComp->getLODCount())
+        {
+            continue;
+        }
+        auto parentIter = blocks.find(block->_parent);
+        if (parentIter == blocks.end())
+        {
+            continue;
+        }
+        const iVoxelBlock *parent = parentIter->second.get();
+        if (parent->_positionInLOD._x >= 0 && parent->_positionInLOD._z >= 0)
+        {
+            continue;
+        }
+        const iaVector3I base = parent->_positionInLOD * 2;
+        const iaVector3I delta = block->_positionInLOD - base;
+        if (delta._x < 0 || delta._x > 1 || delta._y < 0 || delta._y > 1 || delta._z < 0 || delta._z > 1)
+        {
+            mismatches++;
+        }
+        if (block->_lod + 1 != parent->_lod)
+        {
+            mismatches++;
+        }
+        checked++;
+    }
+    IAUX_EXPECT_TRUE(checked > 0);
+    IAUX_EXPECT_EQUAL(mismatches, size_t(0));
+
+    fixture.stop();
+}
+
+namespace
+{
+    bool runInfiniteTerrainRenderTest(const iaVector3d &observerPosition, uint32 lodCount, const iaux::iaString &sceneName)
+    {
+        SystemTestFixture fixture;
+        fixture.start(sceneName);
+        iEntityScenePtr scene = fixture._scene;
+
+        iEntityPtr observer = scene->createEntity("observer");
+        observer->addComponent(new iTransformComponent(observerPosition));
+
+        iEntityPtr terrainEntity = scene->createEntity("terrain");
+        terrainEntity->addComponent(new iTransformComponent(iaVector3d(0.0, 0.0, 0.0)));
+        auto terrainComp = terrainEntity->addComponent(new iVoxelTerrainComponent());
+        terrainComp->setLODCount(lodCount);
+        terrainComp->setMaxDiscoveryBoundaries(iaVector3I(4, 2, 4));
+        terrainComp->setObserver(observer->getID());
+
+        fixture.createSystem<iTransformSystem>();
+        fixture.createSystem<iVoxelTerrainSystem>();
+        scene->addSystem(iTransformSystem::getTypeName());
+        scene->addSystem(iVoxelTerrainSystem::getTypeName());
+
+        for (int i = 0; i < 200; ++i)
+        {
+            fixture.frame();
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
+
+        terrainComp->setMaxDiscoveryBoundaries(iaVector3I(
+            iVoxelTerrainComponent::INFINITE_DISCOVERY_BOUNDARY,
+            iVoxelTerrainComponent::INFINITE_DISCOVERY_BOUNDARY,
+            iVoxelTerrainComponent::INFINITE_DISCOVERY_BOUNDARY));
+
+        const auto &blocks = terrainComp->*get(VoxelBlocksMapTag());
+        const auto start = std::chrono::steady_clock::now();
+        int32 lod0MeshesNearObserver = 0;
+        size_t maxBlocks = 0;
+        uint32 maxQueued = 0;
+        bool farNegative = false;
+        bool farPositive = false;
+
+        for (int i = 0; i < 20000; ++i)
+        {
+            fixture.frame();
+            maxBlocks = std::max(maxBlocks, blocks.size());
+            maxQueued = std::max(maxQueued, iTaskManager::getInstance().getQueuedRegularTaskCount());
+
+            lod0MeshesNearObserver = 0;
+            farNegative = false;
+            farPositive = false;
+            for (const auto &pair : blocks)
+            {
+                const iVoxelBlock *block = pair.second.get();
+                if (lodCount == iVoxelTerrainComponent::MAX_LOD_COUNT && block->_entityID.isValid())
+                {
+                    iEntityPtr farEntity = scene->getEntity(block->_entityID);
+                    if (farEntity != nullptr && farEntity->isLocallyActive())
+                    {
+                        auto farMesh = farEntity->getComponent<iMeshRenderComponent>();
+                        auto farOctree = farEntity->getComponent<iOctreeComponent>();
+                        if (farMesh != nullptr && !farMesh->getMeshReferences().empty() && farOctree != nullptr &&
+                            farOctree->getState() == iEntityComponentState::Active)
+                        {
+                            const float64 size = static_cast<float64>(block->_size);
+                            const float64 centerX = (static_cast<float64>(block->_positionInLOD._x) + 0.5) * size;
+                            const float64 centerZ = (static_cast<float64>(block->_positionInLOD._z) + 0.5) * size;
+                            if (centerX < -100000.0 && centerZ < -100000.0)
+                            {
+                                farNegative = true;
+                            }
+                            if (centerX > 100000.0 && centerZ > 100000.0)
+                            {
+                                farPositive = true;
+                            }
+                        }
+                    }
+                }
+                if (block->_lod != 0 || !block->_entityID.isValid())
+                {
+                    continue;
+                }
+
+                iEntityPtr blockEntity = scene->getEntity(block->_entityID);
+                if (blockEntity == nullptr || !blockEntity->isLocallyActive())
+                {
+                    continue;
+                }
+
+                auto meshRender = blockEntity->getComponent<iMeshRenderComponent>();
+                if (meshRender == nullptr || meshRender->getMeshReferences().empty())
+                {
+                    continue;
+                }
+
+                const float64 blockSize = static_cast<float64>(block->_size);
+                const iaVector3d blockCenter(
+                    (static_cast<float64>(block->_positionInLOD._x) + 0.5) * blockSize,
+                    (static_cast<float64>(block->_positionInLOD._y) + 0.5) * blockSize,
+                    (static_cast<float64>(block->_positionInLOD._z) + 0.5) * blockSize);
+                if ((blockCenter - observerPosition).length() < 512.0)
+                {
+                    lod0MeshesNearObserver++;
+                }
+            }
+
+            const double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
+            const bool farVisible = lodCount != iVoxelTerrainComponent::MAX_LOD_COUNT || (farNegative && farPositive);
+            if ((lod0MeshesNearObserver > 0 && farVisible) || seconds > 90.0)
+            {
+                break;
+            }
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
+
+        const bool defaultOctree = scene->getOctree().getVolume()._halfEdgeLength == iEntityScene::DEFAULT_OCTREE_HALF_EDGE;
+        fixture.stop();
+        const bool farVisible = lodCount != iVoxelTerrainComponent::MAX_LOD_COUNT || (farNegative && farPositive);
+        return lod0MeshesNearObserver > 0 && farVisible && defaultOctree && maxBlocks < 30000 && maxQueued < 20000;
+    }
+}
+
+
+IAUX_TEST(VoxelTerrainInfiniteTests, InfiniteTerrainRendersNearOrigin)
+{
+    IAUX_EXPECT_TRUE(runInfiniteTerrainRenderTest(iaVector3d(16.0, 20.0, 16.0), 5, "vt_infinite_origin_test"));
+}
+
+IAUX_TEST(VoxelTerrainInfiniteTests, InfiniteTerrainRendersInNegativeSpace)
+{
+    IAUX_EXPECT_TRUE(runInfiniteTerrainRenderTest(iaVector3d(-300.0, 20.0, -300.0), 5, "vt_infinite_negative_test"));
+}
+
+IAUX_TEST(VoxelTerrainInfiniteTests, InfiniteTerrainWithDefaultLODCountRenders)
+{
+    IAUX_EXPECT_TRUE(runInfiniteTerrainRenderTest(iaVector3d(16.0, 20.0, 16.0), 11, "vt_infinite_lod11_test"));
+}
+
+namespace
+{
+    struct DiscoveryExtent
+    {
+        size_t _roots = 0;
+        size_t _violations = 0;
+        int64 _minX = std::numeric_limits<int64>::max();
+        int64 _maxX = std::numeric_limits<int64>::lowest();
+        int64 _minY = std::numeric_limits<int64>::max();
+        int64 _maxY = std::numeric_limits<int64>::lowest();
+        int64 _minZ = std::numeric_limits<int64>::max();
+        int64 _maxZ = std::numeric_limits<int64>::lowest();
+    };
+
+    DiscoveryExtent measureDiscoveryExtent(iVoxelTerrainComponentPtr terrain, const iaVector3I &start, const iaVector3I &stop)
+    {
+        DiscoveryExtent extent;
+        const auto &blocks = terrain->*get(VoxelBlocksMapTag());
+        const uint32 topLOD = terrain->getLODCount() - 1;
+        for (const auto &pair : blocks)
+        {
+            const iVoxelBlock *block = pair.second.get();
+            if (block->_lod != topLOD)
+            {
+                continue;
+            }
+            extent._roots++;
+            const iaVector3I &pos = block->_positionInLOD;
+            extent._minX = std::min(extent._minX, pos._x);
+            extent._maxX = std::max(extent._maxX, pos._x);
+            extent._minY = std::min(extent._minY, pos._y);
+            extent._maxY = std::max(extent._maxY, pos._y);
+            extent._minZ = std::min(extent._minZ, pos._z);
+            extent._maxZ = std::max(extent._maxZ, pos._z);
+            if (pos._x < start._x || pos._x >= stop._x ||
+                pos._y < start._y || pos._y >= stop._y ||
+                pos._z < start._z || pos._z >= stop._z)
+            {
+                extent._violations++;
+            }
+        }
+        return extent;
+    }
+
+    void runDiscoveryFrames(SystemTestFixture &fixture, iVoxelTerrainComponentPtr terrain, size_t expectedRoots)
+    {
+        const auto &blocks = terrain->*get(VoxelBlocksMapTag());
+        const auto start = std::chrono::steady_clock::now();
+        for (int i = 0; i < 2000; ++i)
+        {
+            fixture.frame();
+            size_t roots = 0;
+            for (const auto &pair : blocks)
+            {
+                if (pair.second->_lod + 1 == terrain->getLODCount())
+                {
+                    roots++;
+                }
+            }
+            if (i > 2 && roots == expectedRoots)
+            {
+                break;
+            }
+            if (std::chrono::steady_clock::now() - start > std::chrono::seconds(10))
+            {
+                break;
+            }
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
+    }
+
+    void checkSmallVerticalDiscovery(const iaVector3d &observerPosition, const iaVector3I &center, const char *name,
+                                     DiscoveryExtent &initial, DiscoveryExtent &expanded, size_t &violatingBlocks)
+    {
+        SystemTestFixture fixture;
+        fixture.start(name);
+        iEntityScenePtr scene = fixture._scene;
+
+        iEntityPtr observer = scene->createEntity("observer");
+        observer->addComponent(new iTransformComponent(observerPosition));
+
+        TestVoxelGenerator gen;
+        iEntityPtr terrainEntity = scene->createEntity("terrain");
+        terrainEntity->addComponent(new iTransformComponent(iaVector3d(0.0, 0.0, 0.0)));
+        auto terrainComp = terrainEntity->addComponent(new iVoxelTerrainComponent(
+            iVoxelTerrainGenerateDelegate(&gen, &TestVoxelGenerator::generateFlatPlane),
+            iVoxelTerrainPlacePropsDelegate(),
+            2,
+            1));
+        terrainComp->setObserver(observer->getID());
+        terrainComp->setDiscoveryDistance(iaVector3I(6, 1, 3));
+
+        fixture.createSystem<iTransformSystem>();
+        fixture.createSystem<iVoxelTerrainSystem>();
+        scene->addSystem(iTransformSystem::getTypeName());
+        scene->addSystem(iVoxelTerrainSystem::getTypeName());
+
+        const iaVector3I first(6, 1, 3);
+        runDiscoveryFrames(fixture, terrainComp, 12 * 2 * 6);
+        initial = measureDiscoveryExtent(terrainComp, center - first, center + first);
+
+        terrainComp->setDiscoveryDistance(iaVector3I(2, 3, 2));
+        const iaVector3I second(2, 3, 2);
+        runDiscoveryFrames(fixture, terrainComp, 4 * 6 * 4);
+        expanded = measureDiscoveryExtent(terrainComp, center - second, center + second);
+
+        terrainComp->setDiscoveryDistance(first);
+        runDiscoveryFrames(fixture, terrainComp, 12 * 2 * 6);
+
+        const auto &blocks = terrainComp->*get(VoxelBlocksMapTag());
+        violatingBlocks = 0;
+        for (const auto &pair : blocks)
+        {
+            const iVoxelBlock *root = pair.second.get();
+            while (root != nullptr && root->_lod + 1 < terrainComp->getLODCount())
+            {
+                auto parent = blocks.find(root->_parent);
+                root = parent != blocks.end() ? parent->second.get() : nullptr;
+            }
+            if (root == nullptr)
+            {
+                continue;
+            }
+            const int64 dy = root->_positionInLOD._y - center._y;
+            if (dy < -1 || dy > 1)
+            {
+                violatingBlocks++;
+            }
+        }
+
+        fixture.stop();
+    }
+}
+
+IAUX_TEST(VoxelTerrainDiscoveryTests, SmallVerticalDistanceLimitsStreamingNearOrigin)
+{
+    DiscoveryExtent initial;
+    DiscoveryExtent expanded;
+    size_t violatingBlocks = 0;
+    checkSmallVerticalDiscovery(iaVector3d(16.0, 20.0, 16.0), iaVector3I(0, 0, 0), "vt_discovery_origin_test",
+                                initial, expanded, violatingBlocks);
+
+    IAUX_EXPECT_EQUAL(initial._roots, size_t(12 * 2 * 6));
+    IAUX_EXPECT_EQUAL(initial._violations, size_t(0));
+    IAUX_EXPECT_EQUAL(initial._minX, -6);
+    IAUX_EXPECT_EQUAL(initial._maxX, 5);
+    IAUX_EXPECT_EQUAL(initial._minY, -1);
+    IAUX_EXPECT_EQUAL(initial._maxY, 0);
+    IAUX_EXPECT_EQUAL(initial._minZ, -3);
+    IAUX_EXPECT_EQUAL(initial._maxZ, 2);
+
+    IAUX_EXPECT_EQUAL(expanded._roots, size_t(4 * 6 * 4));
+    IAUX_EXPECT_EQUAL(expanded._violations, size_t(0));
+    IAUX_EXPECT_EQUAL(expanded._minY, -3);
+    IAUX_EXPECT_EQUAL(expanded._maxY, 2);
+    IAUX_EXPECT_EQUAL(violatingBlocks, size_t(0));
+}
+
+IAUX_TEST(VoxelTerrainDiscoveryTests, SmallVerticalDistanceLimitsStreamingInNegativeSpace)
+{
+    DiscoveryExtent initial;
+    DiscoveryExtent expanded;
+    size_t violatingBlocks = 0;
+    checkSmallVerticalDiscovery(iaVector3d(-300.0, -300.0, -300.0), iaVector3I(-5, -5, -5), "vt_discovery_negative_test",
+                                initial, expanded, violatingBlocks);
+
+    IAUX_EXPECT_EQUAL(initial._roots, size_t(12 * 2 * 6));
+    IAUX_EXPECT_EQUAL(initial._violations, size_t(0));
+    IAUX_EXPECT_EQUAL(initial._minY, -6);
+    IAUX_EXPECT_EQUAL(initial._maxY, -5);
+    IAUX_EXPECT_EQUAL(expanded._roots, size_t(4 * 6 * 4));
+    IAUX_EXPECT_EQUAL(expanded._violations, size_t(0));
+    IAUX_EXPECT_EQUAL(violatingBlocks, size_t(0));
+}
+
+IAUX_TEST(VoxelTerrainDiscoveryTests, FiniteTerrainClampsDiscoveryDistanceToBounds)
+{
+    SystemTestFixture fixture;
+    fixture.start("vt_discovery_finite_test");
+    iEntityScenePtr scene = fixture._scene;
+
+    iEntityPtr observer = scene->createEntity("observer");
+    observer->addComponent(new iTransformComponent(iaVector3d(16.0, 20.0, 16.0)));
+
+    TestVoxelGenerator gen;
+    iEntityPtr terrainEntity = scene->createEntity("terrain");
+    terrainEntity->addComponent(new iTransformComponent(iaVector3d(0.0, 0.0, 0.0)));
+    auto terrainComp = terrainEntity->addComponent(new iVoxelTerrainComponent(
+        iVoxelTerrainGenerateDelegate(&gen, &TestVoxelGenerator::generateFlatPlane),
+        iVoxelTerrainPlacePropsDelegate(),
+        2,
+        1,
+        iaVector3I(4, 3, 4)));
+    terrainComp->setObserver(observer->getID());
+    terrainComp->setDiscoveryDistance(iaVector3I(10, 10, 10));
+
+    fixture.createSystem<iTransformSystem>();
+    fixture.createSystem<iVoxelTerrainSystem>();
+    scene->addSystem(iTransformSystem::getTypeName());
+    scene->addSystem(iVoxelTerrainSystem::getTypeName());
+
+    runDiscoveryFrames(fixture, terrainComp, 4 * 3 * 4);
+    const DiscoveryExtent clipped = measureDiscoveryExtent(terrainComp, iaVector3I(0, 0, 0), iaVector3I(4, 3, 4));
+    IAUX_EXPECT_EQUAL(clipped._roots, size_t(4 * 3 * 4));
+    IAUX_EXPECT_EQUAL(clipped._violations, size_t(0));
+
+    terrainComp->setDiscoveryDistance(iaVector3I(2, 1, 10));
+    runDiscoveryFrames(fixture, terrainComp, 2 * 1 * 4);
+    const DiscoveryExtent smaller = measureDiscoveryExtent(terrainComp, iaVector3I(0, 0, 0), iaVector3I(2, 1, 4));
+    IAUX_EXPECT_EQUAL(smaller._roots, size_t(2 * 1 * 4));
+    IAUX_EXPECT_EQUAL(smaller._violations, size_t(0));
+
+    fixture.stop();
+}
+
+namespace
+{
+    struct InfiniteEditorResult
+    {
+        int32 _nearBlockEntities = 0;
+        int32 _activeNearBlockEntities = 0;
+        size_t _blocks = 0;
+        size_t _roots = 0;
+        double _seconds = 0.0;
+    };
+
+    int32 _finiteFrames = 300;
+
+    InfiniteEditorResult runInfiniteEditorTerrainTest(uint32 lodCount, const iaux::iaString &sceneName)
+    {
+        InfiniteEditorResult result;
+        SystemTestFixture fixture;
+        fixture.start(sceneName, 100000.0);
+        iEntityScenePtr scene = fixture._scene;
+
+        iEntityScenePtr overlayScene = iEntitySystemModule::getInstance().createScene(sceneName + "_overlay");
+        iEntitySystemModule::getInstance().activateScene(overlayScene);
+        iEntityPtr camera = overlayScene->createEntity("mica_camera_arc_camera");
+        camera->addComponent(new iTransformComponent(iaVector3d(0.0, 30.0, 50.0)));
+
+        iEntityPtr terrainEntity = scene->createEntity("terrain");
+        auto terrainComp = terrainEntity->addComponent(new iVoxelTerrainComponent());
+        terrainComp->setLODCount(lodCount);
+        terrainComp->setMaxDiscoveryBoundaries(iaVector3I(4, 2, 4));
+
+        fixture.createSystem<iTransformSystem>();
+        iVoxelTerrainSystem *terrainSystem = fixture.createSystem<iVoxelTerrainSystem>();
+        scene->addSystem(iTransformSystem::getTypeName());
+        scene->addSystem(iVoxelTerrainSystem::getTypeName());
+        terrainSystem->setOverrideObserver(overlayScene->getID(), camera->getID());
+
+        for (int i = 0; i < _finiteFrames; ++i)
+        {
+            fixture.frame(true);
+        }
+
+        terrainComp->setMaxDiscoveryBoundaries(iaVector3I(
+            iVoxelTerrainComponent::INFINITE_DISCOVERY_BOUNDARY,
+            iVoxelTerrainComponent::INFINITE_DISCOVERY_BOUNDARY,
+            iVoxelTerrainComponent::INFINITE_DISCOVERY_BOUNDARY));
+
+        const auto &blocks = terrainComp->*get(VoxelBlocksMapTag());
+        const iaVector3d observerPosition(0.0, 30.0, 50.0);
+        const auto start = std::chrono::steady_clock::now();
+        for (int i = 0; i < 20000; ++i)
+        {
+            fixture.frame(true);
+
+            result._nearBlockEntities = 0;
+            result._activeNearBlockEntities = 0;
+            result._blocks = blocks.size();
+            result._roots = 0;
+            for (const auto &pair : blocks)
+            {
+                const iVoxelBlock *block = pair.second.get();
+                if (block->_lod + 1 == terrainComp->getLODCount())
+                {
+                    result._roots++;
+                }
+                if (!block->_entityID.isValid())
+                {
+                    continue;
+                }
+                iEntityPtr blockEntity = scene->getEntity(block->_entityID);
+                if (blockEntity == nullptr)
+                {
+                    continue;
+                }
+                const float64 blockSize = static_cast<float64>(block->_size);
+                const iaVector3d blockCenter(
+                    (static_cast<float64>(block->_positionInLOD._x) + 0.5) * blockSize,
+                    (static_cast<float64>(block->_positionInLOD._y) + 0.5) * blockSize,
+                    (static_cast<float64>(block->_positionInLOD._z) + 0.5) * blockSize);
+                if ((blockCenter - observerPosition).length() < 4.0 * blockSize + 256.0)
+                {
+                    result._nearBlockEntities++;
+                    if (blockEntity->isLocallyActive())
+                    {
+                        result._activeNearBlockEntities++;
+                    }
+                }
+            }
+
+            result._seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
+            if (result._activeNearBlockEntities > 0 || result._seconds > 30.0)
+            {
+                break;
+            }
+        }
+
+        terrainSystem->clearOverrideObserver();
+        iEntitySystemModule::getInstance().destroyScene(overlayScene->getID());
+        fixture.stop();
+        return result;
+    }
+}
+
+IAUX_TEST(VoxelTerrainInfiniteTests, ProjectOctreeInfiniteTerrainCreatesBlockEntitiesNearEditorCamera)
+{
+    for (int run = 0; run < 8; ++run)
+    {
+        _finiteFrames = run < 4 ? 300 : run;
+        const InfiniteEditorResult result = runInfiniteEditorTerrainTest(5, "vt_infinite_project_lod5_test");
+        IAUX_EXPECT_TRUE(result._nearBlockEntities > 0);
+        IAUX_EXPECT_TRUE(result._activeNearBlockEntities > 0);
+    }
+}
+
+IAUX_TEST(VoxelTerrainInfiniteTests, ProjectOctreeInfiniteTerrainWithDefaultLODCountCreatesBlockEntitiesNearEditorCamera)
+{
+    for (int run = 0; run < 4; ++run)
+    {
+        const InfiniteEditorResult result = runInfiniteEditorTerrainTest(11, "vt_infinite_project_lod11_test");
+        IAUX_EXPECT_TRUE(result._nearBlockEntities > 0);
+        IAUX_EXPECT_TRUE(result._activeNearBlockEntities > 0);
+    }
+}
+
+namespace
+{
+    struct NearEntityCount
+    {
+        int32 _entities = 0;
+        int32 _active = 0;
+        size_t _blocks = 0;
+        size_t _roots = 0;
+    };
+
+    NearEntityCount countNearBlockEntities(iEntityScenePtr scene, iVoxelTerrainComponentPtr terrain, const iaVector3d &observerPosition)
+    {
+        NearEntityCount result;
+        const auto &blocks = terrain->*get(VoxelBlocksMapTag());
+        result._blocks = blocks.size();
+        for (const auto &pair : blocks)
+        {
+            const iVoxelBlock *block = pair.second.get();
+            if (block->_lod + 1 == terrain->getLODCount())
+            {
+                result._roots++;
+            }
+            if (!block->_entityID.isValid())
+            {
+                continue;
+            }
+            iEntityPtr blockEntity = scene->getEntity(block->_entityID);
+            if (blockEntity == nullptr)
+            {
+                continue;
+            }
+            const float64 blockSize = static_cast<float64>(block->_size);
+            const iaVector3d blockCenter(
+                (static_cast<float64>(block->_positionInLOD._x) + 0.5) * blockSize,
+                (static_cast<float64>(block->_positionInLOD._y) + 0.5) * blockSize,
+                (static_cast<float64>(block->_positionInLOD._z) + 0.5) * blockSize);
+            if ((blockCenter - observerPosition).length() < 4.0 * blockSize + 256.0)
+            {
+                result._entities++;
+                if (blockEntity->isLocallyActive())
+                {
+                    result._active++;
+                }
+            }
+        }
+        return result;
+    }
+
+    NearEntityCount waitForNearBlockEntities(SystemTestFixture &fixture, iVoxelTerrainComponentPtr terrain, const iaVector3d &observerPosition, double timeoutSeconds)
+    {
+        const auto start = std::chrono::steady_clock::now();
+        NearEntityCount result;
+        for (int i = 0; i < 100000; ++i)
+        {
+            fixture.frame(true);
+            result = countNearBlockEntities(fixture._scene, terrain, observerPosition);
+            const double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
+            if (result._active > 0 || seconds > timeoutSeconds)
+            {
+                break;
+            }
+        }
+        return result;
+    }
+
+}
+
+IAUX_TEST(VoxelTerrainSwitchTests, SwitchingFiniteInfiniteFiniteKeepsBlockEntitiesNearObserver)
+{
+    SystemTestFixture fixture;
+    fixture.start("vt_switch_roundtrip_test", 100000.0);
+    iEntityScenePtr scene = fixture._scene;
+
+    iEntityScenePtr overlayScene = iEntitySystemModule::getInstance().createScene("vt_switch_roundtrip_overlay");
+    iEntitySystemModule::getInstance().activateScene(overlayScene);
+    iEntityPtr camera = overlayScene->createEntity("mica_camera_arc_camera");
+    const iaVector3d observerPosition(0.0, 30.0, 50.0);
+    camera->addComponent(new iTransformComponent(observerPosition));
+
+    iEntityPtr terrainEntity = scene->createEntity("terrain");
+    auto terrainComp = terrainEntity->addComponent(new iVoxelTerrainComponent());
+    terrainComp->setLODCount(5);
+    terrainComp->setMaxDiscoveryBoundaries(iaVector3I(4, 2, 4));
+
+    fixture.createSystem<iTransformSystem>();
+    iVoxelTerrainSystem *terrainSystem = fixture.createSystem<iVoxelTerrainSystem>();
+    scene->addSystem(iTransformSystem::getTypeName());
+    scene->addSystem(iVoxelTerrainSystem::getTypeName());
+    terrainSystem->setOverrideObserver(overlayScene->getID(), camera->getID());
+
+    const NearEntityCount finiteBefore = waitForNearBlockEntities(fixture, terrainComp, observerPosition, 30.0);
+    IAUX_EXPECT_TRUE(finiteBefore._entities > 0);
+    IAUX_EXPECT_TRUE(finiteBefore._active > 0);
+
+    terrainComp->setMaxDiscoveryBoundaries(iaVector3I(
+        iVoxelTerrainComponent::INFINITE_DISCOVERY_BOUNDARY,
+        iVoxelTerrainComponent::INFINITE_DISCOVERY_BOUNDARY,
+        iVoxelTerrainComponent::INFINITE_DISCOVERY_BOUNDARY));
+
+    const NearEntityCount infinite = waitForNearBlockEntities(fixture, terrainComp, observerPosition, 30.0);
+    IAUX_EXPECT_TRUE(infinite._entities > 0);
+    IAUX_EXPECT_TRUE(infinite._active > 0);
+
+    terrainComp->setMaxDiscoveryBoundaries(iaVector3I(4, 2, 4));
+
+    const NearEntityCount finiteAfter = waitForNearBlockEntities(fixture, terrainComp, observerPosition, 30.0);
+    IAUX_EXPECT_TRUE(finiteAfter._entities > 0);
+    IAUX_EXPECT_TRUE(finiteAfter._active > 0);
+
+    terrainSystem->clearOverrideObserver();
+    iEntitySystemModule::getInstance().destroyScene(overlayScene->getID());
+    fixture.stop();
+}
+
+namespace
+{
+    struct SlowCountingGenerator
+    {
+        std::atomic<int32> _generateCount{0};
+
+        void generate(iVoxelBlockInfo *voxelBlockInfo)
+        {
+            std::this_thread::sleep_for(std::chrono::milliseconds(4));
+            _generateCount++;
+
+            const uint32 lodFactor = 1u << voxelBlockInfo->_lod;
+            iVoxelData *voxelData = voxelBlockInfo->_voxelData;
+            const iaVector3I offset = voxelBlockInfo->_positionInLOD * (iVoxelBlock::VOXEL_BLOCK_SIZE * static_cast<int64>(lodFactor));
+            const iaVector3f &lodOffset = voxelBlockInfo->_lodOffset;
+            const uint64 size = voxelBlockInfo->_size;
+
+            voxelData->setClearValue(0);
+            voxelData->initData(size, size, size);
+
+            bool hasSolid = false;
+            bool hasAir = false;
+            for (int64 x = 0; x < voxelData->getWidth(); ++x)
+            {
+                for (int64 z = 0; z < voxelData->getDepth(); ++z)
+                {
+                    for (int64 y = 0; y < voxelData->getHeight(); ++y)
+                    {
+                        const float64 worldY = y * static_cast<float64>(lodFactor) + offset._y + lodOffset._y;
+                        if (worldY < 10.0)
+                        {
+                            voxelData->setVoxelDensity(iaVector3I(x, y, z), 255);
+                            hasSolid = true;
+                        }
+                        else
+                        {
+                            hasAir = true;
+                        }
+                    }
+                }
+            }
+            voxelBlockInfo->_transition = hasSolid && hasAir;
+        }
+    };
+
+    int32 countBlockEntities(iEntityScenePtr scene, iVoxelTerrainComponentPtr terrain)
+    {
+        int32 count = 0;
+        const auto &blocks = terrain->*get(VoxelBlocksMapTag());
+        for (const auto &pair : blocks)
+        {
+            const iVoxelBlock *block = pair.second.get();
+            if (block->_entityID.isValid() && scene->getEntity(block->_entityID) != nullptr)
+            {
+                count++;
+            }
+        }
+        return count;
+    }
+}
+
+IAUX_TEST(VoxelTerrainTaskTests, SizeSwitchDropsQueuedTasksOfRemovedBlocks)
+{
+    SystemTestFixture fixture;
+    fixture.start("vt_switch_queue_test", 100000.0);
+    iEntityScenePtr scene = fixture._scene;
+
+    iEntityPtr observer = scene->createEntity("observer");
+    observer->addComponent(new iTransformComponent(iaVector3d(16.0, 20.0, 16.0)));
+
+    SlowCountingGenerator generator;
+    iEntityPtr terrainEntity = scene->createEntity("terrain");
+    auto terrainComp = terrainEntity->addComponent(new iVoxelTerrainComponent(
+        iVoxelTerrainGenerateDelegate(&generator, &SlowCountingGenerator::generate),
+        iVoxelTerrainPlacePropsDelegate(),
+        5,
+        1,
+        iaVector3I(4, 2, 4)));
+    terrainComp->setObserver(observer->getID());
+
+    fixture.createSystem<iTransformSystem>();
+    fixture.createSystem<iVoxelTerrainSystem>();
+    scene->addSystem(iTransformSystem::getTypeName());
+    scene->addSystem(iVoxelTerrainSystem::getTypeName());
+
+    uint32 maxQueuedFinite = 0;
+    for (int i = 0; i < 60; ++i)
+    {
+        fixture.frame(true);
+        maxQueuedFinite = std::max(maxQueuedFinite, iTaskManager::getInstance().getQueuedRegularTaskCount());
+    }
+
+    terrainComp->setMaxDiscoveryBoundaries(iaVector3I(
+        iVoxelTerrainComponent::INFINITE_DISCOVERY_BOUNDARY,
+        iVoxelTerrainComponent::INFINITE_DISCOVERY_BOUNDARY,
+        iVoxelTerrainComponent::INFINITE_DISCOVERY_BOUNDARY));
+    fixture.frame();
+    const uint32 queuedAfterSwitch = iTaskManager::getInstance().getQueuedRegularTaskCount();
+
+    uint32 maxQueuedInfinite = queuedAfterSwitch;
+    for (int i = 0; i < 40; ++i)
+    {
+        fixture.frame(true);
+        maxQueuedInfinite = std::max(maxQueuedInfinite, iTaskManager::getInstance().getQueuedRegularTaskCount());
+    }
+
+    terrainComp->setMaxDiscoveryBoundaries(iaVector3I(4, 2, 4));
+    fixture.frame();
+    const uint32 queuedAfterSwitchBack = iTaskManager::getInstance().getQueuedRegularTaskCount();
+
+    IAUX_EXPECT_TRUE(queuedAfterSwitch < 2500);
+    IAUX_EXPECT_TRUE(queuedAfterSwitchBack < 200);
+
+    fixture.stop();
+}
+
+IAUX_TEST(VoxelTerrainTaskTests, InfiniteTerrainShowsNearBlocksBeforeFarCoarseBlocksAreGenerated)
+{
+    SystemTestFixture fixture;
+    fixture.start("vt_first_entities_test", 100000.0);
+    iEntityScenePtr scene = fixture._scene;
+
+    iEntityPtr observer = scene->createEntity("observer");
+    observer->addComponent(new iTransformComponent(iaVector3d(16.0, 20.0, 16.0)));
+
+    iEntityPtr terrainEntity = scene->createEntity("terrain");
+    auto terrainComp = terrainEntity->addComponent(new iVoxelTerrainComponent());
+    terrainComp->setLODCount(5);
+    terrainComp->setMaxDiscoveryBoundaries(iaVector3I(
+        iVoxelTerrainComponent::INFINITE_DISCOVERY_BOUNDARY,
+        iVoxelTerrainComponent::INFINITE_DISCOVERY_BOUNDARY,
+        iVoxelTerrainComponent::INFINITE_DISCOVERY_BOUNDARY));
+    terrainComp->setObserver(observer->getID());
+
+    fixture.createSystem<iTransformSystem>();
+    fixture.createSystem<iVoxelTerrainSystem>();
+    scene->addSystem(iTransformSystem::getTypeName());
+    scene->addSystem(iVoxelTerrainSystem::getTypeName());
+
+    const auto &blocks = terrainComp->*get(VoxelBlocksMapTag());
+    const auto start = std::chrono::steady_clock::now();
+    double secondsToFirstEntity = -1.0;
+    size_t generatedRootsAtFirstEntity = 0;
+    size_t roots = 0;
+    for (int i = 0; i < 20000; ++i)
+    {
+        fixture.frame(true);
+        roots = 0;
+        size_t generatedRoots = 0;
+        for (const auto &pair : blocks)
+        {
+            const iVoxelBlock *block = pair.second.get();
+            if (block->_lod + 1 == terrainComp->getLODCount())
+            {
+                roots++;
+                if (block->_voxelData != nullptr || block->_state == iVoxelBlockState::Ready)
+                {
+                    generatedRoots++;
+                }
+            }
+        }
+        const double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
+        if (countBlockEntities(scene, terrainComp) > 0)
+        {
+            for (const auto &pair : blocks)
+            {
+                const iVoxelBlock *block = pair.second.get();
+                if (block->_entityID.isValid() && scene->getEntity(block->_entityID) != nullptr)
+                {
+                    break;
+                }
+            }
+            secondsToFirstEntity = seconds;
+            generatedRootsAtFirstEntity = generatedRoots;
+            break;
+        }
+        if (seconds > 60.0)
+        {
+            break;
+        }
+    }
+
+    IAUX_EXPECT_TRUE(secondsToFirstEntity >= 0.0);
+    IAUX_EXPECT_TRUE(generatedRootsAtFirstEntity < roots);
+
+    fixture.stop();
+}
+
+IAUX_TEST(VoxelTerrainSwitchTests, SizeSwitchFramesStayBoundedAtDiscoveryDistanceSix)
+{
+    SystemTestFixture fixture;
+    fixture.start("vt_switch_frame_time_test", 100000.0);
+    iEntityScenePtr scene = fixture._scene;
+
+    iEntityScenePtr overlayScene = iEntitySystemModule::getInstance().createScene("vt_switch_frame_time_overlay");
+    iEntitySystemModule::getInstance().activateScene(overlayScene);
+    iEntityPtr camera = overlayScene->createEntity("mica_camera_arc_camera");
+    const iaVector3d observerPosition(0.0, 30.0, 50.0);
+    camera->addComponent(new iTransformComponent(observerPosition));
+
+    iEntityPtr terrainEntity = scene->createEntity("terrain");
+    auto terrainComp = terrainEntity->addComponent(new iVoxelTerrainComponent());
+    terrainComp->setLODCount(5);
+    terrainComp->setDiscoveryDistance(iaVector3I(6, 6, 6));
+    terrainComp->setMaxDiscoveryBoundaries(iaVector3I(4, 2, 4));
+
+    fixture.createSystem<iTransformSystem>();
+    iVoxelTerrainSystem *terrainSystem = fixture.createSystem<iVoxelTerrainSystem>();
+    scene->addSystem(iTransformSystem::getTypeName());
+    scene->addSystem(iVoxelTerrainSystem::getTypeName());
+    terrainSystem->setOverrideObserver(overlayScene->getID(), camera->getID());
+
+    double worstFrameMs = 0.0;
+    auto runFrames = [&](int frames)
+    {
+        for (int i = 0; i < frames; ++i)
+        {
+            const auto start = std::chrono::steady_clock::now();
+            fixture.frame();
+            const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
+            worstFrameMs = std::max(worstFrameMs, ms);
+            std::this_thread::sleep_for(std::chrono::milliseconds(4));
+        }
+    };
+
+    runFrames(120);
+
+    const auto infiniteStart = std::chrono::steady_clock::now();
+    terrainComp->setMaxDiscoveryBoundaries(iaVector3I(
+        iVoxelTerrainComponent::INFINITE_DISCOVERY_BOUNDARY,
+        iVoxelTerrainComponent::INFINITE_DISCOVERY_BOUNDARY,
+        iVoxelTerrainComponent::INFINITE_DISCOVERY_BOUNDARY));
+    const double infiniteSwitchMs = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - infiniteStart).count();
+    runFrames(150);
+    const NearEntityCount infinite = waitForNearBlockEntities(fixture, terrainComp, observerPosition, 30.0);
+
+    const auto finiteStart = std::chrono::steady_clock::now();
+    terrainComp->setMaxDiscoveryBoundaries(iaVector3I(4, 2, 4));
+    const double finiteSwitchMs = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - finiteStart).count();
+    runFrames(150);
+    const NearEntityCount finiteAfter = waitForNearBlockEntities(fixture, terrainComp, observerPosition, 30.0);
+
+    IAUX_EXPECT_TRUE(infinite._entities > 0);
+    IAUX_EXPECT_TRUE(finiteAfter._entities > 0);
+    IAUX_EXPECT_TRUE(infiniteSwitchMs < 250.0);
+    IAUX_EXPECT_TRUE(finiteSwitchMs < 250.0);
+    IAUX_EXPECT_TRUE(worstFrameMs < 100.0);
+
+    terrainSystem->clearOverrideObserver();
+    iEntitySystemModule::getInstance().destroyScene(overlayScene->getID());
     fixture.stop();
 }

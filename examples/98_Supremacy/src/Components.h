@@ -37,6 +37,8 @@ using namespace igor;
 class PartyComponent : public iEntityComponent
 {
 public:
+    static const iaString &getDisplayName() { static const iaString dn("Party"); return dn; }
+
     /*! ctor
 
     \param name the name of this component
@@ -71,6 +73,8 @@ private:
 class RangeComponent : public iEntityComponent
 {
 public:
+    static const iaString &getDisplayName() { static const iaString dn("Range"); return dn; }
+
     /*! default ctor
      */
     RangeComponent() = default;
@@ -114,6 +118,8 @@ private:
 class AngularVelocityComponent : public iEntityComponent
 {
 public:
+    static const iaString &getDisplayName() { static const iaString dn("Angular Velocity"); return dn; }
+
     /*! default ctor
      */
     AngularVelocityComponent() = default;
@@ -150,6 +156,8 @@ private:
 class HealthComponent : public iEntityComponent
 {
 public:
+    static const iaString &getDisplayName() { static const iaString dn("Health"); return dn; }
+
     /*! default ctor
      */
     HealthComponent() = default;
@@ -186,6 +194,8 @@ private:
 class PickupComponent : public iEntityComponent
 {
 public:
+    static const iaString &getDisplayName() { static const iaString dn("Pickup"); return dn; }
+
     /*! default ctor
      */
     PickupComponent() = default;
@@ -220,6 +230,8 @@ private:
 class HealComponent : public iEntityComponent
 {
 public:
+    static const iaString &getDisplayName() { static const iaString dn("Heal"); return dn; }
+
     /*! default ctor
      */
     HealComponent() = default;
@@ -254,6 +266,8 @@ private:
 class DamageComponent : public iEntityComponent
 {
 public:
+    static const iaString &getDisplayName() { static const iaString dn("Damage"); return dn; }
+
     /*! default ctor
      */
     DamageComponent() = default;
@@ -288,6 +302,8 @@ private:
 class ExperienceComponent : public iEntityComponent
 {
 public:
+    static const iaString &getDisplayName() { static const iaString dn("Experience"); return dn; }
+
     /*! default ctor
      */
     ExperienceComponent() = default;
@@ -324,6 +340,8 @@ private:
 class CoinsComponent : public iEntityComponent
 {
 public:
+    static const iaString &getDisplayName() { static const iaString dn("Coins"); return dn; }
+
     /*! default ctor
      */
     CoinsComponent() = default;
@@ -358,6 +376,8 @@ private:
 class ExperienceGainComponent : public iEntityComponent
 {
 public:
+    static const iaString &getDisplayName() { static const iaString dn("Experience Gain"); return dn; }
+
     /*! default ctor
      */
     ExperienceGainComponent() = default;
@@ -392,6 +412,8 @@ private:
 class CoinGainComponent : public iEntityComponent
 {
 public:
+    static const iaString &getDisplayName() { static const iaString dn("Coin Gain"); return dn; }
+
     /*! default ctor
      */
     CoinGainComponent() = default;
@@ -426,6 +448,8 @@ private:
 class TargetComponent : public iEntityComponent
 {
 public:
+    static const iaString &getDisplayName() { static const iaString dn("Target"); return dn; }
+
     /*! default ctor
      */
     TargetComponent() = default;
@@ -464,6 +488,8 @@ private:
 class MovementControlComponent : public iEntityComponent
 {
 public:
+    static const iaString &getDisplayName() { static const iaString dn("Movement Control"); return dn; }
+
     /*! default ctor
      */
     MovementControlComponent() = default;
@@ -497,6 +523,8 @@ private:
 class ViewportComponent : public iEntityComponent
 {
 public:
+    static const iaString &getDisplayName() { static const iaString dn("Viewport"); return dn; }
+
     /*! default ctor
      */
     ViewportComponent() = default;
@@ -573,6 +601,8 @@ struct WeaponConfiguration
 class WeaponComponent : public iEntityComponent
 {
 public:
+    static const iaString &getDisplayName() { static const iaString dn("Weapon"); return dn; }
+
     /*! default ctor
      */
     WeaponComponent() = default;
@@ -625,6 +655,8 @@ enum class BuildingType
 class BuildingComponent : public iEntityComponent
 {
 public:
+    static const iaString &getDisplayName() { static const iaString dn("Building"); return dn; }
+
     /*! default ctor
      */
     BuildingComponent() = default;

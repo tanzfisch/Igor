@@ -32,6 +32,9 @@ namespace igor
 	{
 		iDialog::open(dialogCloseDelegate, true);
 
+		clearChildren();
+		_returnValue = -1;
+
 		if (pictures.empty())
 		{
 			onInitUI(texts);

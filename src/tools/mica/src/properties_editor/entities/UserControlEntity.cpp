@@ -4,6 +4,8 @@
 
 #include "UserControlEntity.h"
 
+#include "ComponentMenu.h"
+
 #include "components/UserControlComponentTransform.h"
 #include "components/UserControlComponentSpriteRender.h"
 #include "components/UserControlComponentAnimation.h"
@@ -19,8 +21,19 @@
 #include "components/UserControlComponentPrefab.h"
 #include "components/UserControlComponentVelocity.h"
 #include "components/UserControlComponentUserData.h"
+#include "components/UserControlComponentVoxelTerrain.h"
+#include "components/UserControlComponentSkyBox.h"
+#include "components/UserControlComponentLODSwitch.h"
+#include "components/UserControlComponentLODTrigger.h"
+#include "components/UserControlComponentAudioSource.h"
+#include "components/UserControlComponentAudioListener.h"
+#include "components/UserControlComponentParticleEmitter.h"
+#include "components/UserControlComponentParticleSystem.h"
+#include "components/UserControlComponentPhysicsBody.h"
+#include "components/UserControlComponentWater.h"
 
 #include "../../MicaDefines.h"
+#include "../../outliner/WriteProtection.h"
 
 UserControlEntity::UserControlEntity(iEntitySceneID sceneID, iEntityID entityID, const iWidgetPtr parent)
     : iUserControl(iWidgetType::iUserControl, parent), _sceneID(sceneID), _entityID(entityID)
@@ -28,7 +41,17 @@ UserControlEntity::UserControlEntity(iEntitySceneID sceneID, iEntityID entityID,
     con_assert(iEntitySystemModule::getInstance().getScene(getSceneID()) != nullptr, "invalid scene id");
     con_assert(iEntitySystemModule::getInstance().getScene(getSceneID())->getEntity(entityID) != nullptr, "invalid entity id");
 
-    _componentSelectionDialog = std::make_unique<iDialogDecisionBox>();
+    _componentMenu = std::make_unique<iDialogMenu>();
+}
+
+UserControlEntity::~UserControlEntity()
+{
+    WriteProtection::getInstance().removeListener(_writeProtectionListener);
+
+    if (iEntitySystemModule::isInstantiated())
+    {
+        iEntitySystemModule::getInstance().getEntityChangedEvent().remove(iEntityChangedDelegate(this, &UserControlEntity::onEntityChanged));
+    }
 }
 
 void UserControlEntity::init()
@@ -53,6 +76,7 @@ void UserControlEntity::init()
     nameLayout->setStretchIndex(1);
     iWidgetLabelPtr labelName = new iWidgetLabel(nameLayout);
     labelName->setText("Name");
+    labelName->setTooltip("Name of the entity, used to identify it in the editor and the outliner. The entity's unique ID stays the same when you rename it.");
     labelName->setMinWidth(MICA_REGULAR_LABEL_SIZE);
     labelName->setHorizontalAlignment(iHorizontalAlignment::Left);
 
@@ -67,6 +91,7 @@ void UserControlEntity::init()
     idLayout->setStretchIndex(1);
     iWidgetLabelPtr labelID = new iWidgetLabel(idLayout);
     labelID->setText("ID");
+    labelID->setTooltip("Read-only unique identifier of this entity. Unlike the entity name, this ID identifies the entity internally.");
     labelID->setMinWidth(MICA_REGULAR_LABEL_SIZE);
     labelID->setHorizontalAlignment(iHorizontalAlignment::Left);
 
@@ -80,16 +105,19 @@ void UserControlEntity::init()
     activeLayout->setStretchIndex(1);
     iWidgetLabelPtr labelActive = new iWidgetLabel(activeLayout);
     labelActive->setText("Active");
+    labelActive->setTooltip("Activates or deactivates this entity and, while inactive, its child entities. The entity's components are only active when this entity and all of its ancestors are active.");
     labelActive->setMinWidth(MICA_REGULAR_LABEL_SIZE);
     labelActive->setHorizontalAlignment(iHorizontalAlignment::Left);
 
     _checkBoxActive = new iWidgetCheckBox(activeLayout);
+    _checkBoxActive->setTooltip("Activates or deactivates this entity and, while inactive, its child entities. The entity's components are only active when this entity and all of its ancestors are active.");
     _checkBoxActive->setHorizontalAlignment(iHorizontalAlignment::Left);
     _checkBoxActive->getChangeEvent().add(iChangeDelegate(this, &UserControlEntity::onActiveChanged));
 
     _addComponent = new iWidgetButton(entityLayout);
     _addComponent->setHorizontalAlignment(iHorizontalAlignment::Left);
     _addComponent->setText("Add Component");
+    _addComponent->setTooltip("Opens a menu of component types grouped by category and adds the selected component to this entity. Components give the entity features such as rendering, lighting or scripted behavior.");
     _addComponent->setMinWidth(MICA_REGULAR_LABEL_SIZE);
     _addComponent->getClickEvent().add(iClickDelegate(this, &UserControlEntity::onAddComponentClicked));
 
@@ -103,6 +131,11 @@ void UserControlEntity::init()
     _componentsLayout->setVerticalAlignment(iVerticalAlignment::Top);
 
     iEntitySystemModule::getInstance().getEntityChangedEvent().add(iEntityChangedDelegate(this, &UserControlEntity::onEntityChanged));
+    _writeProtectionListener = WriteProtection::getInstance().addListener([this]()
+        {
+            updateWriteProtection();
+        });
+    updateWriteProtection();
 }
 
 void UserControlEntity::onEntityChanged(iEntityPtr entity)
@@ -117,9 +150,9 @@ void UserControlEntity::onEntityChanged(iEntityPtr entity)
     update();
 }
 
-void UserControlEntity::onDialogClosed(iDialogPtr source)
+void UserControlEntity::onComponentSelected(iWidgetPtr source)
 {
-    if (_componentSelectionDialog->getReturnState() != iDialogReturnState::Ok)
+    if (WriteProtection::getInstance().isWriteProtected(getSceneID(), getEntityID()))
     {
         return;
     }
@@ -136,35 +169,34 @@ void UserControlEntity::onDialogClosed(iDialogPtr source)
         return;
     }
 
-    const auto &componentTypes = iEntitySystemModule::getInstance().getRegisteredComponentTypes();
-
-    int selectedIndex = _componentSelectionDialog->getSelection();
-
-    auto iter = componentTypes.find(_typeIndices[selectedIndex]);
-    if (iter == componentTypes.end())
+    if (ComponentMenu::addComponent(entity, source))
     {
-        return;
+        update();
     }
-
-    entity->addComponent(iter->first, iter->second._factory());
-
-    update();
 }
 
 void UserControlEntity::onAddComponentClicked(iWidgetPtr source)
 {
-    const auto &componentTypes = iEntitySystemModule::getInstance().getRegisteredComponentTypes();
-    std::vector<iaString> selectionTexts;
-    _typeIndices.clear();
+    if (WriteProtection::getInstance().isWriteProtected(getSceneID(), getEntityID()))
+    {
+        return;
+    }
 
-	for (const auto &componentType : componentTypes)
-	{
-		selectionTexts.push_back(componentType.second._typeName);
-        _typeIndices.push_back(componentType.first);
-	}
+    ComponentMenu::populate(*_componentMenu, iClickDelegate(this, &UserControlEntity::onComponentSelected));
+    _componentMenu->openBelow(_addComponent);
+}
 
-    _componentSelectionDialog->open(iDialogCloseDelegate(this, &UserControlEntity::onDialogClosed),
-                                    "Component Type Selection", "Select component type to add to entity", selectionTexts);
+void UserControlEntity::updateWriteProtection()
+{
+    const bool writeProtected = WriteProtection::getInstance().isWriteProtected(getSceneID(), getEntityID());
+    setEnabled(!writeProtected);
+
+    if (writeProtected &&
+        _componentMenu->isOpen())
+    {
+        _componentMenu->setReturnState(iDialogReturnState::Cancel);
+        _componentMenu->close();
+    }
 }
 
 void UserControlEntity::update()
@@ -181,12 +213,16 @@ void UserControlEntity::update()
         return;
     }
 
+    updateWriteProtection();
+
     _ignoreUpdate = true;
 
     _componentsLayout->clear();
 
     _textName->setText(entity->getName());
+    _textName->setTooltip("Name of the entity, used to identify it in the editor and the outliner. The entity's unique ID stays the same when you rename it.");
     _textID->setText(entity->getID().toString());
+    _textID->setTooltip("Read-only unique identifier of this entity. Unlike the entity name, this ID identifies the entity internally.");
     _checkBoxActive->setChecked(entity->isLocallyActive());
 
     auto transform = entity->getComponent<iTransformComponent>();
@@ -309,6 +345,77 @@ void UserControlEntity::update()
         userControl->onUpdateUI();
     }
 
+    auto voxelTerrain = entity->getComponent<iVoxelTerrainComponent>();
+    if (voxelTerrain != nullptr)
+    {
+        UserControlComponentVoxelTerrain *userControl = new UserControlComponentVoxelTerrain(_sceneID, _entityID, _componentsLayout);
+        userControl->onInit();
+        userControl->onUpdateUI();
+    }
+
+    if (entity->getComponent<iSkyBoxComponent>() != nullptr)
+    {
+        auto *userControl = new UserControlComponentSkyBox(_sceneID, _entityID, _componentsLayout);
+        userControl->onInit();
+        userControl->onUpdateUI();
+    }
+
+    if (entity->getComponent<iLODSwitchComponent>() != nullptr)
+    {
+        auto *userControl = new UserControlComponentLODSwitch(_sceneID, _entityID, _componentsLayout);
+        userControl->onInit();
+        userControl->onUpdateUI();
+    }
+
+    if (entity->getComponent<iLODTriggerComponent>() != nullptr)
+    {
+        auto *userControl = new UserControlComponentLODTrigger(_sceneID, _entityID, _componentsLayout);
+        userControl->onInit();
+        userControl->onUpdateUI();
+    }
+
+    if (entity->getComponent<iAudioSourceComponent>() != nullptr)
+    {
+        auto *userControl = new UserControlComponentAudioSource(_sceneID, _entityID, _componentsLayout);
+        userControl->onInit();
+        userControl->onUpdateUI();
+    }
+
+    if (entity->getComponent<iAudioListenerComponent>() != nullptr)
+    {
+        auto *userControl = new UserControlComponentAudioListener(_sceneID, _entityID, _componentsLayout);
+        userControl->onInit();
+        userControl->onUpdateUI();
+    }
+
+    if (entity->getComponent<iParticleEmitterComponent>() != nullptr)
+    {
+        auto *userControl = new UserControlComponentParticleEmitter(_sceneID, _entityID, _componentsLayout);
+        userControl->onInit();
+        userControl->onUpdateUI();
+    }
+
+    if (entity->getComponent<iParticleSystemComponent>() != nullptr)
+    {
+        auto *userControl = new UserControlComponentParticleSystem(_sceneID, _entityID, _componentsLayout);
+        userControl->onInit();
+        userControl->onUpdateUI();
+    }
+
+    if (entity->getComponent<iPhysicsBodyComponent>() != nullptr)
+    {
+        auto *userControl = new UserControlComponentPhysicsBody(_sceneID, _entityID, _componentsLayout);
+        userControl->onInit();
+        userControl->onUpdateUI();
+    }
+
+    if (entity->getComponent<iWaterComponent>() != nullptr)
+    {
+        auto *userControl = new UserControlComponentWater(_sceneID, _entityID, _componentsLayout);
+        userControl->onInit();
+        userControl->onUpdateUI();
+    }
+
     _ignoreUpdate = false;
 }
 
@@ -327,6 +434,11 @@ void UserControlEntity::updateEntity()
 
     iEntityPtr entity = scene->getEntity(getEntityID());
     if (entity == nullptr)
+    {
+        return;
+    }
+
+    if (WriteProtection::getInstance().isWriteProtected(entity))
     {
         return;
     }

@@ -7,7 +7,7 @@
 #include <igor/entities/components/iTransformComponent.h>
 
 UserControlComponentTransform::UserControlComponentTransform(const iEntitySceneID &scene, const iEntityID &entity, const iWidgetPtr parent)
-    : UserControlComponent(scene, entity, "Transform", parent)
+    : UserControlComponent(scene, entity, iTransformComponent::getDisplayName(), parent)
 {
 }
 
@@ -24,10 +24,12 @@ void UserControlComponentTransform::onInit()
     positionLayout->setStretchIndex(1);
     iWidgetLabelPtr labelPosition = new iWidgetLabel(positionLayout);
     labelPosition->setText("Position");
+    labelPosition->setTooltip("Position of the entity as X, Y and Z coordinates, relative to its parent entity. For a root entity, this is its position in the world, measured in world units.");
     labelPosition->setMinWidth(MICA_REGULAR_LABEL_SIZE);
     labelPosition->setHorizontalAlignment(iHorizontalAlignment::Left);
 
     _position = new iUserControlVector(3, positionLayout);
+    _position->setTooltip("Position of the entity as X, Y and Z coordinates, relative to its parent entity. For a root entity, this is its position in the world, measured in world units.");
     _position->setHorizontalAlignment(iHorizontalAlignment::Stretch);
     _position->setEnabled(true);
     _position->getChangeEvent().add(iChangeDelegate(this, &UserControlComponentTransform::onValueChanged));
@@ -37,10 +39,12 @@ void UserControlComponentTransform::onInit()
     orientationLayout->setStretchIndex(1);
     iWidgetLabelPtr labelOrientation = new iWidgetLabel(orientationLayout);
     labelOrientation->setText("Rotation");
+    labelOrientation->setTooltip("Rotation of the entity relative to its parent, as X, Y and Z Euler angles in radians. A full turn is 2 pi, or about 6.283 radians.");
     labelOrientation->setMinWidth(MICA_REGULAR_LABEL_SIZE);
     labelOrientation->setHorizontalAlignment(iHorizontalAlignment::Left);
 
     _orientation = new iUserControlVector(3, orientationLayout);
+    _orientation->setTooltip("Rotation of the entity relative to its parent, as X, Y and Z Euler angles in radians. A full turn is 2 pi, or about 6.283 radians.");
     _orientation->setHorizontalAlignment(iHorizontalAlignment::Stretch);
     _orientation->setEnabled(true);
     _orientation->getChangeEvent().add(iChangeDelegate(this, &UserControlComponentTransform::onValueChanged));    
@@ -50,10 +54,12 @@ void UserControlComponentTransform::onInit()
     scaleLayout->setStretchIndex(1);
     iWidgetLabelPtr labelScale = new iWidgetLabel(scaleLayout);
     labelScale->setText("Scale");
+    labelScale->setTooltip("Scale of the entity along its X, Y and Z axes, where 1 means the original size. The scale is multiplied by the parent's scale and also affects child entities.");
     labelScale->setMinWidth(MICA_REGULAR_LABEL_SIZE);
     labelScale->setHorizontalAlignment(iHorizontalAlignment::Left);
 
     _scale = new iUserControlVector(3, scaleLayout);
+    _scale->setTooltip("Scale of the entity along its X, Y and Z axes, where 1 means the original size. The scale is multiplied by the parent's scale and also affects child entities.");
     _scale->setHorizontalAlignment(iHorizontalAlignment::Stretch);
     _scale->setEnabled(true);
     _scale->getChangeEvent().add(iChangeDelegate(this, &UserControlComponentTransform::onValueChanged));       

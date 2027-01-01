@@ -30,6 +30,7 @@ void UserControlResource::onInit()
     typeLayout->setStretchIndex(1);
     iWidgetLabelPtr labelType = new iWidgetLabel(typeLayout);
     labelType->setText("Type");
+    labelType->setTooltip("Read-only type of the selected resource, such as a material, texture or shader.");
     labelType->setMinWidth(MICA_REGULAR_LABEL_SIZE);
     labelType->setHorizontalAlignment(iHorizontalAlignment::Left);
 
@@ -43,6 +44,7 @@ void UserControlResource::onInit()
     sourceLayout->setStretchIndex(1);
     iWidgetLabelPtr labelSource = new iWidgetLabel(sourceLayout);
     labelSource->setText("Source");
+    labelSource->setTooltip("Read-only file name of the source from which this resource is loaded.");
     labelSource->setMinWidth(MICA_REGULAR_LABEL_SIZE);
     labelSource->setHorizontalAlignment(iHorizontalAlignment::Left);
 
@@ -57,6 +59,7 @@ void UserControlResource::onInit()
     idLayout->setStretchIndex(1);
     iWidgetLabelPtr labelID = new iWidgetLabel(idLayout);
     labelID->setText("ID");
+    labelID->setTooltip("Read-only unique identifier of this resource.");
     labelID->setMinWidth(MICA_REGULAR_LABEL_SIZE);
     labelID->setHorizontalAlignment(iHorizontalAlignment::Left);
 
@@ -71,6 +74,7 @@ void UserControlResource::onInit()
     aliasLayout->setStretchIndex(1);
     iWidgetLabelPtr labelAlias = new iWidgetLabel(aliasLayout);
     labelAlias->setText("Alias");
+    labelAlias->setTooltip("Alternative name for this resource, up to 256 characters. The alias can be used instead of the file name to look up and load the resource.");
     labelAlias->setMinWidth(MICA_REGULAR_LABEL_SIZE);
     labelAlias->setHorizontalAlignment(iHorizontalAlignment::Left);
 
@@ -89,9 +93,13 @@ iWidgetBoxLayoutPtr UserControlResource::getLayout()
 void UserControlResource::onUpdateUI()
 {
     _textType->setText(iResourceManager::getInstance().getType(getResourceID()));
+    _textType->setTooltip("Read-only type of the selected resource, such as a material, texture or shader.");
     _textAlias->setText(iResourceManager::getInstance().getAlias(getResourceID()));
+    _textAlias->setTooltip("Alternative name for this resource, up to 256 characters. The alias can be used instead of the file name to look up and load the resource.");
     _textID->setText(getResourceID().toString());
+    _textID->setTooltip("Read-only unique identifier of this resource.");
     _textSource->setText(iResourceManager::getInstance().getFilename(getResourceID()));
+    _textSource->setTooltip("Read-only file name of the source from which this resource is loaded.");
 }
 
 void UserControlResource::onUpdateResource()

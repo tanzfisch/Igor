@@ -112,14 +112,14 @@ namespace igor
         const iaColor4f backgroundColor(0.5, 0.5, 0.8, 0.3);
 
         iRenderer::getInstance().setFont(font);
-        iRenderer::getInstance().setFontSize(20.0f);
+        iRenderer::getInstance().setFontSize(30.0f);
 
         // draw footer background
-        iRenderer::getInstance().drawFilledRectangle(0, window->getClientHeight() - 40, window->getClientWidth(), 40, backgroundColor);
+        iRenderer::getInstance().drawFilledRectangle(0, window->getClientHeight() - 50, window->getClientWidth(), 50, backgroundColor);
 
         // always draw fps
         const iaString fpsText = iaString::toString(_lastFPS, 2) + L" fps";
-        iRenderer::getInstance().drawString(static_cast<float32>(window->getClientWidth() - 10), static_cast<float32>(window->getClientHeight() - 10), fpsText, iHorizontalAlignment::Right, iVerticalAlignment::Bottom, iaColor4f::magenta);
+        iRenderer::getInstance().drawString(static_cast<float32>(window->getClientWidth() - 10), static_cast<float32>(window->getClientHeight() - 8), fpsText, iHorizontalAlignment::Right, iVerticalAlignment::Bottom, iaColor4f::magenta);
 
         if (_renderStatisticsMode >= iProfilerVerbosity::FPSAndMetrics)
         {
@@ -131,7 +131,7 @@ namespace igor
             info += iaString::align(iaString::toStringUnits(stats._indices), 4, iaString::Alignment::Right);
             info += " dc:";
             info += iaString::align(iaString::toStringUnits(stats._drawCalls), 4, iaString::Alignment::Right);
-            iRenderer::getInstance().drawString(static_cast<float32>(window->getClientWidth() - 200), static_cast<float32>(window->getClientHeight() - 10), info, iHorizontalAlignment::Right, iVerticalAlignment::Bottom, iaColor4f::magenta);
+            iRenderer::getInstance().drawString(static_cast<float32>(window->getClientWidth() - 300), static_cast<float32>(window->getClientHeight() - 8), info, iHorizontalAlignment::Right, iVerticalAlignment::Bottom, iaColor4f::magenta);
         }
 
         if (_renderStatisticsMode >= iProfilerVerbosity::FPSMetricsAndTasks)
@@ -142,7 +142,7 @@ namespace igor
             threads += iaString::toString(_lastQueuedTaskCount + _lastQueuedRenderContextTaskCount);
             threads += "]";
 
-            iRenderer::getInstance().drawString(10.0f, static_cast<float32>(window->getClientHeight() - 10), threads, iHorizontalAlignment::Left, iVerticalAlignment::Bottom, iaColor4f::magenta);
+            iRenderer::getInstance().drawString(10.0f, static_cast<float32>(window->getClientHeight() - 8), threads, iHorizontalAlignment::Left, iVerticalAlignment::Bottom, iaColor4f::magenta);
         }
 
         if (_renderStatisticsMode >= iProfilerVerbosity::Sections)
@@ -224,9 +224,9 @@ namespace igor
                 const auto &values = section._values;
                 const iaColor4f &sectionColor = COLORS[sectionIndex % COLOR_COUNT];
 
-                iRenderer::getInstance().drawString(rect.getRight() - 300, rect.getBottom() - textOffsetY, section._name, iHorizontalAlignment::Left, iVerticalAlignment::Bottom, sectionColor);
-                iRenderer::getInstance().drawString(rect.getRight() - 30, rect.getBottom() - textOffsetY, iaString::toString(values[lastFrame].getMilliseconds(), 2) + iaString("ms"), iHorizontalAlignment::Right, iVerticalAlignment::Bottom, sectionColor);
-                textOffsetY += 20;
+                iRenderer::getInstance().drawString(rect.getRight() - 500, rect.getBottom() - textOffsetY, section._name, iHorizontalAlignment::Left, iVerticalAlignment::Bottom, sectionColor);
+                iRenderer::getInstance().drawString(rect.getRight() - 40, rect.getBottom() - textOffsetY, iaString::toString(values[lastFrame].getMilliseconds(), 2) + iaString("ms"), iHorizontalAlignment::Right, iVerticalAlignment::Bottom, sectionColor);
+                textOffsetY += 30;
                 sectionIndex++;
             }
         }
@@ -281,9 +281,9 @@ namespace igor
             {
                 const iaColor4f &sectionColor = COLORS[colorIndex % COLOR_COUNT];
 
-                iRenderer::getInstance().drawString(rect.getRight() - 300, rect.getBottom() - textOffsetY, counter._name, iHorizontalAlignment::Left, iVerticalAlignment::Bottom, sectionColor);
-                iRenderer::getInstance().drawString(rect.getRight() - 30, rect.getBottom() - textOffsetY, iaString::toStringUnits(counter._counters[lastFrame]), iHorizontalAlignment::Right, iVerticalAlignment::Bottom, sectionColor);
-                textOffsetY += 20;
+                iRenderer::getInstance().drawString(rect.getRight() - 500, rect.getBottom() - textOffsetY, counter._name, iHorizontalAlignment::Left, iVerticalAlignment::Bottom, sectionColor);
+                iRenderer::getInstance().drawString(rect.getRight() - 40, rect.getBottom() - textOffsetY, iaString::toStringUnits(counter._counters[lastFrame]), iHorizontalAlignment::Right, iVerticalAlignment::Bottom, sectionColor);
+                textOffsetY += 30;
 
                 colorIndex++;
             }

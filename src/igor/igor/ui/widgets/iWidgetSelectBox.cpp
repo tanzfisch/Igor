@@ -106,7 +106,7 @@ namespace igor
             _buttonState = iWidgetState::Standby;
 
             _selectBox = std::make_unique<iDialogDropDownMenu>();
-            _selectBox->setMinWidth(getActualWidth());
+            _selectBox->setMinWidth(static_cast<int32>(getActualWidth() / getScale())); // min width is given unscaled
             _selectBox->setX(getActualPosX() + 2);
             _selectBox->setY(getActualPosY() + getActualHeight() + 2);
 

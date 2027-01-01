@@ -3,6 +3,7 @@
 // see copyright notice in corresponding header file
 
 #include "Viewport.h"
+#include "../outliner/WriteProtection.h"
 
 #include "overlay/TransformOverlay.h"
 #include "overlay/LightOverlay.h"
@@ -13,6 +14,14 @@ static const float64 s_wheelSensitivity = 1.2;
 Viewport::Viewport()
 {
     onInitUI();
+
+    _writeProtectionListener = WriteProtection::getInstance().addListener([this]()
+        {
+            for (auto overlay : _entityOverlays)
+            {
+                overlay->refreshWriteProtection();
+            }
+        });
 
     iProject::getInstance().getProjectLoadedEvent().add(iProjectLoadedDelegate(this, &Viewport::onProjectLoaded));
     iProject::getInstance().getProjectUnloadedEvent().add(iProjectUnloadedDelegate(this, &Viewport::onProjectUnloaded));
@@ -102,6 +111,8 @@ void Viewport::onInitUI()
 
 Viewport::~Viewport()
 {
+    WriteProtection::getInstance().removeListener(_writeProtectionListener);
+
     _viewportScene->getView().getRenderEvent().remove(iRenderDelegate(this, &Viewport::renderScene));
     _viewportOverlay->getView().getRenderEvent().remove(iRenderDelegate(this, &Viewport::renderOverlay));
     iEntitySystemModule::getInstance().destroyScene(_overlaySceneID);
@@ -141,6 +152,10 @@ void Viewport::onChangeCamera(iWidgetPtr source)
     }
 
     _viewportScene->getView().setOverrideCamera(nullptr);
+    if (auto terrainSystem = viewportScene->getSystem<iVoxelTerrainSystem>())
+    {
+        terrainSystem->clearOverrideObserver();
+    }
 
     auto viewportCameras = viewportScene->getCameras();
     for (const auto &camera : viewportCameras)
@@ -168,6 +183,10 @@ void Viewport::onChangeCamera(iWidgetPtr source)
         {
             camera->setActive(true);
             _viewportScene->getView().setOverrideCamera(camera);
+            if (auto terrainSystem = viewportScene->getSystem<iVoxelTerrainSystem>())
+            {
+                terrainSystem->setOverrideObserver(overlayScene->getID(), camera->getID());
+            }
         }
         else
         {
@@ -239,6 +258,10 @@ void Viewport::onProjectLoaded(const iaString &projectfile)
 
     _cameraArc = std::make_unique<CameraArc>(_viewportOverlay->getView().getSceneID());
     _viewportScene->getView().setOverrideCamera(_cameraArc->getEntitySceneID(), _cameraArc->getCameraID());
+    if (auto terrainSystem = projectScene->getSystem<iVoxelTerrainSystem>())
+    {
+        terrainSystem->setOverrideObserver(_cameraArc->getEntitySceneID(), _cameraArc->getCameraID());
+    }
 
     setOverlayMode(OverlayMode::None);
 }
@@ -259,6 +282,10 @@ void Viewport::onProjectReloaded()
     if (iProject::getInstance().getMode() == iProject::iMode::Runtime)
     {
         _viewportScene->getView().setOverrideCamera(nullptr);
+        if (auto terrainSystem = projectScene->getSystem<iVoxelTerrainSystem>())
+        {
+            terrainSystem->clearOverrideObserver();
+        }
     }
     else
     {
@@ -266,6 +293,10 @@ void Viewport::onProjectReloaded()
 
         _cameraArc = std::make_unique<CameraArc>(_viewportOverlay->getView().getSceneID());
         _viewportScene->getView().setOverrideCamera(_cameraArc->getEntitySceneID(), _cameraArc->getCameraID());
+        if (auto terrainSystem = projectScene->getSystem<iVoxelTerrainSystem>())
+        {
+            terrainSystem->setOverrideObserver(_cameraArc->getEntitySceneID(), _cameraArc->getCameraID());
+        }
     }
 
     setOverlayMode(OverlayMode::None);
@@ -641,7 +672,6 @@ void Viewport::onMouseMove(const iEventMouseMove &event)
     }
 
     const float64 rotateSensitivity = 0.0075;
-    const float64 translateSensitivity = 100.0;
     const auto from = event.getLastPosition();
     const auto to = event.getPosition();
 
@@ -661,14 +691,28 @@ void Viewport::onMouseMove(const iEventMouseMove &event)
         {
             if (iKeyboard::getInstance().keyPressed(iKeyCode::Alt))
             {
-                iaVector3d fromWorld = _viewportScene->getView().unProject(iaVector3d(from._x, from._y, 0));
-                iaVector3d toWorld = _viewportScene->getView().unProject(iaVector3d(to._x, to._y, 0));
+                iView &view = _viewportScene->getView();
+                const iEntityPtr camera = view.getCamera();
+                const float64 viewportHeight = view.getViewport().getHeight();
+                const float64 worldUnitsPerPixel = CameraArc::calcWorldUnitsPerPixel(camera, _cameraArc->getDistance(), viewportHeight);
 
-                float64 translateFactor = _cameraArc->getDistance() * translateSensitivity;
+                if (camera != nullptr && worldUnitsPerPixel > 0.0)
+                {
+                    iaMatrixd cameraMatrix;
+                    _cameraArc->getWorldTransformation(cameraMatrix);
 
-                auto coi = _cameraArc->getCenterOfInterest();
-                coi += (fromWorld - toWorld) * translateFactor;
-                _cameraArc->setCenterOfInterest(coi);
+                    // move the center of interest opposite to the drag so the point under the cursor stays under the cursor
+                    iaVector3d right(cameraMatrix._right._x, cameraMatrix._right._y, cameraMatrix._right._z);
+                    iaVector3d top(cameraMatrix._top._x, cameraMatrix._top._y, cameraMatrix._top._z);
+                    right.normalize();
+                    top.normalize();
+                    const float64 deltaX = static_cast<float64>(from._x - to._x) * worldUnitsPerPixel;
+                    const float64 deltaY = static_cast<float64>(to._y - from._y) * worldUnitsPerPixel;
+
+                    auto coi = _cameraArc->getCenterOfInterest();
+                    coi += right * deltaX + top * deltaY;
+                    _cameraArc->setCenterOfInterest(coi);
+                }
             }
         }
     }
@@ -738,13 +782,13 @@ void Viewport::onDragMove(iDrag &drag, const iaVector2f &mousePos)
 
     if (resourceType == IGOR_RESOURCE_TEXTURE)
     {
-        iNodeID nodeID = _viewportScene->getView().pickEntityID(iaVector2i(mousePos._x - getActualPosX(),
-                                                                           mousePos._y - getActualPosY()));
-        if (nodeID != iNode::INVALID_NODE_ID)
+        iEntityID entityID = _viewportScene->getView().pickEntityID(iaVector2i(mousePos._x - getActualPosX(),
+                                                                               mousePos._y - getActualPosY()));
+        iEntityScenePtr scene = iEntitySystemModule::getInstance().getScene(_viewportScene->getView().getSceneID());
+        if (entityID.isValid() && scene != nullptr)
         {
-            iNodePtr node = iNodeManager::getInstance().getNode(nodeID);
-            if (node != nullptr &&
-                node->getType() == iNodeType::iNodeMesh)
+            iEntityPtr entity = scene->getEntity(entityID);
+            if (entity != nullptr && entity->getComponent<iMeshRenderComponent>() != nullptr)
             {
                 drag.accept();
                 return;
@@ -763,48 +807,4 @@ void Viewport::onDrop(const iDrag &drag, const iaVector2f &mousePos)
         return;
     }
 
-    // TODO
-    /*iResourceID id = mimeData.getResourceID();
-
-    const iaString resourceType = iResourceManager::getInstance().getType(id);
-    if (resourceType == IGOR_RESOURCE_MODEL)
-    {
-        const iaString filename = iResourceManager::getInstance().getFilename(id);
-
-        iParameters parameters({{IGOR_RESOURCE_PARAM_ID, id},
-                                {IGOR_RESOURCE_PARAM_TYPE, IGOR_RESOURCE_MODEL},
-                                {IGOR_RESOURCE_PARAM_CACHE_MODE, iResourceCacheMode::Cache},
-                                {IGOR_RESOURCE_PARAM_JOIN_VERTICES, true},
-                                {IGOR_RESOURCE_PARAM_KEEP_MESH, true}});
-        iNodeModel *model = iNodeManager::getInstance().createNode<iNodeModel>();
-        model->setModel(iResourceManager::getInstance().requestResource<iModel>(parameters));
-
-        // TODO open dialog and ask if this is to be added to root, cam etc.
-        // also add option to add by reference or not
-
-        _workspace->getUserScene()->insertNode(model);
-        return;
-    }
-
-    if (resourceType == IGOR_RESOURCE_TEXTURE)
-    {
-        const auto mousePos = iMouse::getInstance().getPos();
-        iNodeID nodeID = _viewportScene->getView().pickColorID(iaVector2i(mousePos._x - getActualPosX(),
-                                                                          mousePos._y - getActualPosY()));
-        if (nodeID != iNode::INVALID_NODE_ID)
-        {
-            iNodePtr node = iNodeManager::getInstance().getNode(nodeID);
-            if (node->getType() == iNodeType::iNodeMesh)
-            {
-                iNodeMeshPtr mesh = static_cast<iNodeMeshPtr>(node);
-
-                iParameters parameters({{IGOR_RESOURCE_PARAM_ID, id},
-                                        {IGOR_RESOURCE_PARAM_TYPE, IGOR_RESOURCE_TEXTURE},
-                                        {IGOR_RESOURCE_PARAM_CACHE_MODE, iResourceCacheMode::Cache}});
-
-                mesh->getMaterial()->setTexture(iResourceManager::getInstance().requestResource<iTexture>(parameters), 0);
-                return;
-            }
-        }
-    }*/
 }

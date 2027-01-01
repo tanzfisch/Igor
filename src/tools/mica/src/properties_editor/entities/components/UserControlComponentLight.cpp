@@ -7,7 +7,7 @@
 #include <igor/entities/components/iLightComponent.h>
 
 UserControlComponentLight::UserControlComponentLight(const iEntitySceneID &scene, const iEntityID &entity, const iWidgetPtr parent)
-    : UserControlComponent(scene, entity, "Light", parent)
+    : UserControlComponent(scene, entity, iLightComponent::getDisplayName(), parent)
 {    
 }
 
@@ -22,10 +22,12 @@ void UserControlComponentLight::onInit()
     lightTypeLayout->setStretchIndex(1);
     iWidgetLabelPtr labelType = new iWidgetLabel(lightTypeLayout);
     labelType->setText("Type");
+    labelType->setTooltip("Directional lights shine in parallel rays along the entity's local X axis, while point lights shine from the entity's position. Currently only the first active light is used for rendering.");
     labelType->setMinWidth(MICA_REGULAR_LABEL_SIZE);
     labelType->setHorizontalAlignment(iHorizontalAlignment::Left);
 
     _lightType = new iWidgetSelectBox(lightTypeLayout);
+    _lightType->setTooltip("Directional lights shine in parallel rays along the entity's local X axis, while point lights shine from the entity's position. Currently only the first active light is used for rendering.");
     _lightType->addItem("Directional", iLightType::Directional);
     _lightType->addItem("Point", iLightType::Point);
     _lightType->setHorizontalAlignment(iHorizontalAlignment::Stretch);
@@ -36,10 +38,12 @@ void UserControlComponentLight::onInit()
     ambientLayout->setStretchIndex(1);
     iWidgetLabelPtr labelAmbient = new iWidgetLabel(ambientLayout);
     labelAmbient->setText("Ambient");
+    labelAmbient->setTooltip("Color of the ambient light, which illuminates surfaces regardless of their orientation. Color channels range from 0 to 255 in this color editor.");
     labelAmbient->setMinWidth(MICA_REGULAR_LABEL_SIZE);
     labelAmbient->setHorizontalAlignment(iHorizontalAlignment::Left);
 
     _ambient = new iUserControlColor(ambientLayout);
+    _ambient->setTooltip("Color of the ambient light, which illuminates surfaces regardless of their orientation. Color channels range from 0 to 255 in this color editor.");
     _ambient->setHorizontalAlignment(iHorizontalAlignment::Stretch);
     _ambient->getChangeEvent().add(iChangeDelegate(this, &UserControlComponentLight::onValueChanged));
 
@@ -48,10 +52,12 @@ void UserControlComponentLight::onInit()
     diffuseLayout->setStretchIndex(1);
     iWidgetLabelPtr labelDiffuse = new iWidgetLabel(diffuseLayout);
     labelDiffuse->setText("Diffuse");
+    labelDiffuse->setTooltip("Color of the diffuse light, which illuminates matte surfaces more strongly when they face the light. Color channels range from 0 to 255 in this color editor.");
     labelDiffuse->setMinWidth(MICA_REGULAR_LABEL_SIZE);
     labelDiffuse->setHorizontalAlignment(iHorizontalAlignment::Left);
 
     _diffuse = new iUserControlColor(diffuseLayout);
+    _diffuse->setTooltip("Color of the diffuse light, which illuminates matte surfaces more strongly when they face the light. Color channels range from 0 to 255 in this color editor.");
     _diffuse->setHorizontalAlignment(iHorizontalAlignment::Stretch);
     _diffuse->getChangeEvent().add(iChangeDelegate(this, &UserControlComponentLight::onValueChanged));    
 
@@ -60,10 +66,12 @@ void UserControlComponentLight::onInit()
     specularLayout->setStretchIndex(1);
     iWidgetLabelPtr labelSpecular = new iWidgetLabel(specularLayout);
     labelSpecular->setText("Diffuse");
+    labelSpecular->setTooltip("Color of the specular light, which creates shiny highlights on surfaces. Color channels range from 0 to 255 in this color editor.");
     labelSpecular->setMinWidth(MICA_REGULAR_LABEL_SIZE);
     labelSpecular->setHorizontalAlignment(iHorizontalAlignment::Left);
 
     _specular = new iUserControlColor(specularLayout);
+    _specular->setTooltip("Color of the specular light, which creates shiny highlights on surfaces. Color channels range from 0 to 255 in this color editor.");
     _specular->setHorizontalAlignment(iHorizontalAlignment::Stretch);
     _specular->getChangeEvent().add(iChangeDelegate(this, &UserControlComponentLight::onValueChanged));      
 }

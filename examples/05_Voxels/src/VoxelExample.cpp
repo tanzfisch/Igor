@@ -35,7 +35,8 @@ void VoxelExample::initScene()
     // create and activate entity scene with default Igor systems (including iVoxelTerrainSystem)
     _entityScene = iEntitySystemModule::getInstance().createScene("voxel_example", iEntitySceneID::getInvalid(), true);
     iEntitySystemModule::getInstance().activateScene(_entityScene);
-    _entityScene->initializeOctree(iAACubed(iaVector3d(0.0, 0.0, 0.0), 100000.0));
+    _entityScene->initializeOctree(iAACubed(iaVector3d(0.0, 0.0, 0.0), iEntityScene::DEFAULT_OCTREE_HALF_EDGE),
+                                    8, iEntityScene::DEFAULT_OCTREE_MAX_DEPTH);
     getView().setScene(_entityScene);
 
     // setup free-fly camera hierarchy (heading -> pitch -> camera), starting above the terrain

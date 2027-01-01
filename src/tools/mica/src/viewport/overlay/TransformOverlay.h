@@ -119,14 +119,6 @@ private:
     */
     void scale(const iaVector3d &vec, iTransformComponentPtr transform);
 
-    /*! rotate matrix based screen space movement
-
-    \param from from mouse position in world coordinates
-    \param to to mouse position in world coordinates
-    \param transform the transform to manipulate
-    */
-    void rotate(const iaVector3d &from, const iaVector3d &to, iTransformComponentPtr transform);
-
     /*! update internal structure
      */
     void onUpdate();

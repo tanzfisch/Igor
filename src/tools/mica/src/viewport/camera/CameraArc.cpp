@@ -4,6 +4,8 @@
 
 #include "CameraArc.h"
 
+#include <cmath>
+
 CameraArc::CameraArc(const iEntitySceneID &entitySceneID, const iEntityID &entityID)
     : _entitySceneID(entitySceneID)
 {
@@ -59,6 +61,28 @@ CameraArc::~CameraArc()
     }
     
     scene->destroyEntity(_cameraCOIID);
+}
+
+float64 CameraArc::calcWorldUnitsPerPixel(iEntityPtr camera, float64 distance, float64 viewportHeight)
+{
+    if (camera == nullptr || viewportHeight <= 0.0)
+    {
+        return 0.0;
+    }
+
+    auto cameraComponent = camera->getComponent<iCameraComponent>();
+    if (cameraComponent == nullptr)
+    {
+        return 0.0;
+    }
+
+    if (cameraComponent->getProjectionType() == iProjectionType::Orthogonal)
+    {
+        return (cameraComponent->getTopOrtho() - cameraComponent->getBottomOrtho()) / viewportHeight;
+    }
+
+    const float64 halfFov = cameraComponent->getFieldOfView() * M_PI / 360.0;
+    return 2.0 * distance * std::tan(halfFov) / viewportHeight;
 }
 
 void CameraArc::getWorldTransformation(iaMatrixd &matrix) const
@@ -138,7 +162,7 @@ void CameraArc::setDistance(float64 distance)
     iCameraComponentPtr cameraComp = entityCamera->getComponent<iCameraComponent>();
     con_assert(cameraComp != nullptr, "no transform found");
 
-    cameraComp->setClipPlanes(distance / 100.0, distance * 2);
+    cameraComp->setClipPlanes(distance / 100.0, distance * 4);
 }
 
 void CameraArc::setCenterOfInterest(const iaVector3d &coi)

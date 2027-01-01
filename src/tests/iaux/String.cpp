@@ -6,6 +6,8 @@
 using namespace iaux;
 
 #include <unordered_map>
+#include <clocale>
+#include <string>
 
 IAUX_TEST(StringTests, Initial)
 {
@@ -267,6 +269,76 @@ IAUX_TEST(StringTests, ConstructorsWithLengthAndCount)
 
     iaString repZero('a', 0);
     IAUX_EXPECT_TRUE(repZero.isEmpty());
+}
+
+IAUX_TEST(StringTests, UTF8CharConstructor)
+{
+    const char *text = "Number of lowest-LOD blocks streamed around the observer along X, Y and Z, at least 1 per axis. Y can be small for mostly flat worlds. The cost grows with X × Y × Z.";
+    const wchar_t *expected = L"Number of lowest-LOD blocks streamed around the observer along X, Y and Z, at least 1 per axis. Y can be small for mostly flat worlds. The cost grows with X × Y × Z.";
+
+    for (int i = 0; i < 20; ++i)
+    {
+        iaString string(text);
+        IAUX_EXPECT_EQUAL(string.getLength(), static_cast<int64>(std::wstring(expected).size()));
+        IAUX_EXPECT_EQUAL(std::wstring(string.getData()), std::wstring(expected));
+    }
+
+    iaString unicode("ä€xyz");
+    IAUX_EXPECT_EQUAL(unicode.getLength(), 5);
+    IAUX_EXPECT_EQUAL(std::wstring(unicode.getData()), std::wstring(L"ä€xyz"));
+
+    iaString assigned;
+    assigned = "Grüße";
+    IAUX_EXPECT_EQUAL(assigned.getLength(), 5);
+    IAUX_EXPECT_EQUAL(std::wstring(assigned.getData()), std::wstring(L"Grüße"));
+}
+
+IAUX_TEST(StringTests, UTF8CharConstructorWithLength)
+{
+    const char *text = "x × y ← z";
+    const int64 prefix = 5;
+
+    iaString substring(text, prefix);
+    IAUX_EXPECT_EQUAL(substring.getLength(), 4);
+    IAUX_EXPECT_EQUAL(std::wstring(substring.getData()), std::wstring(L"x × "));
+
+    iaString full(text, static_cast<int64>(std::string(text).size()));
+    IAUX_EXPECT_EQUAL(full.getLength(), 9);
+    IAUX_EXPECT_EQUAL(std::wstring(full.getData()), std::wstring(L"x × y ← z"));
+}
+
+IAUX_TEST(StringTests, UTF8CharConstructorIndependentOfLocale)
+{
+    const std::string previous = setlocale(LC_CTYPE, nullptr);
+
+    for (const char *locale : {"C", "en_NZ.UTF-8"})
+    {
+        if (setlocale(LC_CTYPE, locale) != nullptr)
+        {
+            iaString string("Schön €");
+            IAUX_EXPECT_EQUAL(string.getLength(), 7);
+            IAUX_EXPECT_EQUAL(std::wstring(string.getData()), std::wstring(L"Schön €"));
+        }
+    }
+
+    setlocale(LC_CTYPE, previous.c_str());
+}
+
+IAUX_TEST(StringTests, UTF8CharRoundTrip)
+{
+    const char *text = "Grüße × 日本";
+    iaString string(text);
+    char buffer[64] = {};
+    int64 written = string.getData(buffer, sizeof(buffer));
+
+    IAUX_EXPECT_TRUE(std::string(buffer) == std::string(text));
+    IAUX_EXPECT_EQUAL(written, static_cast<int64>(std::string(text).size() + 1));
+
+    char small[4] = {};
+    iaString unicode("ab×");
+    written = unicode.getData(small, sizeof(small));
+    IAUX_EXPECT_TRUE(std::string(small) == "ab");
+    IAUX_EXPECT_EQUAL(written, 3);
 }
 
 IAUX_TEST(StringTests, AssignmentOperatorsAndSelfAssign)

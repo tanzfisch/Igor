@@ -58,6 +58,14 @@ namespace igor
          */
         static const iaString &getTypeName();
 
+        /*! \returns display name of component
+         */
+        static const iaString &getDisplayName();
+
+        /*! \returns category of component for use in UI
+         */
+        static const iaString &getCategory();
+
         /*! \returns a set of info strings
          */
         std::vector<iaString> getInfo() const override;

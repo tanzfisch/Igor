@@ -271,3 +271,27 @@ IAUX_TEST(TransformTests, EulerConstructor)
     IAUX_EXPECT_EQUAL(fromEuler3, expected3);
     IAUX_EXPECT_NEAR_MATRIX(fromEuler3.getMatrix(), expected3.getMatrix(), 1e-12);
 }
+
+IAUX_TEST(TransformTests, FromMatrix)
+{
+    iaVector3d translate(12.5, -3.25, 7.75);
+    iaQuaterniond rotate = iaQuaterniond::fromEuler(0.3, -0.7, 0.5);
+    iaVector3d scale(2.0, 0.5, 3.0);
+
+    iaTransformd original(translate, rotate, scale);
+    iaMatrixd matrix = original.getMatrix();
+    iaTransformd decomposed = iaTransformd::fromMatrix(matrix);
+
+    IAUX_EXPECT_NEAR(decomposed._position._x, translate._x, 1e-6);
+    IAUX_EXPECT_NEAR(decomposed._position._y, translate._y, 1e-6);
+    IAUX_EXPECT_NEAR(decomposed._position._z, translate._z, 1e-6);
+    IAUX_EXPECT_NEAR(decomposed._scale._x, scale._x, 1e-6);
+    IAUX_EXPECT_NEAR(decomposed._scale._y, scale._y, 1e-6);
+    IAUX_EXPECT_NEAR(decomposed._scale._z, scale._z, 1e-6);
+    IAUX_EXPECT_NEAR_MATRIX(decomposed.getMatrix(), matrix, 1e-6);
+
+    iaTransformd reflected(iaVector3d(-4.0, 2.0, 1.0), iaQuaterniond::fromEuler(-0.2, 0.4, -0.1), iaVector3d(-2.0, 1.5, 0.75));
+    iaMatrixd reflMat = reflected.getMatrix();
+    iaTransformd decomposedRefl = iaTransformd::fromMatrix(reflMat);
+    IAUX_EXPECT_NEAR_MATRIX(decomposedRefl.getMatrix(), reflMat, 1e-6);
+}
