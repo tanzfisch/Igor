@@ -98,6 +98,16 @@ namespace igor
          */
         const std::vector<iMeshReference> &getMeshReferences() const;
 
+        /*! overrides the material on all mesh references
+
+        \param material the material to apply
+        */
+        void setMaterial(iMaterialPtr material);
+
+        /*! \returns combined local-space bounding box of all meshes including offsets
+         */
+        iAABoxd getBoundingBox() const;
+
         /*! \returns a set of info strings
          */
         std::vector<iaString> getInfo() const override;

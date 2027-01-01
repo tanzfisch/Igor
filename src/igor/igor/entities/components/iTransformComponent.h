@@ -76,6 +76,12 @@ namespace igor
          */
         const iaMatrixd &getWorldMatrix() const;
 
+        /*! sets local position, orientation and scale from given matrix
+
+        \param matrix the matrix to decompose and apply
+        */
+        void setMatrix(const iaMatrixd &matrix);
+
         /*! sets translate on transform
 
         \param translate the translate to set

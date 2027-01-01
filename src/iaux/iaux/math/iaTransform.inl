@@ -62,6 +62,42 @@ IGOR_INLINE const iaMatrix<T> iaTransform<T>::getMatrix() const
 }
 
 template <class T>
+iaTransform<T> iaTransform<T>::fromMatrix(const iaMatrix<T> &matrix)
+{
+    iaTransform<T> result;
+    result._position = matrix._pos;
+
+    T sx = matrix._right.length();
+    T sy = matrix._top.length();
+    T sz = matrix._depth.length();
+
+    const T det = matrix._right.dot(matrix._top % matrix._depth);
+    if (det < static_cast<T>(0))
+    {
+        sx = -sx;
+    }
+
+    result._scale.set(sx, sy, sz);
+
+    iaMatrix<T> rotMat;
+    if (sx != static_cast<T>(0))
+    {
+        rotMat._right = matrix._right / sx;
+    }
+    if (sy != static_cast<T>(0))
+    {
+        rotMat._top = matrix._top / sy;
+    }
+    if (sz != static_cast<T>(0))
+    {
+        rotMat._depth = matrix._depth / sz;
+    }
+
+    result._orientation = iaQuaternion<T>::fromMatrix(rotMat);
+    return result;
+}
+
+template <class T>
 IGOR_INLINE bool iaTransform<T>::hasScale() const
 {
     return _scale != iaVector3<T>(1, 1, 1);

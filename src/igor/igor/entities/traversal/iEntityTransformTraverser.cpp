@@ -8,6 +8,7 @@
 #include <igor/entities/components/iOctreeComponent.h>
 #include <igor/entities/components/iCircleComponent.h>
 #include <igor/entities/components/iSphereComponent.h>
+#include <igor/entities/components/iMeshRenderComponent.h>
 
 #include <iaux/system/iaConsole.h>
 using namespace iaux;
@@ -67,7 +68,20 @@ namespace igor
         }
         else
         {
-            getScene()->getOctree().update(body->_object, _currentTransform._position);
+            iMeshRenderComponent *meshComponent = entity->getComponent<iMeshRenderComponent>();
+            if (meshComponent != nullptr && !meshComponent->getMeshReferences().empty())
+            {
+                const iAABoxd bbox = meshComponent->getBoundingBox();
+                const iaVector3d &scale = _currentTransform._scale;
+                const float64 maxScale = std::max({std::abs(scale._x), std::abs(scale._y), std::abs(scale._z)});
+                const iaVector3d center = _currentTransform._position + _currentTransform._orientation.rotate(bbox._center * scale);
+                const iaSphered sphere(center, bbox._halfWidths.length() * maxScale);
+                getScene()->getOctree().update(body->_object, sphere);
+            }
+            else
+            {
+                getScene()->getOctree().update(body->_object, _currentTransform._position);
+            }
         }
     }
 

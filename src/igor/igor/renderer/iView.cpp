@@ -74,13 +74,12 @@ namespace igor
 
     void iView::setOctreeVisible(bool octree)
     {
-        // TODO        _renderEngineOld.setOctreeVisible(octree);
+        _renderEngine.setOctreeVisible(octree);
     }
 
     bool iView::isOctreeVisible() const
     {
-        // TODO        return _renderEngineOld.isOctreeVisible();
-        return false;
+        return _renderEngine.isOctreeVisible();
     }
 
     void iView::setName(const iaString &name)
@@ -292,6 +291,10 @@ namespace igor
             setupCamera();
             _preRenderEvent();
             _renderEngine.render();
+            if (_renderEngine.isOctreeVisible() && scene->hasOctree())
+            {
+                _renderEngine.renderOctree(scene->getOctree());
+            }
             iEntitySystemModule::getInstance().onRender(scene);
         }
         else

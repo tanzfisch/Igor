@@ -47,6 +47,20 @@ namespace igor
         return _worldMatrix;
     }
 
+    void iTransformComponent::setMatrix(const iaMatrixd &matrix)
+    {
+        const iaTransformd decomposed = iaTransformd::fromMatrix(matrix);
+        if (_transform != decomposed)
+        {
+            _transform = decomposed;
+            increaseVersion();
+            if (_entity != nullptr)
+            {
+                _entity->setDirtyHierarchy();
+            }
+        }
+    }
+
     void iTransformComponent::setPosition(const iaVector3d &position)
     {
         if (_transform._position != position)
