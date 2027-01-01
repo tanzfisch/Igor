@@ -164,8 +164,6 @@ namespace igor
             GL_CHECK_ERROR();
             glGenerateTextureMipmap(_textureID);
             GL_CHECK_ERROR();
-            // making sure mip map is generated before we delete the source pixel data
-            glFlush();
         }
         else
         {
@@ -179,6 +177,8 @@ namespace igor
             glTextureSubImage2D(_textureID, 0, 0, 0, _width, _height, glformat, GL_UNSIGNED_BYTE, data);
             GL_CHECK_ERROR();
         }
+
+        glFlush();
     }
 
     uint32 iTexture::getMipMapLevels() const

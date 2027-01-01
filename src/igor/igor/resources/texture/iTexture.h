@@ -161,7 +161,7 @@ namespace igor
         */
         iTexture(const iParameters &parameters);
 
-        /*! sets data on texture
+        /*! sets data on texture and flushes the upload so shared render contexts can use it
 
         \param width width of the texture
         \param height height of the texture

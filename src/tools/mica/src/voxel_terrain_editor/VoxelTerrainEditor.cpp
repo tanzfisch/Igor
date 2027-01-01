@@ -174,27 +174,6 @@ namespace
     const int32 PREVIEW_SIZE = 48;
     const int32 PREVIEW_PANEL_SIZE = 256;
 
-    const char *TERRAIN_LABELS[] = {
-        "Seed",
-        "Octaves",
-        "Frequency",
-        "Persistence",
-        "Min Height",
-        "Max Height",
-        "Mode",
-        "Material",
-        "Top (Unit 0)",
-        "Sides (Unit 1)",
-        "Bottom (Unit 2)",
-        "LOD Ring Radius",
-        "Discovery Distance",
-        "Physics Material",
-        "Derivative Damping",
-        "Terrace Step Height",
-        "Channel Bank Height",
-        "Overhang Strength",
-        "Sculpt Only Cells"};
-
     float64 parseFloat64(const iaString &text, float64 fallback)
     {
         char buffer[128];
@@ -238,35 +217,109 @@ namespace
         }
     }
 
+    /*! shared label column width of one terrain editor
+
+    every parameter label registers its text, so all rows and tabs use the width of the widest label
+    */
+    struct TerrainLabelGroup
+    {
+        /*! texts of all parameter labels
+         */
+        std::vector<iaString> _texts;
+
+        /*! font the cached width was measured with
+         */
+        iTextureFontPtr _font;
+
+        /*! font size the cached width was measured with
+         */
+        float32 _fontSize = 0.0f;
+
+        /*! UI scale the cached width was measured with
+         */
+        float32 _scale = 0.0f;
+
+        /*! true if the cached width is up to date
+         */
+        bool _valid = false;
+
+        /*! cached column width
+         */
+        float32 _width = 0.0f;
+
+        /*! adds a parameter label text and invalidates the cached width
+
+        \param text the label text
+        */
+        void add(const iaString &text)
+        {
+            _texts.push_back(text);
+            _valid = false;
+        }
+
+        /*! \returns the width of the shared label column
+         */
+        float32 getWidth()
+        {
+            const auto theme = iWidgetManager::getInstance().getTheme();
+            const auto font = theme->getFont();
+            const float32 fontSize = theme->getFontSize();
+            const float32 scale = iWidget::getScale();
+
+            if (!_valid || _font != font || _fontSize != fontSize || _scale != scale)
+            {
+                _width = static_cast<float32>(scaled(MICA_REGULAR_LABEL_SIZE + 20));
+                for (const auto &text : _texts)
+                {
+                    _width = std::max(_width, font->measureWidth(text, fontSize));
+                }
+                _width += static_cast<float32>(scaled(10));
+                _font = font;
+                _fontSize = fontSize;
+                _scale = scale;
+                _valid = true;
+            }
+
+            return _width;
+        }
+    };
+
+    /*! parameter label sharing its width with the other parameter labels of the editor
+     */
     class TerrainLabel : public iWidgetLabel
     {
     public:
-        TerrainLabel(const iWidgetPtr parent, const iaString &text)
-            : iWidgetLabel(parent)
+        /*! creates a parameter label
+
+        \param parent parent widget
+        \param text label text
+        \param group shared label column of the editor
+        */
+        TerrainLabel(const iWidgetPtr parent, const iaString &text, const std::shared_ptr<TerrainLabelGroup> &group)
+            : iWidgetLabel(parent),
+              _group(group)
         {
             setText(text);
             setHorizontalAlignment(iHorizontalAlignment::Left);
             setVerticalAlignment(iVerticalAlignment::Center);
+            _group->add(text);
         }
 
     protected:
+        /*! sets the minimum size to the shared label column width and the height of the text
+         */
         void calcMinSize() override
         {
             const auto theme = iWidgetManager::getInstance().getTheme();
             const float32 fontSize = theme->getFontSize();
-            float32 width = theme->getFont()->measureWidth(getText(), fontSize);
-
-            for (const char *label : TERRAIN_LABELS)
-            {
-                width = std::max(width, theme->getFont()->measureWidth(label, fontSize));
-            }
-
-            width = std::max(width, static_cast<float32>(scaled(MICA_REGULAR_LABEL_SIZE + 20)));
-            width += static_cast<float32>(scaled(10));
-
             const int32 height = static_cast<int32>(theme->getFont()->measureHeight(getText(), fontSize, 0.0f));
-            updateMinSize(static_cast<int32>(std::ceil(width)), height);
+            updateMinSize(static_cast<int32>(std::ceil(_group->getWidth())), height);
         }
+
+    private:
+        /*! shared label column of the editor
+         */
+        std::shared_ptr<TerrainLabelGroup> _group;
     };
 
     class TerrainPaddedContainer : public iWidget
@@ -501,7 +554,8 @@ void VoxelTerrainEditor::init()
     mainLayout->setHorizontalAlignment(iHorizontalAlignment::Stretch);
     mainLayout->setVerticalAlignment(iVerticalAlignment::Stretch);
 
-    auto addRow = [](iWidgetBoxLayoutPtr parent, const iaString &labelText) -> iWidgetBoxLayoutPtr
+    auto labelGroup = std::make_shared<TerrainLabelGroup>();
+    auto addRow = [labelGroup](iWidgetBoxLayoutPtr parent, const iaString &labelText) -> iWidgetBoxLayoutPtr
     {
         iWidgetBoxLayoutPtr row = new iWidgetBoxLayout(iWidgetBoxLayoutType::Horizontal, parent);
         row->setSpacing(6);
@@ -509,7 +563,7 @@ void VoxelTerrainEditor::init()
         row->setVerticalAlignment(iVerticalAlignment::Top);
         row->setStretchIndex(1);
 
-        new TerrainLabel(row, labelText);
+        new TerrainLabel(row, labelText, labelGroup);
 
         return row;
     };

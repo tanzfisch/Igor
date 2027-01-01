@@ -106,3 +106,778 @@ IAUX_TEST(VoxelTerrainPreviewTests, DensityModeShowsOverhangsAndIsDeterministic)
     const iVoxelTerrainPreviewImage automatic = iVoxelTerrainPreview::render(settings, preview);
     IAUX_EXPECT_TRUE(automatic._rgba == density._rgba);
 }
+
+#include <iaux/test/iaTest.h>
+
+#include <igor/entities/components/iVoxelTerrainComponent.h>
+#include <igor/entities/iEntity.h>
+#include <igor/entities/iEntityScene.h>
+#include <igor/entities/iEntitySystemModule.h>
+#include <igor/renderer/iRenderer.h>
+#include <igor/resources/config/iConfig.h>
+#include <igor/resources/iResourceManager.h>
+#include <igor/resources/project/iProject.h>
+#include <igor/resources/script/iScriptEngine.h>
+#include <igor/resources/texture/iTextureFont.h>
+#include <igor/system/iTimer.h>
+#include <igor/ui/iWidgetManager.h>
+#include <igor/ui/theme/iWidgetTheme.h>
+
+#include <algorithm>
+#include <chrono>
+#include <condition_variable>
+#include <cstring>
+#include <filesystem>
+#include <functional>
+#include <future>
+#include <mutex>
+#include <set>
+#include <thread>
+
+#if defined(__linux__) && __has_include(<EGL/egl.h>)
+#define TERRAIN_EDITOR_TEST_EGL
+#include <dlfcn.h>
+#include <EGL/egl.h>
+#include <EGL/eglext.h>
+#include "../../../vendor/Glad/include/glad/glad.h"
+#endif
+
+// the terrain editor lives in mica, which is an executable, so compile it into this test directly
+#include "../../tools/mica/src/voxel_terrain_editor/VoxelTerrainEditor.cpp"
+
+using namespace igor;
+
+namespace
+{
+    template <typename Tag, typename Tag::type Member>
+    struct TerrainEditorTestAccess
+    {
+        friend typename Tag::type getTerrainEditorTestAccess(Tag)
+        {
+            return Member;
+        }
+    };
+
+    struct TerrainEditorTestContent
+    {
+        typedef void (iWidgetManager::*type)(iWidgetPtr);
+        friend type getTerrainEditorTestAccess(TerrainEditorTestContent);
+    };
+    template struct TerrainEditorTestAccess<TerrainEditorTestContent, &iWidgetManager::traverseContentSize>;
+
+    struct TerrainEditorTestAlign
+    {
+        typedef void (iWidgetManager::*type)(iWidgetPtr, int32, int32, int32, int32);
+        friend type getTerrainEditorTestAccess(TerrainEditorTestAlign);
+    };
+    template struct TerrainEditorTestAccess<TerrainEditorTestAlign, &iWidgetManager::traverseAlignment>;
+
+    struct TerrainEditorTestDelete
+    {
+        typedef void (iWidgetManager::*type)();
+        friend type getTerrainEditorTestAccess(TerrainEditorTestDelete);
+    };
+    template struct TerrainEditorTestAccess<TerrainEditorTestDelete, &iWidgetManager::flushDeleteQueue>;
+
+    struct TerrainEditorTestSceneFlush
+    {
+        typedef void (iEntityScene::*type)();
+        friend type getTerrainEditorTestAccess(TerrainEditorTestSceneFlush);
+    };
+    template struct TerrainEditorTestAccess<TerrainEditorTestSceneFlush, &iEntityScene::flushQueues>;
+
+    struct TerrainEditorTestTimer
+    {
+        typedef void (iTimer::*type)();
+        friend type getTerrainEditorTestAccess(TerrainEditorTestTimer);
+    };
+    template struct TerrainEditorTestAccess<TerrainEditorTestTimer, &iTimer::nextFrame>;
+
+    struct TerrainEditorTestDraw
+    {
+        typedef void (iWidget::*type)();
+        friend type getTerrainEditorTestAccess(TerrainEditorTestDraw);
+    };
+    template struct TerrainEditorTestAccess<TerrainEditorTestDraw, &iWidget::draw>;
+
+    class TerrainEditorTestTheme : public iWidgetTheme
+    {
+    public:
+
+        iTextureFontPtr _font;
+        std::vector<iWidgetPtr> _drawnPictures;
+
+        void draw(iWidgetPicturePtr widget) override
+        {
+            _drawnPictures.push_back(widget);
+        }
+
+        void draw(iWidgetSpacerPtr widget) override
+        {
+        }
+
+        void draw(iWidgetTabsPtr widget) override
+        {
+        }
+
+        void draw(iWidgetButtonPtr widget) override
+        {
+        }
+
+        void draw(iWidgetLabelPtr widget) override
+        {
+        }
+
+        void draw(iWidgetCheckBoxPtr widget) override
+        {
+        }
+
+        void draw(iWidgetTextEditPtr widget) override
+        {
+        }
+
+        void draw(iDialogPtr dialog) override
+        {
+        }
+
+        void draw(iWidgetColorPtr widget) override
+        {
+        }
+
+        void draw(iWidgetGroupBoxPtr widget) override
+        {
+        }
+
+        void draw(iWidgetLineTextEditPtr widget) override
+        {
+        }
+
+        void draw(iWidgetNumberChooserPtr widget) override
+        {
+        }
+
+        void draw(iWidgetSelectBoxPtr widget) override
+        {
+        }
+
+        void draw(iWidgetSliderPtr widget) override
+        {
+        }
+
+        void drawSelection(const iaRectanglef &rect) override
+        {
+        }
+
+        void drawDrag(const iaVector2f &pos, const iDrag &drag) override
+        {
+        }
+
+        float32 getDialogTitleHeight() const override
+        {
+            return 0;
+        }
+
+        float32 getDialogFrameWidth() const override
+        {
+            return 0;
+        }
+
+        float32 getFontSize() const override
+        {
+            return 14.0f * iWidget::getScale();
+        }
+
+        iTextureFontPtr getFont() const override
+        {
+            return _font;
+        }
+
+        void drawTooltip(const iaVector2f &pos, const iaString &text) override
+        {
+        }
+
+        void drawGridCell(const iaRectanglef &rect, iWidgetState state) override
+        {
+        }
+
+        void drawGridHighlight(const iaRectanglef &rect) override
+        {
+        }
+
+        void drawGridSelection(const iaRectanglef &rect) override
+        {
+        }
+
+        void drawGraphFrame(const iaRectanglef &rect, iWidgetState state, bool enabled) override
+        {
+        }
+
+        void drawGraphGridlines(const iaRectanglef &rect, float32 lineWidth, const std::vector<iaVector2f> &verticalLines, const std::vector<iaVector2f> &horizontalLines, bool enabled) override
+        {
+        }
+
+        void drawGraphLabels(const iaRectanglef &rect, const std::vector<iaVector2f> &verticalLines, const std::vector<iaVector2f> &horizontalLines, bool enabled) override
+        {
+        }
+
+        void drawGraph(const iaRectanglef &rect, const iaColor4f &lineColor, const iaColor4f &pointColor, float32 lineWidth, float32 pointSize, const std::vector<iaVector2f> &points) override
+        {
+        }
+
+        void drawButton(const iaRectanglef &rect, const iaString &text, iHorizontalAlignment align, iVerticalAlignment valign, iTexturePtr texture, iTexturePtr icon, iWidgetState state, bool enabled, bool checked) override
+        {
+        }
+
+        void drawButton(const iaRectanglef &rect, const iaColor4f &color, iWidgetState state, bool enabled, bool checked) override
+        {
+        }
+
+        void drawGradient(const iaRectanglef &rect, const iaKeyFrameGraphColor4f &gradient) override
+        {
+        }
+
+        void drawBackgroundFrame(const iaRectanglef &rect, iWidgetState state, bool enabled) override
+        {
+        }
+
+        void drawPicture(const iaRectanglef &rect, iTexturePtr texture, iWidgetState state, bool active) override
+        {
+        }
+
+        void drawText(const iaRectanglef &rect, const iaString &text, int32 textwidth) override
+        {
+        }
+
+        void drawShadowRect(const iaRectanglef &rect) override
+        {
+        }
+    };
+
+
+    struct TerrainEditorTestScale
+    {
+        typedef float32 *type;
+        friend type getTerrainEditorTestAccess(TerrainEditorTestScale);
+    };
+    template struct TerrainEditorTestAccess<TerrainEditorTestScale, &iWidget::s_scale>;
+
+    std::filesystem::path findTerrainEditorFont()
+    {
+        std::filesystem::path dir = std::filesystem::canonical("/proc/self/exe").parent_path();
+        while (!dir.empty())
+        {
+            const auto font = dir / "data" / "textures" / "StandardFont.png";
+            if (std::filesystem::exists(font))
+            {
+                return font;
+            }
+            if (dir == dir.parent_path())
+            {
+                break;
+            }
+            dir = dir.parent_path();
+        }
+        return {};
+    }
+
+    void collectTerrainEditorWidgets(iWidgetPtr widget, iWidgetType type, std::vector<iWidgetPtr> &result)
+    {
+        if (widget->getWidgetType() == type)
+        {
+            result.push_back(widget);
+        }
+        for (const auto child : widget->getChildren())
+        {
+            collectTerrainEditorWidgets(child, type, result);
+        }
+    }
+
+#ifdef TERRAIN_EDITOR_TEST_EGL
+    __eglMustCastToProperFunctionPointerType (*terrainEditorGetProc)(const char *) = nullptr;
+
+    void *terrainEditorLoadGL(const char *name)
+    {
+        return reinterpret_cast<void *>(terrainEditorGetProc(name));
+    }
+
+    /*! offscreen display context and a shared worker context for uploading textures
+     */
+    struct TerrainEditorTestGPU
+    {
+        void *_library = nullptr;
+        EGLDisplay _display = EGL_NO_DISPLAY;
+        EGLContext _main = EGL_NO_CONTEXT;
+        EGLContext _worker = EGL_NO_CONTEXT;
+        bool _available = false;
+
+        EGLBoolean (*_terminate)(EGLDisplay) = nullptr;
+        EGLBoolean (*_makeCurrent)(EGLDisplay, EGLSurface, EGLSurface, EGLContext) = nullptr;
+        EGLBoolean (*_destroyContext)(EGLDisplay, EGLContext) = nullptr;
+
+        std::thread _thread;
+        std::mutex _mutex;
+        std::condition_variable _condition;
+        std::function<void()> _job;
+        bool _stop = false;
+
+        template <typename T>
+        T symbol(const char *name)
+        {
+            return reinterpret_cast<T>(dlsym(_library, name));
+        }
+
+        TerrainEditorTestGPU()
+        {
+            _library = dlopen("libEGL.so.1", RTLD_NOW | RTLD_LOCAL);
+            if (_library == nullptr)
+            {
+                return;
+            }
+
+            terrainEditorGetProc = symbol<decltype(terrainEditorGetProc)>("eglGetProcAddress");
+            auto initialize = symbol<decltype(&eglInitialize)>("eglInitialize");
+            auto bindAPI = symbol<decltype(&eglBindAPI)>("eglBindAPI");
+            auto chooseConfig = symbol<decltype(&eglChooseConfig)>("eglChooseConfig");
+            auto createContext = symbol<decltype(&eglCreateContext)>("eglCreateContext");
+            _terminate = symbol<decltype(&eglTerminate)>("eglTerminate");
+            _makeCurrent = symbol<decltype(&eglMakeCurrent)>("eglMakeCurrent");
+            _destroyContext = symbol<decltype(&eglDestroyContext)>("eglDestroyContext");
+
+            if (terrainEditorGetProc == nullptr || initialize == nullptr || bindAPI == nullptr ||
+                chooseConfig == nullptr || createContext == nullptr || _terminate == nullptr ||
+                _makeCurrent == nullptr || _destroyContext == nullptr)
+            {
+                return;
+            }
+
+            auto getDisplay = reinterpret_cast<PFNEGLGETPLATFORMDISPLAYEXTPROC>(terrainEditorGetProc("eglGetPlatformDisplayEXT"));
+            if (getDisplay == nullptr)
+            {
+                return;
+            }
+
+            _display = getDisplay(EGL_PLATFORM_SURFACELESS_MESA, EGL_DEFAULT_DISPLAY, nullptr);
+            if (_display == EGL_NO_DISPLAY || !initialize(_display, nullptr, nullptr))
+            {
+                _display = EGL_NO_DISPLAY;
+                return;
+            }
+
+            EGLConfig config = nullptr;
+            EGLint count = 0;
+            const EGLint attributes[] = {EGL_RENDERABLE_TYPE, EGL_OPENGL_BIT, EGL_SURFACE_TYPE, EGL_PBUFFER_BIT, EGL_NONE};
+            const EGLint contextAttributes[] = {EGL_CONTEXT_MAJOR_VERSION, 4, EGL_CONTEXT_MINOR_VERSION, 5, EGL_NONE};
+            if (!bindAPI(EGL_OPENGL_API) || !chooseConfig(_display, attributes, &config, 1, &count) || count == 0)
+            {
+                return;
+            }
+
+            _main = createContext(_display, config, EGL_NO_CONTEXT, contextAttributes);
+            if (_main == EGL_NO_CONTEXT || !_makeCurrent(_display, EGL_NO_SURFACE, EGL_NO_SURFACE, _main))
+            {
+                return;
+            }
+            _worker = createContext(_display, config, _main, contextAttributes);
+            if (_worker == EGL_NO_CONTEXT || !gladLoadGLLoader(terrainEditorLoadGL))
+            {
+                return;
+            }
+
+            std::promise<bool> ready;
+            auto started = ready.get_future();
+            _thread = std::thread([this, &ready]()
+            {
+                ready.set_value(_makeCurrent(_display, EGL_NO_SURFACE, EGL_NO_SURFACE, _worker) == EGL_TRUE);
+                std::unique_lock<std::mutex> lock(_mutex);
+                while (!_stop)
+                {
+                    _condition.wait(lock, [this]() { return _stop || static_cast<bool>(_job); });
+                    if (_job)
+                    {
+                        auto job = std::move(_job);
+                        _job = nullptr;
+                        job();
+                    }
+                    _condition.notify_all();
+                }
+                _makeCurrent(_display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
+            });
+
+            if (!started.get())
+            {
+                return;
+            }
+
+            _available = true;
+            iRenderer::setGPUResourcesEnabled(true);
+        }
+
+        ~TerrainEditorTestGPU()
+        {
+            if (_thread.joinable())
+            {
+                {
+                    std::lock_guard<std::mutex> lock(_mutex);
+                    _stop = true;
+                    _condition.notify_all();
+                }
+                _thread.join();
+            }
+
+            if (_available)
+            {
+                iRenderer::setGPUResourcesEnabled(false);
+            }
+            if (_display != EGL_NO_DISPLAY)
+            {
+                _makeCurrent(_display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
+                if (_worker != EGL_NO_CONTEXT)
+                {
+                    _destroyContext(_display, _worker);
+                }
+                if (_main != EGL_NO_CONTEXT)
+                {
+                    _destroyContext(_display, _main);
+                }
+                _terminate(_display);
+            }
+        }
+
+        void execute(const std::function<void()> &job)
+        {
+            std::promise<void> done;
+            auto finished = done.get_future();
+            {
+                std::lock_guard<std::mutex> lock(_mutex);
+                _job = [&job, &done]()
+                {
+                    job();
+                    done.set_value();
+                };
+                _condition.notify_all();
+            }
+            finished.wait();
+            std::lock_guard<std::mutex> lock(_mutex);
+        }
+    };
+#else
+    struct TerrainEditorTestGPU
+    {
+        bool _available = false;
+
+        void execute(const std::function<void()> &job)
+        {
+            job();
+        }
+    };
+#endif
+
+    /*! headless terrain editor with a scene containing one voxel terrain
+     */
+    struct TerrainEditorTestScope
+    {
+        iWidgetThemePtr _previousTheme;
+        std::shared_ptr<TerrainEditorTestTheme> _theme;
+        iEntityScenePtr _scene = nullptr;
+        iEntityPtr _entity = nullptr;
+        VoxelTerrainEditor *_editor = nullptr;
+        TerrainEditorTestGPU *_gpu = nullptr;
+
+        TerrainEditorTestScope(TerrainEditorTestGPU *gpu = nullptr)
+            : _gpu(gpu)
+        {
+            ensure<iTimer>();
+            ensure<iConfig>();
+            ensure<iResourceManager>();
+            ensure<iScriptEngine>();
+            ensure<iTaskManager>();
+            ensure<iEntitySystemModule>();
+            ensure<iProject>();
+            ensure<iWidgetManager>();
+            ensure<iMouse>();
+            ensure<iKeyboard>();
+
+            auto &resources = iResourceManager::getInstance();
+            for (const char *alias : {"igor_test_terrain_editor_font", "igor_icon_up", "igor_icon_down", "igor_icon_left", "igor_icon_right", "igor_icon_down_small", "igor_icon_right_small"})
+            {
+                if (resources.getResourceID(alias) == iResourceID::getInvalid())
+                {
+                    resources.addToDictionary(iaString(findTerrainEditorFont().string().c_str()), alias);
+                }
+            }
+            iTexturePtr fontTexture = resources.loadResource<iTexture>("igor_test_terrain_editor_font", iResourceCacheMode::DontCache);
+            _theme = std::make_shared<TerrainEditorTestTheme>();
+            if (fontTexture != nullptr && fontTexture->isValid())
+            {
+                _theme->_font = iTextureFont::create(fontTexture);
+            }
+            _previousTheme = iWidgetManager::getInstance().getTheme();
+            iWidgetManager::getInstance().setTheme(_theme);
+
+            _scene = iEntitySystemModule::getInstance().createScene("terrain_editor_test", iEntitySceneID::getInvalid(), true);
+            _entity = _scene->createEntity("terrain");
+            _entity->setParent(_scene->getRootEntity());
+            _entity->addComponent(new iVoxelTerrainComponent());
+            (_scene->*getTerrainEditorTestAccess(TerrainEditorTestSceneFlush()))();
+
+            _editor = new VoxelTerrainEditor();
+            _editor->open(_scene->getID(), _entity->getID());
+        }
+
+        ~TerrainEditorTestScope()
+        {
+            for (int i = 0; i < 200 && iTaskManager::getInstance().getRunningRegularTaskCount() + iTaskManager::getInstance().getQueuedRegularTaskCount() > 0; ++i)
+            {
+                std::this_thread::sleep_for(std::chrono::milliseconds(5));
+            }
+            _editor->close();
+            delete _editor;
+            (iWidgetManager::getInstance().*getTerrainEditorTestAccess(TerrainEditorTestDelete()))();
+            iEntitySystemModule::getInstance().destroyScene(_scene->getID());
+            iWidgetManager::getInstance().setTheme(_previousTheme);
+        }
+
+        template <typename T>
+        void ensure()
+        {
+            if (!T::isInstantiated())
+            {
+                T::createInstance();
+            }
+        }
+
+        void frame()
+        {
+            (iTimer::getInstance().*getTerrainEditorTestAccess(TerrainEditorTestTimer()))();
+            if (_gpu != nullptr)
+            {
+                _gpu->execute([]()
+                {
+                    iResourceManager::getInstance().flush(iResourceCacheMode::DontCache);
+                });
+            }
+            else
+            {
+                iResourceManager::getInstance().flush(iResourceCacheMode::DontCache);
+            }
+            layout();
+            iWidgetManager::getInstance().onUpdate();
+            layout();
+        }
+
+        void layout()
+        {
+            auto &manager = iWidgetManager::getInstance();
+            (manager.*getTerrainEditorTestAccess(TerrainEditorTestContent()))(_editor);
+            (manager.*getTerrainEditorTestAccess(TerrainEditorTestAlign()))(_editor, 0, 0, 1400, 1000);
+        }
+    };
+}
+
+IAUX_TEST(VoxelTerrainEditorTests, OpenEditorDisplaysGeneratedPreview)
+{
+    TerrainEditorTestScope scope;
+    auto editor = scope._editor;
+    editor->setMinSize(1400, 1000);
+    scope.frame();
+
+    iWidgetPicturePtr preview = nullptr;
+    iWidgetPtr content = editor->getChildren().front()->getChildren().front()->getChildren().front()->getChildren().front();
+    for (const auto child : content->getChildren())
+    {
+        if (child->getWidgetType() == iWidgetType::iWidgetPicture)
+        {
+            preview = static_cast<iWidgetPicturePtr>(child);
+        }
+    }
+    IAUX_EXPECT_TRUE(preview != nullptr);
+    if (preview == nullptr)
+    {
+        return;
+    }
+
+    const iTexturePtr initial = preview->getTexture();
+    const auto start = std::chrono::steady_clock::now();
+    while (std::chrono::steady_clock::now() - start < std::chrono::seconds(10))
+    {
+        scope.frame();
+        auto texture = preview->getTexture();
+        if (texture != nullptr && texture != initial && texture->isValid() && texture->isProcessed())
+        {
+            break;
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    }
+    scope.frame();
+
+    auto texture = preview->getTexture();
+    IAUX_EXPECT_TRUE(preview->isVisible());
+    IAUX_EXPECT_EQUAL(preview->getActualWidth(), 256);
+    IAUX_EXPECT_EQUAL(preview->getActualHeight(), 256);
+    IAUX_EXPECT_TRUE(texture != nullptr);
+    if (texture != nullptr)
+    {
+        IAUX_EXPECT_TRUE(texture != initial);
+        IAUX_EXPECT_TRUE(texture->isValid());
+        IAUX_EXPECT_TRUE(texture->isProcessed());
+        IAUX_EXPECT_EQUAL(texture->getWidth(), 256);
+        IAUX_EXPECT_EQUAL(texture->getHeight(), 256);
+        const auto pixmap = texture->getParameters().getParameterValue<iPixmapPtr>(IGOR_RESOURCE_PARAM_PIXMAP, nullptr);
+        IAUX_EXPECT_TRUE(pixmap != nullptr);
+        if (pixmap != nullptr)
+        {
+            iVoxelTerrainPreviewSettings previewSettings;
+            previewSettings._width = 256;
+            previewSettings._height = 256;
+            const auto component = scope._entity->getComponent<iVoxelTerrainComponent>();
+            const auto expected = iVoxelTerrainPreview::render(component->getTerrainGenerator()->getSettings(), previewSettings);
+            IAUX_EXPECT_EQUAL(pixmap->getBytesPerPixel(), 4u);
+            IAUX_EXPECT_TRUE(expected._rgba.size() == 256 * 256 * 4 &&
+                             std::memcmp(pixmap->getData(), expected._rgba.data(), expected._rgba.size()) == 0);
+
+            bool opaque = false;
+            for (size_t i = 3; i < expected._rgba.size(); i += 4)
+            {
+                opaque = opaque || expected._rgba[i] == 255;
+            }
+            IAUX_EXPECT_TRUE(opaque);
+        }
+    }
+
+    const auto left = content->getChildren().front();
+    IAUX_EXPECT_TRUE(preview->getActualPosX() >= left->getActualPosX() + left->getActualWidth());
+    IAUX_EXPECT_TRUE(preview->getActualPosX() + preview->getActualWidth() <= editor->getActualPosX() + editor->getActualWidth());
+
+    scope._theme->_drawnPictures.clear();
+    (static_cast<iWidgetPtr>(content)->*getTerrainEditorTestAccess(TerrainEditorTestDraw()))();
+    IAUX_EXPECT_TRUE(std::find(scope._theme->_drawnPictures.begin(), scope._theme->_drawnPictures.end(), preview) != scope._theme->_drawnPictures.end());
+}
+
+IAUX_TEST(VoxelTerrainEditorTests, ParameterRowsShareOneValueColumn)
+{
+    float32 *scale = getTerrainEditorTestAccess(TerrainEditorTestScale());
+    const float32 previousScale = *scale;
+    {
+        TerrainEditorTestScope scope;
+        scope._editor->setMinSize(2800, 2400);
+
+        std::vector<iWidgetPtr> tabWidgets;
+        collectTerrainEditorWidgets(scope._editor, iWidgetType::iWidgetTabs, tabWidgets);
+        IAUX_EXPECT_EQUAL(tabWidgets.size(), (size_t)1);
+        if (!tabWidgets.empty())
+        {
+            auto tabs = static_cast<iWidgetTabsPtr>(tabWidgets.front());
+            for (const float32 value : {1.0f, 1.25f, 2.0f})
+            {
+                *scale = value;
+                std::set<int32> labelWidths;
+                for (int32 tab = 0; tab < 8; ++tab)
+                {
+                    tabs->setCurrentIndex(tab);
+                    scope.frame();
+
+                    std::set<int32> columns;
+                    uint32 rows = 0;
+                    for (const auto row : tabs->getCurrentPage()->getChildren())
+                    {
+                        const auto &children = row->getChildren();
+                        if (children.size() >= 2 && dynamic_cast<TerrainLabel *>(children.front()) != nullptr)
+                        {
+                            const auto label = children.front();
+                            const auto field = children[1];
+                            columns.insert(field->getActualPosX());
+                            labelWidths.insert(label->getActualWidth());
+                            ++rows;
+                            IAUX_EXPECT_TRUE(label->getActualPosX() + label->getActualWidth() <= field->getActualPosX());
+
+                            const auto theme = iWidgetManager::getInstance().getTheme();
+                            const float32 textWidth = theme->getFont()->measureWidth(static_cast<iWidgetLabelPtr>(label)->getText(), theme->getFontSize());
+                            IAUX_EXPECT_TRUE(static_cast<float32>(label->getActualWidth()) >= textWidth);
+                        }
+                    }
+                    IAUX_EXPECT_TRUE(rows > 0);
+                    IAUX_EXPECT_EQUAL(columns.size(), (size_t)1);
+                }
+                IAUX_EXPECT_EQUAL(labelWidths.size(), (size_t)1);
+            }
+        }
+    }
+    *scale = previousScale;
+}
+
+#ifdef TERRAIN_EDITOR_TEST_EGL
+IAUX_TEST(VoxelTerrainEditorTests, GeneratedPreviewTextureIsAvailableToDisplayContext)
+{
+    TerrainEditorTestGPU gpu;
+    if (!gpu._available)
+    {
+        iaConsole::getInstance() << "offscreen shared OpenGL contexts are not available" << endl;
+        return;
+    }
+
+    TerrainEditorTestScope scope(&gpu);
+    scope._editor->setMinSize(1400, 1000);
+    scope.frame();
+
+    iWidgetPicturePtr preview = nullptr;
+    std::vector<iWidgetPtr> pictures;
+    collectTerrainEditorWidgets(scope._editor, iWidgetType::iWidgetPicture, pictures);
+    for (const auto picture : pictures)
+    {
+        auto candidate = static_cast<iWidgetPicturePtr>(picture);
+        if (candidate->getConfiguredMinWidth() == 256)
+        {
+            preview = candidate;
+        }
+    }
+    IAUX_EXPECT_TRUE(preview != nullptr);
+    if (preview == nullptr)
+    {
+        return;
+    }
+
+    const iTexturePtr initial = preview->getTexture();
+    const auto start = std::chrono::steady_clock::now();
+    while (std::chrono::steady_clock::now() - start < std::chrono::seconds(10))
+    {
+        scope.frame();
+        const auto texture = preview->getTexture();
+        if (texture != nullptr && texture != initial && texture->isValid() && texture->isProcessed())
+        {
+            break;
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    }
+
+    const iTexturePtr textures[] = {initial, preview->getTexture()};
+    IAUX_EXPECT_TRUE(textures[0] != nullptr);
+    IAUX_EXPECT_TRUE(textures[1] != nullptr);
+    IAUX_EXPECT_TRUE(textures[0] != textures[1]);
+
+    for (const auto &texture : textures)
+    {
+        if (texture == nullptr)
+        {
+            continue;
+        }
+        IAUX_EXPECT_TRUE(texture->isValid());
+        const auto pixmap = texture->getParameters().getParameterValue<iPixmapPtr>(IGOR_RESOURCE_PARAM_PIXMAP, nullptr);
+        IAUX_EXPECT_TRUE(pixmap != nullptr);
+        if (pixmap == nullptr || !texture->isValid())
+        {
+            continue;
+        }
+
+        const size_t size = static_cast<size_t>(texture->getWidth()) * texture->getHeight() * 4;
+        std::vector<uint8> pixels(size, 0);
+        texture->bind(0);
+        GLint id = 0;
+        glGetIntegerv(GL_TEXTURE_BINDING_2D, &id);
+        if (id != 0)
+        {
+            glGetTextureImage(static_cast<GLuint>(id), 0, GL_RGBA, GL_UNSIGNED_BYTE, static_cast<GLsizei>(size), pixels.data());
+        }
+        IAUX_EXPECT_TRUE(std::memcmp(pixels.data(), pixmap->getData(), size) == 0);
+    }
+}
+#endif
