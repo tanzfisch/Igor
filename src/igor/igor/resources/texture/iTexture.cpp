@@ -5,6 +5,7 @@
 #include <igor/resources/texture/iTexture.h>
 #include <igor/resources/iResourceManager.h>
 
+#include <igor/renderer/iRenderer.h>
 #include <igor/renderer/utils/iRendererUtils.h>
 
 #ifdef IGOR_WINDOWS
@@ -16,7 +17,6 @@
 
 namespace igor
 {
-
     iTexture::iTexture(const iParameters &parameters)
         : iResource(parameters)
     {
@@ -26,6 +26,11 @@ namespace igor
 
     void iTexture::bind(uint32 textureUnit)
     {
+        if (!iRenderer::isGPUResourcesEnabled())
+        {
+            return;
+        }
+
         con_assert(glIsTexture(_textureID), "invalid texture id " << _textureID);
 
         glBindTextureUnit(textureUnit, _textureID);
@@ -111,6 +116,12 @@ namespace igor
         _colorFormat = format;
         _bpp = bytepp;
         _hasTrans = detectTransparency(width, height, bytepp, format, data);
+
+        if (!iRenderer::isGPUResourcesEnabled())
+        {
+            _mipMapLevels = _buildMode == iTextureBuildMode::Mipmapped ? calcMipMapLevels(width, height) : 1;
+            return;
+        }
 
         glCreateTextures(GL_TEXTURE_2D, 1, &_textureID);
         GL_CHECK_ERROR();

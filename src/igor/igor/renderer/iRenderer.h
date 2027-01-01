@@ -64,6 +64,19 @@ namespace igor
         friend class iEntityScene;
 
     public:
+        /*! enables or disables creating, uploading and deleting resources on the GPU
+
+        when disabled, textures, shaders, buffers and render targets keep their CPU side information,
+        which allows using them without a render context. Set this before creating any GPU resources
+
+        \param enabled true to use the GPU (default), false to skip GPU resources
+        */
+        static void setGPUResourcesEnabled(bool enabled);
+
+        /*! \returns true if resources are created and uploaded on the GPU
+        */
+        static bool isGPUResourcesEnabled();
+
         /*! initializes renderer
          */
         void init();
@@ -760,6 +773,8 @@ namespace igor
 
         /*! creates a render target
 
+        when GPU resources are disabled, only the CPU side record of the render target is created
+
         \param width the width of the render target in pixel/texel
         \param height the height of the render target in pixel/texel
         \param format the color format of the render target
@@ -770,6 +785,8 @@ namespace igor
         iRenderTargetID createRenderTarget(uint32 width, uint32 height, iColorFormat format, iRenderTargetType renderTargetType, bool useDepthBuffer);
 
         /*! destroys render target by id
+
+        when GPU resources are disabled, only the CPU side record of the render target is removed
 
         \param id the given render target id
         */

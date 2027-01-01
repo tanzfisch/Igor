@@ -4,6 +4,7 @@
 
 #include <igor/renderer/buffers/iVertexBuffer.h>
 
+#include <igor/renderer/iRenderer.h>
 #include <igor/renderer/utils/iRendererUtils.h>
 
 namespace igor
@@ -24,6 +25,13 @@ namespace igor
     {
         _dynamic = vertexData == nullptr;
 
+        if (!iRenderer::isGPUResourcesEnabled())
+        {
+            _vertexBufferObject = 0;
+            _bufferSize = size;
+            return;
+        }
+
         glCreateBuffers(1, &_vertexBufferObject);
         GL_CHECK_ERROR();
         
@@ -33,12 +41,22 @@ namespace igor
 
     iVertexBuffer::~iVertexBuffer()
     {
+        if (!iRenderer::isGPUResourcesEnabled())
+        {
+            return;
+        }
+
         glDeleteBuffers(1, &_vertexBufferObject);
         GL_CHECK_ERROR();
     }
 
     void iVertexBuffer::bind() const
     {
+        if (!iRenderer::isGPUResourcesEnabled())
+        {
+            return;
+        }
+
         glBindBuffer(GL_ARRAY_BUFFER, _vertexBufferObject);
         GL_CHECK_ERROR();
     }
@@ -46,6 +64,11 @@ namespace igor
     void iVertexBuffer::setData(uint32 size, const void *vertexData)
     {
         _bufferSize = size;
+
+        if (!iRenderer::isGPUResourcesEnabled())
+        {
+            return;
+        }
 
         glNamedBufferSubData(_vertexBufferObject, 0, size, vertexData);
         GL_CHECK_ERROR();

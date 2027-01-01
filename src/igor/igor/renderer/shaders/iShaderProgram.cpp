@@ -4,6 +4,7 @@
 
 #include <igor/renderer/shaders/iShaderProgram.h>
 
+#include <igor/renderer/iRenderer.h>
 #include <igor/renderer/utils/iRendererUtils.h>
 #include <igor/resources/iResourceManager.h>
 
@@ -19,6 +20,12 @@ namespace igor
 
     iShaderProgram::iShaderProgram()
     {
+        if (!iRenderer::isGPUResourcesEnabled())
+        {
+            _shaderProgram = 0;
+            return;
+        }
+
         _shaderProgram = glCreateProgram();
         GL_CHECK_ERROR();
         con_assert_sticky(_shaderProgram != 0, "can't create shader program");
@@ -26,6 +33,11 @@ namespace igor
 
     iShaderProgram::~iShaderProgram()
     {
+        if (!iRenderer::isGPUResourcesEnabled())
+        {
+            return;
+        }
+
         glDeleteProgram(_shaderProgram);
         GL_CHECK_ERROR();
     }
@@ -66,6 +78,13 @@ namespace igor
 
     bool iShaderProgram::addSource(const char *source, iShaderObjectType type, const iaString &sourceName)
     {
+        if (!iRenderer::isGPUResourcesEnabled())
+        {
+            _shaderObjects.push_back(0);
+            _sources.push_back({type, source, sourceName});
+            return true;
+        }
+
         int32 shaderObject = glCreateShader(iRendererUtils::convertType(type));
         GL_CHECK_ERROR();
 
@@ -112,6 +131,13 @@ namespace igor
             return;
         }
 
+        if (!iRenderer::isGPUResourcesEnabled())
+        {
+            _shaderObjects.clear();
+            _isValid = true;
+            return;
+        }
+
         for (auto object : _shaderObjects)
         {
             glAttachShader(_shaderProgram, object);
@@ -127,12 +153,22 @@ namespace igor
 
     void iShaderProgram::bind()
     {
+        if (!iRenderer::isGPUResourcesEnabled())
+        {
+            return;
+        }
+
         glUseProgram(_shaderProgram);
         GL_CHECK_ERROR();
     }
 
     void iShaderProgram::unbind()
     {
+        if (!iRenderer::isGPUResourcesEnabled())
+        {
+            return;
+        }
+
         glUseProgram(0);
         GL_CHECK_ERROR();
     }
@@ -144,6 +180,11 @@ namespace igor
 
     bool iShaderProgram::hasUniformLocation(const iaString &uniform)
     {
+        if (!iRenderer::isGPUResourcesEnabled())
+        {
+            return false;
+        }
+
         char temp[128];
         uniform.getData(temp, 128);
         return glGetUniformLocation(_shaderProgram, temp) != -1;
@@ -151,6 +192,11 @@ namespace igor
 
     void iShaderProgram::setInt(const iaString &uniform, int value)
     {
+        if (!iRenderer::isGPUResourcesEnabled())
+        {
+            return;
+        }
+
         char temp[128];
         uniform.getData(temp, 128);
         GLint location = glGetUniformLocation(_shaderProgram, temp);
@@ -160,6 +206,11 @@ namespace igor
 
     void iShaderProgram::setFloat(const iaString &uniform, float32 value)
     {
+        if (!iRenderer::isGPUResourcesEnabled())
+        {
+            return;
+        }
+
         char temp[128];
         uniform.getData(temp, 128);
         GLint location = glGetUniformLocation(_shaderProgram, temp);
@@ -169,6 +220,11 @@ namespace igor
 
     void iShaderProgram::setFloat2(const iaString &uniform, const iaVector2f &value)
     {
+        if (!iRenderer::isGPUResourcesEnabled())
+        {
+            return;
+        }
+
         char temp[128];
         uniform.getData(temp, 128);
         GLint location = glGetUniformLocation(_shaderProgram, temp);
@@ -178,6 +234,11 @@ namespace igor
 
     void iShaderProgram::setFloat3(const iaString &uniform, const iaVector3f &value)
     {
+        if (!iRenderer::isGPUResourcesEnabled())
+        {
+            return;
+        }
+
         char temp[128];
         uniform.getData(temp, 128);
         GLint location = glGetUniformLocation(_shaderProgram, temp);
@@ -187,6 +248,11 @@ namespace igor
 
     void iShaderProgram::setFloat4(const iaString &uniform, const iaVector4f &value)
     {
+        if (!iRenderer::isGPUResourcesEnabled())
+        {
+            return;
+        }
+
         char temp[128];
         uniform.getData(temp, 128);
         GLint location = glGetUniformLocation(_shaderProgram, temp);
@@ -196,6 +262,11 @@ namespace igor
 
     void iShaderProgram::setMatrix(const iaString &uniform, const iaMatrixf &value)
     {
+        if (!iRenderer::isGPUResourcesEnabled())
+        {
+            return;
+        }
+
         char temp[128];
         uniform.getData(temp, 128);
         GLint location = glGetUniformLocation(_shaderProgram, temp);
