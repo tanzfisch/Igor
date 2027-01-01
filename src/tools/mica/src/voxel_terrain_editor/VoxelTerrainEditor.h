@@ -38,7 +38,7 @@ using namespace igor;
  */
 struct VoxelTerrainPreviewResult;
 
-/*! floating editor dialog for voxel terrain component settings
+/*! dockable editor for voxel terrain component settings
  */
 class VoxelTerrainEditor : public iDialog
 {
@@ -105,7 +105,7 @@ private:
      */
     bool _ignorePresetEvent = false;
 
-    /*! preset selector above tabs
+    /*! preset selector above the preview and sections
      */
     iWidgetSelectBoxPtr _preset = nullptr;
 

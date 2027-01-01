@@ -541,6 +541,42 @@ namespace igor
         float32 w = static_cast<float32>(rect._width);
         float32 h = static_cast<float32>(rect._height);
 
+        if (widget->isCollapsible())
+        {
+            const float32 fontSize = getFontSize();
+            const float32 padding = 4.0f * iWidget::getScale();
+            const float32 headerHeight = static_cast<float32>(widget->getHeaderHeight()) - padding;
+            const float32 centerY = y + headerHeight * 0.5f;
+            const iaColor4f background = (state == iWidgetState::Highlighted || state == iWidgetState::Pressed) ? COLOR_FIELD : COLOR_TITLE;
+
+            iRenderer::getInstance().drawFilledRectangle(iaRectanglef(x, y, w, headerHeight), background);
+
+            const float32 arrowX = x + fontSize * 0.65f;
+            const float32 arrow = fontSize * 0.25f;
+            iRenderer::getInstance().setLineWidth(_defaultLineWidth);
+            if (widget->isCollapsed())
+            {
+                iRenderer::getInstance().drawLine(arrowX - arrow * 0.5f, centerY - arrow, arrowX + arrow * 0.5f, centerY, COLOR_TEXT);
+                iRenderer::getInstance().drawLine(arrowX + arrow * 0.5f, centerY, arrowX - arrow * 0.5f, centerY + arrow, COLOR_TEXT);
+            }
+            else
+            {
+                iRenderer::getInstance().drawLine(arrowX - arrow, centerY - arrow * 0.5f, arrowX, centerY + arrow * 0.5f, COLOR_TEXT);
+                iRenderer::getInstance().drawLine(arrowX, centerY + arrow * 0.5f, arrowX + arrow, centerY - arrow * 0.5f, COLOR_TEXT);
+            }
+
+            drawText(iaRectanglef(static_cast<int32>(x + fontSize * 1.5f), static_cast<int32>(centerY - fontSize * 0.5f)), text, 0);
+
+            if (!widget->isHeaderOnly() &&
+                !widget->isCollapsed())
+            {
+                iRenderer::getInstance().drawRectangle(iaRectanglef(x, y, w, h), COLOR_BORDER);
+            }
+
+            DRAW_DEBUG_OUTPUT(rect, widget->getID(), state);
+            return;
+        }
+
         if (!text.isEmpty())
         {
             y += getFontSize() * 0.5f;

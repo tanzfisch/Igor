@@ -199,6 +199,11 @@ namespace
     void updateScaledSizes(iWidgetPtr widget)
     {
         if (widget->getWidgetType() == iWidgetType::iWidgetPicture &&
+            widget->getConfiguredMinWidth() == PREVIEW_PANEL_SIZE)
+        {
+            static_cast<iWidgetPicturePtr>(widget)->setMaxSize(scaled(PREVIEW_PANEL_SIZE), scaled(PREVIEW_PANEL_SIZE));
+        }
+        else if (widget->getWidgetType() == iWidgetType::iWidgetPicture &&
             widget->getConfiguredMinWidth() != PREVIEW_PANEL_SIZE &&
             (widget->getMinWidth() <= PREVIEW_SIZE || widget->getConfiguredMinWidth() <= PREVIEW_SIZE))
         {
@@ -219,7 +224,7 @@ namespace
 
     /*! shared label column width of one terrain editor
 
-    every parameter label registers its text, so all rows and tabs use the width of the widest label
+    every parameter label registers its text, so all rows and sections use the width of the widest label
     */
     struct TerrainLabelGroup
     {
@@ -347,7 +352,29 @@ namespace
                 height = getChildren().front()->getMinHeight();
             }
 
+            if (_scroll != nullptr &&
+                !_scroll->getChildren().empty())
+            {
+                width = std::max(width, _scroll->getChildren().front()->getMinWidth() + _scroll->getScollbarWidth() + 4);
+            }
+
             updateMinSize(width, height);
+        }
+
+        void updateAlignment(int32 clientWidth, int32 clientHeight) override
+        {
+            iWidgetPtr parent = getParent();
+            if (parent != nullptr &&
+                parent->getWidgetType() == iWidgetType::iWidgetScroll)
+            {
+                iWidgetScrollPtr scroll = static_cast<iWidgetScrollPtr>(parent);
+                setHorizontalAlignment(iHorizontalAlignment::Stretch);
+                iWidget::updateAlignment(std::max(getMinWidth(), clientWidth - scroll->getScollbarWidth() - 4), clientHeight);
+                setHorizontalAlignment(iHorizontalAlignment::Left);
+                return;
+            }
+
+            iWidget::updateAlignment(clientWidth, clientHeight);
         }
 
         void onUpdate() override
@@ -355,7 +382,14 @@ namespace
             updateScaledSizes(this);
         }
 
+    public:
+        /*! scroll area whose content determines the width of this container
+         */
+        iWidgetScrollPtr _scroll = nullptr;
+
     private:
+        /*! padding around the content in logical pixels
+         */
         int32 _padding;
     };
 
@@ -486,8 +520,8 @@ VoxelTerrainEditor::VoxelTerrainEditor()
     setResizeable(true);
     setMoveable(true);
     setAcceptESCToClose(true);
-    setMinWidth(620);
-    setMinHeight(120);
+    setMinWidth(340);
+    setMinHeight(720);
 
     init();
 
@@ -544,13 +578,10 @@ void VoxelTerrainEditor::open(const iEntitySceneID &sceneID, const iEntityID &en
 
 void VoxelTerrainEditor::init()
 {
-    iWidgetScrollPtr scroll = new iWidgetScroll(this);
-    TerrainPaddedContainer *dialogContainer = new TerrainPaddedContainer(scroll, DIALOG_PADDING);
-    dialogContainer->setHorizontalAlignment(iHorizontalAlignment::Left);
-    dialogContainer->setVerticalAlignment(iVerticalAlignment::Top);
+    TerrainPaddedContainer *dialogContainer = new TerrainPaddedContainer(this, DIALOG_PADDING);
     iWidgetBoxLayoutPtr mainLayout = new iWidgetBoxLayout(iWidgetBoxLayoutType::Vertical, dialogContainer);
     mainLayout->setSpacing(8);
-    mainLayout->setStretchIndex(0);
+    mainLayout->setStretchIndex(2);
     mainLayout->setHorizontalAlignment(iHorizontalAlignment::Stretch);
     mainLayout->setVerticalAlignment(iVerticalAlignment::Stretch);
 
@@ -629,29 +660,23 @@ void VoxelTerrainEditor::init()
         return button;
     };
 
-    auto addTabPage = [](iWidgetTabsPtr tabs, const iaString &title, int32 spacing = 5) -> iWidgetBoxLayoutPtr
+    auto addSection = [](iWidgetBoxLayoutPtr sections, const iaString &title, int32 spacing = 5) -> iWidgetBoxLayoutPtr
     {
-        iWidgetBoxLayoutPtr page = new iWidgetBoxLayout(iWidgetBoxLayoutType::Vertical);
-        tabs->addPage(title, page);
+        iWidgetGroupBoxPtr section = new iWidgetGroupBox(sections);
+        section->setText(title);
+        section->setHeaderOnly();
+        section->setHorizontalAlignment(iHorizontalAlignment::Stretch);
+        section->setVerticalAlignment(iVerticalAlignment::Top);
+        iWidgetBoxLayoutPtr page = new iWidgetBoxLayout(iWidgetBoxLayoutType::Vertical, section);
         page->setHorizontalAlignment(iHorizontalAlignment::Stretch);
         page->setVerticalAlignment(iVerticalAlignment::Top);
         page->setSpacing(spacing);
+        section->setCollapsible(true);
+        section->setCollapsed(sections->getChildren().size() > 1);
         return page;
     };
 
-    iWidgetBoxLayoutPtr contentLayout = new iWidgetBoxLayout(iWidgetBoxLayoutType::Horizontal, mainLayout);
-    contentLayout->setSpacing(8);
-    contentLayout->setStretchIndex(0);
-    contentLayout->setHorizontalAlignment(iHorizontalAlignment::Stretch);
-    contentLayout->setVerticalAlignment(iVerticalAlignment::Stretch);
-
-    iWidgetBoxLayoutPtr leftLayout = new iWidgetBoxLayout(iWidgetBoxLayoutType::Vertical, contentLayout);
-    leftLayout->setSpacing(8);
-    leftLayout->setStretchIndex(1);
-    leftLayout->setHorizontalAlignment(iHorizontalAlignment::Stretch);
-    leftLayout->setVerticalAlignment(iVerticalAlignment::Stretch);
-
-    _preset = new iWidgetSelectBox(addRow(leftLayout, "Preset"));
+    _preset = new iWidgetSelectBox(addRow(mainLayout, "Preset"));
     const std::vector<iVoxelTerrainPreset> presets = iVoxelTerrainGenerator::getPresets();
     for (const iVoxelTerrainPreset preset : presets)
     {
@@ -662,11 +687,38 @@ void VoxelTerrainEditor::init()
     _preset->setHorizontalAlignment(iHorizontalAlignment::Stretch);
     _preset->getChangeEvent().add(iChangeDelegate(this, &VoxelTerrainEditor::onPresetChanged));
 
-    iWidgetTabsPtr tabs = new iWidgetTabs(leftLayout);
-    tabs->setHorizontalAlignment(iHorizontalAlignment::Stretch);
-    tabs->setVerticalAlignment(iVerticalAlignment::Stretch);
+    _previewPicture = new iWidgetPicture(mainLayout);
+    _previewPicture->setKeepAspectRatio(true);
+    _previewPicture->setHorizontalAlignment(iHorizontalAlignment::Center);
+    _previewPicture->setVerticalAlignment(iVerticalAlignment::Top);
+    _previewPicture->setMinSize(PREVIEW_PANEL_SIZE, PREVIEW_PANEL_SIZE);
+    _previewPicture->setMaxSize(scaled(PREVIEW_PANEL_SIZE), scaled(PREVIEW_PANEL_SIZE));
 
-    iWidgetBoxLayoutPtr reliefLayout = addTabPage(tabs, "Relief");
+    if (iResourceManager::isInstantiated())
+    {
+        std::vector<uint8> placeholder(static_cast<size_t>(PREVIEW_PANEL_SIZE) * PREVIEW_PANEL_SIZE * 4);
+        for (size_t i = 0; i < placeholder.size(); i += 4)
+        {
+            placeholder[i + 0] = 38;
+            placeholder[i + 1] = 42;
+            placeholder[i + 2] = 48;
+            placeholder[i + 3] = 255;
+        }
+        iPixmapPtr pixmap = iPixmap::createPixmap(PREVIEW_PANEL_SIZE, PREVIEW_PANEL_SIZE, iColorFormat::RGBA, placeholder.data());
+        _previewPicture->setTexture(iTextureFactory::pixmapToTexture(pixmap));
+    }
+
+    iWidgetScrollPtr scroll = new iWidgetScroll(mainLayout);
+    dialogContainer->_scroll = scroll;
+    TerrainPaddedContainer *sectionsContainer = new TerrainPaddedContainer(scroll, 0);
+    sectionsContainer->setHorizontalAlignment(iHorizontalAlignment::Left);
+    sectionsContainer->setVerticalAlignment(iVerticalAlignment::Top);
+    iWidgetBoxLayoutPtr sections = new iWidgetBoxLayout(iWidgetBoxLayoutType::Vertical, sectionsContainer);
+    sections->setSpacing(5);
+    sections->setHorizontalAlignment(iHorizontalAlignment::Stretch);
+    sections->setVerticalAlignment(iVerticalAlignment::Top);
+
+    iWidgetBoxLayoutPtr reliefLayout = addSection(sections, "Relief");
     _seed = addLineEdit(reliefLayout, "Seed");
 
     _noiseMode = new iWidgetSelectBox(addRow(reliefLayout, "Noise Mode"));
@@ -698,7 +750,7 @@ void VoxelTerrainEditor::init()
     _ridgeFeedbackLimit = addLineEdit(reliefLayout, "Ridge Feedback Limit");
     _heightExponent = addLineEdit(reliefLayout, "Height Exponent");
 
-    iWidgetBoxLayoutPtr warpLayout = addTabPage(tabs, "Warp");
+    iWidgetBoxLayoutPtr warpLayout = addSection(sections, "Warp");
     _warpScale = addLineEdit(warpLayout, "Warp Scale");
     _warpOctaves = new iWidgetNumberChooser(addRow(warpLayout, "Warp Octaves"));
     _warpOctaves->setMinMaxNumber(1.0f, 8.0f);
@@ -718,7 +770,7 @@ void VoxelTerrainEditor::init()
     _verticalWarp = addLineEdit(warpLayout, "Vertical Warp");
     _verticalWarpScale = addLineEdit(warpLayout, "Vertical Warp Scale");
 
-    iWidgetBoxLayoutPtr erosionLayout = addTabPage(tabs, "Erosion & Mask");
+    iWidgetBoxLayoutPtr erosionLayout = addSection(sections, "Erosion & Mask");
     _derivativeDamping = addLineEdit(erosionLayout, "Derivative Damping");
     _gullyStrength = addLineEdit(erosionLayout, "Gully Strength");
     _gullyScale = addLineEdit(erosionLayout, "Gully Scale");
@@ -733,7 +785,7 @@ void VoxelTerrainEditor::init()
     _shelfWidth = addLineEdit(erosionLayout, "Shelf Width");
     _shoreApronWidth = addLineEdit(erosionLayout, "Shore Apron Width");
 
-    iWidgetBoxLayoutPtr featuresLayout = addTabPage(tabs, "Features");
+    iWidgetBoxLayoutPtr featuresLayout = addSection(sections, "Features");
     _cellProfile = new iWidgetSelectBox(addRow(featuresLayout, "Cell Profile"));
     _cellProfile->addItem("None", iVoxelTerrainCellProfile::None);
     _cellProfile->addItem("Steep Columns", iVoxelTerrainCellProfile::SteepColumns);
@@ -755,7 +807,7 @@ void VoxelTerrainEditor::init()
     _channelDepth = addLineEdit(featuresLayout, "Channel Depth");
     _channelBankHeight = addLineEdit(featuresLayout, "Channel Bank Height");
 
-    iWidgetBoxLayoutPtr sculptLayout = addTabPage(tabs, "3D Sculpt");
+    iWidgetBoxLayoutPtr sculptLayout = addSection(sections, "3D Sculpt");
     _overhangStrength = addLineEdit(sculptLayout, "Overhang Strength");
     _overhangScale = addLineEdit(sculptLayout, "Overhang Scale");
     _notchDepth = addLineEdit(sculptLayout, "Notch Depth");
@@ -765,7 +817,7 @@ void VoxelTerrainEditor::init()
     _sculptOnlyCells->setHorizontalAlignment(iHorizontalAlignment::Left);
     _sculptOnlyCells->setVerticalAlignment(iVerticalAlignment::Center);
 
-    iWidgetBoxLayoutPtr cavesLayout = addTabPage(tabs, "Caves");
+    iWidgetBoxLayoutPtr cavesLayout = addSection(sections, "Caves");
     _caveStyle = new iWidgetSelectBox(addRow(cavesLayout, "Cave Style"));
     _caveStyle->addItem("None", iVoxelTerrainCaveStyle::None);
     _caveStyle->addItem("Cheese", iVoxelTerrainCaveStyle::Cheese);
@@ -792,7 +844,7 @@ void VoxelTerrainEditor::init()
     _caveEntranceStrength = addLineEdit(cavesLayout, "Entrance Strength");
     _caveSeedOffset = addLineEdit(cavesLayout, "Cave Seed Offset");
 
-    iWidgetBoxLayoutPtr texturingLayout = addTabPage(tabs, "Texturing", 8);
+    iWidgetBoxLayoutPtr texturingLayout = addSection(sections, "Texturing", 8);
     _texturingMode = new iWidgetSelectBox(addRow(texturingLayout, "Mode"));
     _texturingMode->addItem("Triplanar", iVoxelTerrainTexturingMode::Triplanar);
     _texturingMode->setSelection(static_cast<uint32>(0));
@@ -823,7 +875,7 @@ void VoxelTerrainEditor::init()
         clearButton->getClickEvent().add(iClickDelegate(this, clearHandlers[i]));
     }
 
-    iWidgetBoxLayoutPtr lodLayout = addTabPage(tabs, "LOD & Physics", 6);
+    iWidgetBoxLayoutPtr lodLayout = addSection(sections, "LOD & Physics", 6);
     _lodRingRadius = new iWidgetNumberChooser(addRow(lodLayout, "LOD Ring Radius"));
     _lodRingRadius->setMinMaxNumber(1.0f, 16.0f);
     _lodRingRadius->setAfterPoint(0);
@@ -835,27 +887,6 @@ void VoxelTerrainEditor::init()
     _discoveryDistance->setHorizontalAlignment(iHorizontalAlignment::Stretch);
 
     _physicsMaterialID = addLineEdit(lodLayout, "Physics Material");
-
-    _previewPicture = new iWidgetPicture(contentLayout);
-    _previewPicture->setKeepAspectRatio(true);
-    _previewPicture->setHorizontalAlignment(iHorizontalAlignment::Center);
-    _previewPicture->setVerticalAlignment(iVerticalAlignment::Top);
-    _previewPicture->setMinSize(PREVIEW_PANEL_SIZE, PREVIEW_PANEL_SIZE);
-    _previewPicture->setMaxSize(scaled(PREVIEW_PANEL_SIZE), scaled(PREVIEW_PANEL_SIZE));
-
-    if (iResourceManager::isInstantiated())
-    {
-        std::vector<uint8> placeholder(static_cast<size_t>(PREVIEW_PANEL_SIZE) * PREVIEW_PANEL_SIZE * 4);
-        for (size_t i = 0; i < placeholder.size(); i += 4)
-        {
-            placeholder[i + 0] = 38;
-            placeholder[i + 1] = 42;
-            placeholder[i + 2] = 48;
-            placeholder[i + 3] = 255;
-        }
-        iPixmapPtr pixmap = iPixmap::createPixmap(PREVIEW_PANEL_SIZE, PREVIEW_PANEL_SIZE, iColorFormat::RGBA, placeholder.data());
-        _previewPicture->setTexture(iTextureFactory::pixmapToTexture(pixmap));
-    }
 
     iWidgetBoxLayoutPtr buttonsLayout = new iWidgetBoxLayout(iWidgetBoxLayoutType::Horizontal, mainLayout);
     buttonsLayout->setSpacing(5);
@@ -1374,6 +1405,7 @@ void VoxelTerrainEditor::dock()
     splitter->addWidget(_dockAnchor);
     splitter->addWidget(this);
 
+    setMinHeight(120);
     setStickySize();
     setHorizontalAlignment(iHorizontalAlignment::Stretch);
     setVerticalAlignment(iVerticalAlignment::Stretch);
@@ -1385,6 +1417,8 @@ void VoxelTerrainEditor::undock()
     {
         return;
     }
+
+    setMinHeight(720);
 
     iWidgetPtr parent = getParent();
     if (parent == nullptr || parent->getWidgetType() != iWidgetType::iWidgetSplitter)

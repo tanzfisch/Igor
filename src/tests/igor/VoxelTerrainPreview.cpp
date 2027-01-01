@@ -122,6 +122,7 @@ IAUX_TEST(VoxelTerrainPreviewTests, DensityModeShowsOverhangsAndIsDeterministic)
 #include <igor/system/iTimer.h>
 #include <igor/ui/iWidgetManager.h>
 #include <igor/ui/theme/iWidgetTheme.h>
+#include <igor/events/iEventMouse.h>
 
 #include <algorithm>
 #include <chrono>
@@ -681,12 +682,13 @@ IAUX_TEST(VoxelTerrainEditorTests, OpenEditorDisplaysGeneratedPreview)
     scope.frame();
 
     iWidgetPicturePtr preview = nullptr;
-    iWidgetPtr content = editor->getChildren().front()->getChildren().front()->getChildren().front()->getChildren().front();
-    for (const auto child : content->getChildren())
+    std::vector<iWidgetPtr> pictures;
+    collectTerrainEditorWidgets(editor, iWidgetType::iWidgetPicture, pictures);
+    for (const auto picture : pictures)
     {
-        if (child->getWidgetType() == iWidgetType::iWidgetPicture)
+        if (picture->getConfiguredMinWidth() == 256)
         {
-            preview = static_cast<iWidgetPicturePtr>(child);
+            preview = static_cast<iWidgetPicturePtr>(picture);
         }
     }
     IAUX_EXPECT_TRUE(preview != nullptr);
@@ -743,13 +745,30 @@ IAUX_TEST(VoxelTerrainEditorTests, OpenEditorDisplaysGeneratedPreview)
         }
     }
 
-    const auto left = content->getChildren().front();
-    IAUX_EXPECT_TRUE(preview->getActualPosX() >= left->getActualPosX() + left->getActualWidth());
+    IAUX_EXPECT_TRUE(preview->getActualPosX() >= editor->getActualPosX());
     IAUX_EXPECT_TRUE(preview->getActualPosX() + preview->getActualWidth() <= editor->getActualPosX() + editor->getActualWidth());
 
     scope._theme->_drawnPictures.clear();
-    (static_cast<iWidgetPtr>(content)->*getTerrainEditorTestAccess(TerrainEditorTestDraw()))();
+    (static_cast<iWidgetPtr>(preview)->*getTerrainEditorTestAccess(TerrainEditorTestDraw()))();
     IAUX_EXPECT_TRUE(std::find(scope._theme->_drawnPictures.begin(), scope._theme->_drawnPictures.end(), preview) != scope._theme->_drawnPictures.end());
+}
+
+namespace
+{
+    iWidgetPtr terrainEditorRowAlignment(iWidgetPtr editor)
+    {
+        std::vector<iWidgetPtr> labels;
+        collectTerrainEditorWidgets(editor, iWidgetType::iWidgetLabel, labels);
+        for (const auto widget : labels)
+        {
+            if (dynamic_cast<TerrainLabel *>(widget) != nullptr &&
+                static_cast<iWidgetLabelPtr>(widget)->getText() == "Preset")
+            {
+                return widget->getParent();
+            }
+        }
+        return nullptr;
+    }
 }
 
 IAUX_TEST(VoxelTerrainEditorTests, ParameterRowsShareOneValueColumn)
@@ -758,26 +777,25 @@ IAUX_TEST(VoxelTerrainEditorTests, ParameterRowsShareOneValueColumn)
     const float32 previousScale = *scale;
     {
         TerrainEditorTestScope scope;
-        scope._editor->setMinSize(2800, 2400);
-
-        std::vector<iWidgetPtr> tabWidgets;
-        collectTerrainEditorWidgets(scope._editor, iWidgetType::iWidgetTabs, tabWidgets);
-        IAUX_EXPECT_EQUAL(tabWidgets.size(), (size_t)1);
-        if (!tabWidgets.empty())
+        scope._editor->setMinSize(520, 3600);
+        std::vector<iWidgetPtr> sections;
+        collectTerrainEditorWidgets(scope._editor, iWidgetType::iWidgetGroupBox, sections);
+        IAUX_EXPECT_EQUAL(sections.size(), (size_t)8);
+        if (!sections.empty())
         {
-            auto tabs = static_cast<iWidgetTabsPtr>(tabWidgets.front());
             for (const float32 value : {1.0f, 1.25f, 2.0f})
             {
                 *scale = value;
                 std::set<int32> labelWidths;
-                for (int32 tab = 0; tab < 8; ++tab)
+                std::set<int32> columns;
+                for (const auto section : sections)
                 {
-                    tabs->setCurrentIndex(tab);
+                    const auto content = section->getChildren().front();
+                    const bool visible = content->isVisible();
+                    content->setVisible(true);
                     scope.frame();
-
-                    std::set<int32> columns;
                     uint32 rows = 0;
-                    for (const auto row : tabs->getCurrentPage()->getChildren())
+                    for (const auto row : content->getChildren())
                     {
                         const auto &children = row->getChildren();
                         if (children.size() >= 2 && dynamic_cast<TerrainLabel *>(children.front()) != nullptr)
@@ -795,8 +813,15 @@ IAUX_TEST(VoxelTerrainEditorTests, ParameterRowsShareOneValueColumn)
                         }
                     }
                     IAUX_EXPECT_TRUE(rows > 0);
-                    IAUX_EXPECT_EQUAL(columns.size(), (size_t)1);
+                    content->setVisible(visible);
                 }
+                const auto preset = terrainEditorRowAlignment(scope._editor);
+                IAUX_EXPECT_TRUE(preset != nullptr);
+                if (preset != nullptr)
+                {
+                    columns.insert(preset->getChildren()[1]->getActualPosX());
+                }
+                IAUX_EXPECT_EQUAL(columns.size(), (size_t)1);
                 IAUX_EXPECT_EQUAL(labelWidths.size(), (size_t)1);
             }
         }
@@ -880,3 +905,443 @@ IAUX_TEST(VoxelTerrainEditorTests, GeneratedPreviewTextureIsAvailableToDisplayCo
     }
 }
 #endif
+
+namespace
+{
+    std::vector<iWidgetGroupBoxPtr> terrainEditorSections(iWidgetPtr editor)
+    {
+        std::vector<iWidgetPtr> widgets;
+        collectTerrainEditorWidgets(editor, iWidgetType::iWidgetGroupBox, widgets);
+        std::vector<iWidgetGroupBoxPtr> sections;
+        for (const auto widget : widgets)
+        {
+            sections.push_back(static_cast<iWidgetGroupBoxPtr>(widget));
+        }
+        return sections;
+    }
+
+    iWidgetPicturePtr terrainEditorPreview(iWidgetPtr editor)
+    {
+        std::vector<iWidgetPtr> pictures;
+        collectTerrainEditorWidgets(editor, iWidgetType::iWidgetPicture, pictures);
+        for (const auto picture : pictures)
+        {
+            if (picture->getConfiguredMinWidth() == 256)
+            {
+                return static_cast<iWidgetPicturePtr>(picture);
+            }
+        }
+        return nullptr;
+    }
+
+    iWidgetPtr terrainEditorRow(iWidgetPtr editor, const iaString &label)
+    {
+        std::vector<iWidgetPtr> labels;
+        collectTerrainEditorWidgets(editor, iWidgetType::iWidgetLabel, labels);
+        for (const auto widget : labels)
+        {
+            if (dynamic_cast<TerrainLabel *>(widget) != nullptr &&
+                static_cast<iWidgetLabelPtr>(widget)->getText() == label)
+            {
+                return widget->getParent();
+            }
+        }
+        return nullptr;
+    }
+
+    iWidgetButtonPtr terrainEditorButton(iWidgetPtr editor, const iaString &text)
+    {
+        std::vector<iWidgetPtr> buttons;
+        collectTerrainEditorWidgets(editor, iWidgetType::iWidgetButton, buttons);
+        for (const auto widget : buttons)
+        {
+            auto button = static_cast<iWidgetButtonPtr>(widget);
+            if (button->getText() == text)
+            {
+                return button;
+            }
+        }
+        return nullptr;
+    }
+
+    iWidgetPtr terrainEditorAncestor(iWidgetPtr widget, iWidgetType type)
+    {
+        for (iWidgetPtr parent = widget != nullptr ? widget->getParent() : nullptr; parent != nullptr; parent = parent->getParent())
+        {
+            if (parent->getWidgetType() == type)
+            {
+                return parent;
+            }
+        }
+        return nullptr;
+    }
+
+    void terrainEditorClick(const iaVector2f &position, iKeyCode key = iKeyCode::MouseLeft)
+    {
+        iEventMouseMove move(nullptr, iaVector2f(0, 0), position);
+        iWidgetManager::getInstance().onEvent(move);
+        iEventMouseKeyDown down(nullptr, key, position);
+        iWidgetManager::getInstance().onEvent(down);
+        iEventMouseKeyUp up(nullptr, key, position);
+        iWidgetManager::getInstance().onEvent(up);
+    }
+
+    void terrainEditorClickHeader(TerrainEditorTestScope &scope, iWidgetGroupBoxPtr section, iKeyCode key = iKeyCode::MouseLeft)
+    {
+        const float32 fontSize = iWidgetManager::getInstance().getTheme()->getFontSize();
+        terrainEditorClick(iaVector2f(section->getActualPosX() + fontSize * 3.0f, section->getActualPosY() + fontSize * 0.75f), key);
+        scope.frame();
+    }
+}
+
+IAUX_TEST(VoxelTerrainEditorTests, SectionsReplaceTabsWithReliefExpanded)
+{
+    TerrainEditorTestScope scope;
+    scope.frame();
+    const std::vector<const char *> names = {"Relief", "Warp", "Erosion & Mask", "Features", "3D Sculpt", "Caves", "Texturing", "LOD & Physics"};
+    const auto sections = terrainEditorSections(scope._editor);
+    IAUX_EXPECT_EQUAL(sections.size(), names.size());
+    for (size_t i = 0; i < sections.size() && i < names.size(); ++i)
+    {
+        auto section = sections[i];
+        IAUX_EXPECT_TRUE(section->getText() == names[i]);
+        IAUX_EXPECT_TRUE(section->isVisible());
+        IAUX_EXPECT_TRUE(!section->getChildren().empty());
+        if (!section->getChildren().empty())
+        {
+            IAUX_EXPECT_EQUAL(section->getChildren().front()->isVisible(), i == 0);
+        }
+        IAUX_EXPECT_TRUE(terrainEditorAncestor(section, iWidgetType::iWidgetScroll) != nullptr);
+        if (i > 0)
+        {
+            auto previous = sections[i - 1];
+            IAUX_EXPECT_TRUE(previous->getParent() == section->getParent());
+            IAUX_EXPECT_TRUE(section->getActualPosY() >= previous->getActualPosY() + previous->getActualHeight());
+        }
+    }
+    std::vector<iWidgetPtr> tabs;
+    collectTerrainEditorWidgets(scope._editor, iWidgetType::iWidgetTabs, tabs);
+    IAUX_EXPECT_TRUE(tabs.empty());
+}
+
+IAUX_TEST(VoxelTerrainEditorTests, ClickingSectionHeadersTogglesAndRetainsState)
+{
+    TerrainEditorTestScope scope;
+    scope._editor->setMinSize(500, 1100);
+    scope.frame();
+    const auto sections = terrainEditorSections(scope._editor);
+    IAUX_EXPECT_EQUAL(sections.size(), (size_t)8);
+    if (sections.size() != 8)
+    {
+        return;
+    }
+
+    auto relief = sections[0];
+    auto warp = sections[1];
+    const int32 reliefHeight = relief->getActualHeight();
+    const int32 warpHeight = warp->getActualHeight();
+
+    terrainEditorClickHeader(scope, warp, iKeyCode::MouseRight);
+    IAUX_EXPECT_TRUE(!warp->getChildren().front()->isVisible());
+
+    terrainEditorClickHeader(scope, warp);
+    IAUX_EXPECT_TRUE(warp->getChildren().front()->isVisible());
+    IAUX_EXPECT_TRUE(warp->getActualHeight() > warpHeight);
+    IAUX_EXPECT_TRUE(relief->getChildren().front()->isVisible());
+
+    terrainEditorClickHeader(scope, relief);
+    IAUX_EXPECT_TRUE(!relief->getChildren().front()->isVisible());
+    IAUX_EXPECT_TRUE(relief->isVisible());
+    IAUX_EXPECT_TRUE(relief->getActualHeight() < reliefHeight);
+
+    auto other = scope._scene->createEntity("other terrain");
+    other->setParent(scope._scene->getRootEntity());
+    other->addComponent(new iVoxelTerrainComponent());
+    (scope._scene->*getTerrainEditorTestAccess(TerrainEditorTestSceneFlush()))();
+    scope._editor->open(scope._scene->getID(), other->getID());
+    scope.frame();
+    IAUX_EXPECT_TRUE(!relief->getChildren().front()->isVisible());
+    IAUX_EXPECT_TRUE(warp->getChildren().front()->isVisible());
+
+    scope._editor->close();
+    scope._editor->open(scope._scene->getID(), scope._entity->getID());
+    scope.frame();
+    IAUX_EXPECT_TRUE(!relief->getChildren().front()->isVisible());
+    IAUX_EXPECT_TRUE(warp->getChildren().front()->isVisible());
+
+    terrainEditorClickHeader(scope, relief);
+    IAUX_EXPECT_TRUE(relief->getChildren().front()->isVisible());
+    IAUX_EXPECT_EQUAL(relief->getActualHeight(), reliefHeight);
+}
+
+IAUX_TEST(VoxelTerrainEditorTests, PreviewIsCenteredAboveSectionsAtEveryScale)
+{
+    float32 *scale = getTerrainEditorTestAccess(TerrainEditorTestScale());
+    const float32 previousScale = *scale;
+    {
+        TerrainEditorTestScope scope;
+        for (const float32 value : {1.0f, 1.25f, 2.0f})
+        {
+            *scale = value;
+            scope._editor->setMinSize(520, 1400);
+            scope.frame();
+            scope.frame();
+            auto preview = terrainEditorPreview(scope._editor);
+            auto preset = terrainEditorRow(scope._editor, "Preset");
+            const auto sections = terrainEditorSections(scope._editor);
+            IAUX_EXPECT_TRUE(preview != nullptr && preset != nullptr && !sections.empty());
+            if (preview == nullptr || preset == nullptr || sections.empty())
+            {
+                continue;
+            }
+
+            const int32 expected = static_cast<int32>(256 * value);
+            IAUX_EXPECT_EQUAL(preview->getActualWidth(), expected);
+            IAUX_EXPECT_EQUAL(preview->getActualHeight(), expected);
+            IAUX_EXPECT_EQUAL(preview->getMaxWidth(), expected);
+            IAUX_EXPECT_EQUAL(preview->getMaxHeight(), expected);
+            const int32 previewCenter = preview->getActualPosX() + preview->getActualWidth() / 2;
+            const int32 editorCenter = scope._editor->getActualPosX() + scope._editor->getActualWidth() / 2;
+            IAUX_EXPECT_TRUE(std::abs(previewCenter - editorCenter) <= 2);
+            IAUX_EXPECT_TRUE(preset->getActualPosY() + preset->getActualHeight() <= preview->getActualPosY());
+            for (const auto section : sections)
+            {
+                IAUX_EXPECT_TRUE(section->getActualPosY() >= preview->getActualPosY() + preview->getActualHeight());
+            }
+        }
+    }
+    *scale = previousScale;
+}
+
+IAUX_TEST(VoxelTerrainEditorTests, NaturalSizeIsNarrowAndTallerThanWide)
+{
+    float32 *scale = getTerrainEditorTestAccess(TerrainEditorTestScale());
+    const float32 previousScale = *scale;
+    {
+        TerrainEditorTestScope scope;
+        for (const float32 value : {1.0f, 2.0f})
+        {
+            *scale = value;
+            scope.frame();
+            scope.frame();
+            const int32 width = scope._editor->getActualWidth();
+            const int32 height = scope._editor->getActualHeight();
+            IAUX_EXPECT_TRUE(width < 520 * value);
+            IAUX_EXPECT_TRUE(width < height);
+            for (const auto section : terrainEditorSections(scope._editor))
+            {
+                IAUX_EXPECT_TRUE(section->getActualPosX() >= scope._editor->getActualPosX());
+                IAUX_EXPECT_TRUE(section->getActualPosX() + section->getActualWidth() <= scope._editor->getActualPosX() + width);
+            }
+        }
+    }
+    *scale = previousScale;
+}
+
+IAUX_TEST(VoxelTerrainEditorTests, ActionButtonsRemainVisibleOutsideScrollArea)
+{
+    TerrainEditorTestScope scope;
+    scope._editor->setMinSize(500, 700);
+    scope.frame();
+    std::vector<iWidgetPtr> scrolls;
+    collectTerrainEditorWidgets(scope._editor, iWidgetType::iWidgetScroll, scrolls);
+    IAUX_EXPECT_EQUAL(scrolls.size(), (size_t)1);
+    if (scrolls.empty())
+    {
+        return;
+    }
+
+    auto scroll = static_cast<iWidgetScrollPtr>(scrolls.front());
+    for (const float32 position : {0.0f, 1.0f})
+    {
+        scroll->setVerticalScroll(position);
+        scope.frame();
+        for (const char *name : {"Revert", "Close", "Apply"})
+        {
+            auto button = terrainEditorButton(scope._editor, name);
+            IAUX_EXPECT_TRUE(button != nullptr);
+            if (button == nullptr)
+            {
+                continue;
+            }
+            IAUX_EXPECT_TRUE(button->isVisible());
+            IAUX_EXPECT_TRUE(terrainEditorAncestor(button, iWidgetType::iWidgetScroll) == nullptr);
+            IAUX_EXPECT_TRUE(button->getActualPosY() >= scroll->getActualPosY() + scroll->getActualHeight());
+            IAUX_EXPECT_TRUE(button->getActualPosY() + button->getActualHeight() <= scope._editor->getActualPosY() + scope._editor->getActualHeight());
+            IAUX_EXPECT_TRUE(button->getActualPosX() >= scope._editor->getActualPosX());
+            IAUX_EXPECT_TRUE(button->getActualPosX() + button->getActualWidth() <= scope._editor->getActualPosX() + scope._editor->getActualWidth());
+        }
+    }
+    IAUX_EXPECT_TRUE(!scroll->getChildren().empty());
+    if (!scroll->getChildren().empty())
+    {
+        IAUX_EXPECT_TRUE(scroll->getChildren().front()->getActualHeight() > scroll->getActualHeight());
+    }
+}
+
+IAUX_TEST(VoxelTerrainEditorTests, SectionsRetainTooltipsAndPresetSelection)
+{
+    TerrainEditorTestScope scope;
+    scope.frame();
+    std::vector<iWidgetPtr> tabs;
+    collectTerrainEditorWidgets(scope._editor, iWidgetType::iWidgetTabs, tabs);
+    IAUX_EXPECT_TRUE(tabs.empty());
+
+    for (const auto &tip : terrainTooltips())
+    {
+        auto row = terrainEditorRow(scope._editor, tip.first);
+        IAUX_EXPECT_TRUE(row != nullptr);
+        if (row != nullptr)
+        {
+            for (const auto child : row->getChildren())
+            {
+                IAUX_EXPECT_TRUE(child->getTooltip() == tip.second);
+            }
+        }
+    }
+
+    auto presetRow = terrainEditorRow(scope._editor, "Preset");
+    auto seedRow = terrainEditorRow(scope._editor, "Seed");
+    IAUX_EXPECT_TRUE(presetRow != nullptr && seedRow != nullptr);
+    if (presetRow == nullptr || seedRow == nullptr)
+    {
+        return;
+    }
+    auto preset = static_cast<iWidgetSelectBoxPtr>(presetRow->getChildren()[1]);
+    auto seed = static_cast<iWidgetLineTextEditPtr>(seedRow->getChildren()[1]);
+    preset->setSelection(static_cast<uint32>(1));
+    preset->getChangeEvent()(preset);
+    scope.frame();
+    IAUX_EXPECT_EQUAL(preset->getSelectedIndex(), 1u);
+    seed->setText("987654");
+    scope.frame();
+    IAUX_EXPECT_TRUE(preset->getSelectedValue() == "Custom");
+}
+
+
+namespace
+{
+    struct TerrainGroupBoxCounter
+    {
+        int32 _changes = 0;
+        int32 _clicks = 0;
+
+        void changed(iWidgetPtr source)
+        {
+            ++_changes;
+        }
+
+        void clicked(iWidgetPtr source)
+        {
+            ++_clicks;
+        }
+    };
+}
+
+IAUX_TEST(VoxelTerrainEditorTests, CollapsibleGroupBoxHidesContentAndKeepsHeaderWidget)
+{
+    TerrainEditorTestScope scope;
+    iWidgetPtr root = scope._editor->getChildren().front();
+    iWidgetBoxLayoutPtr layout = static_cast<iWidgetBoxLayoutPtr>(root->getChildren().front());
+    iWidgetGroupBoxPtr plain = new iWidgetGroupBox(layout);
+    plain->setText("Plain");
+    iWidgetGroupBoxPtr group = new iWidgetGroupBox(layout);
+    group->setText("Collapsible");
+    group->setHeaderOnly();
+    group->setHorizontalAlignment(iHorizontalAlignment::Stretch);
+    group->setCollapsible(true);
+    iWidgetBoxLayoutPtr content = new iWidgetBoxLayout(iWidgetBoxLayoutType::Vertical, group);
+    content->setHorizontalAlignment(iHorizontalAlignment::Stretch);
+    iWidgetButtonPtr body = new iWidgetButton(content);
+    body->setText("Content");
+    iWidgetButtonPtr header = new iWidgetButton();
+    header->setText("Header action");
+    group->setHeaderWidget(header);
+    scope.frame();
+
+    IAUX_EXPECT_TRUE(!plain->isCollapsible());
+    plain->setCollapsed(true);
+    IAUX_EXPECT_TRUE(!plain->isCollapsed());
+    IAUX_EXPECT_TRUE(group->isCollapsible());
+    IAUX_EXPECT_TRUE(!group->isCollapsed());
+    IAUX_EXPECT_TRUE(group->getHeaderWidget() == header);
+    IAUX_EXPECT_TRUE(content->isVisible());
+    const int32 expandedHeight = group->getActualHeight();
+
+    group->setCollapsed(true);
+    scope.frame();
+    IAUX_EXPECT_TRUE(group->isCollapsed());
+    IAUX_EXPECT_TRUE(!content->isVisible());
+    IAUX_EXPECT_TRUE(group->isVisible());
+    IAUX_EXPECT_TRUE(header->isVisible());
+    IAUX_EXPECT_TRUE(group->getActualHeight() < expandedHeight);
+    IAUX_EXPECT_TRUE(header->getActualPosY() >= group->getActualPosY());
+    IAUX_EXPECT_TRUE(header->getActualPosY() + header->getActualHeight() <= group->getActualPosY() + group->getActualHeight());
+
+    group->setCollapsible(false);
+    scope.frame();
+    IAUX_EXPECT_TRUE(!group->isCollapsed());
+    IAUX_EXPECT_TRUE(content->isVisible());
+
+    layout->removeWidget(plain);
+    layout->removeWidget(group);
+    delete plain;
+    delete group;
+}
+
+IAUX_TEST(VoxelTerrainEditorTests, CollapsibleGroupBoxHeaderClicksAndEvents)
+{
+    TerrainEditorTestScope scope;
+    iWidgetPtr root = scope._editor->getChildren().front();
+    iWidgetBoxLayoutPtr layout = static_cast<iWidgetBoxLayoutPtr>(root->getChildren().front());
+    iWidgetGroupBoxPtr group = new iWidgetGroupBox(layout);
+    group->setText("Collapsible");
+    group->setHeaderOnly();
+    group->setHorizontalAlignment(iHorizontalAlignment::Stretch);
+    group->setCollapsible(true);
+    iWidgetBoxLayoutPtr content = new iWidgetBoxLayout(iWidgetBoxLayoutType::Vertical, group);
+    content->setHorizontalAlignment(iHorizontalAlignment::Stretch);
+    iWidgetButtonPtr body = new iWidgetButton(content);
+    body->setText("Content");
+    iWidgetButtonPtr header = new iWidgetButton();
+    header->setText("Act");
+    header->setHorizontalAlignment(iHorizontalAlignment::Right);
+    group->setHeaderWidget(header);
+
+    TerrainGroupBoxCounter counter;
+    group->getChangeEvent().add(iChangeDelegate(&counter, &TerrainGroupBoxCounter::changed));
+    header->getClickEvent().add(iClickDelegate(&counter, &TerrainGroupBoxCounter::clicked));
+    scope._editor->setMinSize(520, 1400);
+    scope.frame();
+
+    terrainEditorClick(iaVector2f(header->getActualPosX() + header->getActualWidth() * 0.5f, header->getActualPosY() + header->getActualHeight() * 0.5f));
+    scope.frame();
+    IAUX_EXPECT_EQUAL(counter._clicks, 1);
+    IAUX_EXPECT_EQUAL(counter._changes, 0);
+    IAUX_EXPECT_TRUE(!group->isCollapsed());
+
+    terrainEditorClick(iaVector2f(body->getActualPosX() + body->getActualWidth() * 0.5f, body->getActualPosY() + body->getActualHeight() * 0.5f));
+    scope.frame();
+    IAUX_EXPECT_TRUE(!group->isCollapsed());
+
+    const iaVector2f title(group->getActualPosX() + 20, group->getActualPosY() + group->getHeaderWidget()->getActualHeight() * 0.5f);
+    terrainEditorClick(title);
+    scope.frame();
+    IAUX_EXPECT_TRUE(group->isCollapsed());
+    IAUX_EXPECT_EQUAL(counter._changes, 1);
+
+    terrainEditorClick(iaVector2f(header->getActualPosX() + header->getActualWidth() * 0.5f, header->getActualPosY() + header->getActualHeight() * 0.5f));
+    scope.frame();
+    IAUX_EXPECT_EQUAL(counter._clicks, 2);
+    IAUX_EXPECT_TRUE(group->isCollapsed());
+
+    terrainEditorClickHeader(scope, group);
+    IAUX_EXPECT_TRUE(!group->isCollapsed());
+    IAUX_EXPECT_EQUAL(counter._changes, 2);
+
+    group->setCollapsed(false);
+    IAUX_EXPECT_EQUAL(counter._changes, 2);
+
+    layout->removeWidget(group);
+    delete group;
+}
