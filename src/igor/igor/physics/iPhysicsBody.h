@@ -33,6 +33,7 @@
 #include <igor/scene/nodes/iNode.h>
 #include <igor/physics/iPhysicsMaterial.h>
 
+#include <igor/entities/iEntityScene.h>
 #include <iaux/data/iaIDGenerator.h>
 #include <iaux/system/iaEvent.h>
 #include <iaux/math/iaMatrix.h>
@@ -166,6 +167,21 @@ namespace igor
         */
         uint32 getTransformNodeID() const;
 
+        /*! binds this physics body to an entity
+
+        \param sceneID entity scene ID
+        \param entityID entity ID
+        */
+        void bindEntity(const iEntitySceneID &sceneID, const iEntityID &entityID);
+
+        /*! \returns bound entity scene ID
+         */
+        const iEntitySceneID &getEntitySceneID() const;
+
+        /*! \returns bound entity ID
+         */
+        const iEntityID &getEntityID() const;
+
         /*! sets material id
 
         \param id physics material id
@@ -248,6 +264,14 @@ namespace igor
         /*! bound transform node
         */
         uint32 _transformNodeID = iNode::INVALID_NODE_ID;
+
+        /*! bound entity scene ID
+         */
+        iEntitySceneID _entitySceneID = iEntitySceneID::getInvalid();
+
+        /*! bound entity ID
+         */
+        iEntityID _entityID = iEntityID::getInvalid();
 
         /*! updates the transform node matrix by physics event
 

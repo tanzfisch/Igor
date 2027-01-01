@@ -30,6 +30,7 @@
 #include <igor/entities/components/iAudioListenerComponent.h>
 #include <igor/entities/components/iParticleEmitterComponent.h>
 #include <igor/entities/components/iParticleSystemComponent.h>
+#include <igor/entities/components/iPhysicsBodyComponent.h>
 
 #include <fstream>
 
@@ -1069,6 +1070,75 @@ namespace igor
         }
     }
 
+    static void readPhysicsBody(iEntityPtr entity, const json &componentJson)
+    {
+        auto component = new iPhysicsBodyComponent();
+        if (componentJson.contains("mass"))
+        {
+            component->setMass(componentJson["mass"].get<float64>());
+        }
+        if (componentJson.contains("material"))
+        {
+            component->setMaterial(componentJson["material"].get<int64>());
+        }
+        if (componentJson.contains("linearDamping"))
+        {
+            component->setLinearDamping(componentJson["linearDamping"].get<float64>());
+        }
+        if (componentJson.contains("angularDamping"))
+        {
+            component->setAngularDamping(componentJson["angularDamping"].get<iaVector3d>());
+        }
+        if (componentJson.contains("shapes") && componentJson["shapes"].is_array())
+        {
+            for (const auto &shapeJson : componentJson["shapes"])
+            {
+                const auto shapeType = static_cast<iPhysicsShapeType>(shapeJson["type"].get<int32>());
+                const iaVector3d dims = shapeJson["dimensions"].get<iaVector3d>();
+                switch (shapeType)
+                {
+                case iPhysicsShapeType::Box:
+                    component->addBox(dims._x, dims._y, dims._z);
+                    break;
+                case iPhysicsShapeType::Sphere:
+                    component->addSphere(dims._x);
+                    break;
+                case iPhysicsShapeType::Cone:
+                    component->addCone(dims._x, dims._y);
+                    break;
+                case iPhysicsShapeType::Capsule:
+                    component->addCapsule(dims._x, dims._y, dims._z);
+                    break;
+                case iPhysicsShapeType::Cylinder:
+                    component->addCylinder(dims._x, dims._y, dims._z);
+                    break;
+                case iPhysicsShapeType::Mesh:
+                    break;
+                }
+            }
+        }
+        entity->addComponent(component);
+    }
+
+    static void writePhysicsBody(json &componentJson, iPhysicsBodyComponentPtr component)
+    {
+        componentJson["mass"] = component->getMass();
+        componentJson["material"] = component->getMaterial();
+        componentJson["linearDamping"] = component->getLinearDamping();
+        componentJson["angularDamping"] = component->getAngularDamping();
+
+        json shapes = json::array();
+        for (const auto &shape : component->getShapes())
+        {
+            if (shape._type == iPhysicsShapeType::Mesh)
+            {
+                continue;
+            }
+            shapes.push_back({{"type", static_cast<int32>(shape._type)}, {"dimensions", shape._dimensions}});
+        }
+        componentJson["shapes"] = shapes;
+    }
+
     void iPrefabIO::connectEntity(iEntityScenePtr scene, const json &entityJson)
     {
         if (!entityJson.contains("parent"))
@@ -1105,7 +1175,8 @@ namespace igor
             {"audioSource", readAudioSource},
             {"audioListener", readAudioListener},
             {"particleEmitter", readParticleEmitter},
-            {"particleSystem", readParticleSystem}};
+            {"particleSystem", readParticleSystem},
+            {"physicsBody", readPhysicsBody}};
 
         const iaString entityName = entityJson["name"].get<iaString>();
         const iEntityID entityID = entityJson["id"].get<iaUUID>();
@@ -1323,6 +1394,16 @@ namespace igor
                 json componentJson;
                 componentJson["componentType"] = "particleSystem";
                 writeParticleSystem(componentJson, particleSystem);
+                componentsJson.push_back(componentJson);
+                continue;
+            }
+
+            iPhysicsBodyComponentPtr physicsBody = dynamic_cast<iPhysicsBodyComponentPtr>(component);
+            if (physicsBody != nullptr)
+            {
+                json componentJson;
+                componentJson["componentType"] = "physicsBody";
+                writePhysicsBody(componentJson, physicsBody);
                 componentsJson.push_back(componentJson);
                 continue;
             }

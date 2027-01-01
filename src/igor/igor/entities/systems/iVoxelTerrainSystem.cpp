@@ -6,6 +6,8 @@
 
 #include <igor/data/iIntersection.h>
 #include <igor/entities/components/iMeshRenderComponent.h>
+#include <igor/entities/components/iPhysicsBodyComponent.h>
+#include <igor/physics/iPhysics.h>
 #include <igor/entities/components/iOctreeComponent.h>
 #include <igor/entities/components/iSphereComponent.h>
 #include <igor/entities/components/iTransformComponent.h>
@@ -1342,8 +1344,14 @@ namespace igor
                 auto meshRender = blockEntity->addComponent(new iMeshRenderComponent());
                 meshRender->addMesh(mesh, terrain->_material);
 
-                // TODO(physics): attach entity physics collision component for lod == 0
-                // once an entity physics component exists (using terrain->_physicsMaterialID)
+                if (voxelBlock->_lod == 0 && iPhysics::isInstantiated())
+                {
+                    auto physBody = blockEntity->addComponent(new iPhysicsBodyComponent());
+                    physBody->setMass(0.0);
+                    physBody->setMaterial(static_cast<int64>(terrain->_physicsMaterialID));
+                    physBody->addMesh(mesh, static_cast<int64>(terrain->_physicsMaterialID));
+                    physBody->finalizeCollision(false);
+                }
 
                 blockEntity->setActive(false);
                 voxelBlock->_entityID = blockEntity->getID();

@@ -5,6 +5,8 @@
 #include <igor/physics/iPhysicsBody.h>
 
 #include <igor/physics/iPhysics.h>
+#include <igor/entities/iEntitySystemModule.h>
+#include <igor/entities/components/iTransformComponent.h>
 #include <igor/scene/nodes/iNodeTransform.h>
 #include <igor/scene/nodes/iNodeManager.h>
 
@@ -51,6 +53,22 @@ namespace igor
         return _transformNodeID;
     }
 
+    void iPhysicsBody::bindEntity(const iEntitySceneID &sceneID, const iEntityID &entityID)
+    {
+        _entitySceneID = sceneID;
+        _entityID = entityID;
+    }
+
+    const iEntitySceneID &iPhysicsBody::getEntitySceneID() const
+    {
+        return _entitySceneID;
+    }
+
+    const iEntityID &iPhysicsBody::getEntityID() const
+    {
+        return _entityID;
+    }
+
     void iPhysicsBody::setUserData(const std::any &userData)
     {
         _userData = userData;
@@ -89,6 +107,21 @@ namespace igor
 
     void iPhysicsBody::setTransformNodeMatrix(const iaMatrixd &matrix)
     {
+        if (_entityID.isValid() && _entitySceneID.isValid() && iEntitySystemModule::isInstantiated())
+        {
+            if (auto scene = iEntitySystemModule::getInstance().getScene(_entitySceneID))
+            {
+                if (auto entity = scene->getEntity(_entityID))
+                {
+                    if (auto transform = entity->getComponent<iTransformComponent>())
+                    {
+                        transform->setMatrix(matrix);
+                    }
+                }
+            }
+            return;
+        }
+
         iNodeTransform *transformNode = static_cast<iNodeTransform *>(iNodeManager::getInstance().getNode(_transformNodeID));
         con_assert(transformNode != nullptr, "body " << _id << " is not bound to a node");
 
@@ -100,6 +133,21 @@ namespace igor
 
     void iPhysicsBody::getTransformNodeMatrix(iaMatrixd &matrix) const
     {
+        if (_entityID.isValid() && _entitySceneID.isValid() && iEntitySystemModule::isInstantiated())
+        {
+            if (auto scene = iEntitySystemModule::getInstance().getScene(_entitySceneID))
+            {
+                if (auto entity = scene->getEntity(_entityID))
+                {
+                    if (auto transform = entity->getComponent<iTransformComponent>())
+                    {
+                        matrix = transform->getWorldMatrix();
+                    }
+                }
+            }
+            return;
+        }
+
         iNodeTransform *transformNode = static_cast<iNodeTransform *>(iNodeManager::getInstance().getNode(_transformNodeID));
         con_assert(transformNode != nullptr, "body is not bound to a node");
 

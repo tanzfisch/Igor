@@ -372,6 +372,14 @@ namespace igor
         */
         void bindTransformNode(iPhysicsBody *body, iNodeTransform *transformNode, bool sync = true);
 
+        /*! binds a physics body to an entity
+
+        \param body physics body
+        \param entity entity to bind to
+        \param sync if true synchronizes body matrix from entity transform
+        */
+        void bindEntity(iPhysicsBody *body, iEntityPtr entity, bool sync = true);
+
     private:
         /*! mutex to protect world list
         */

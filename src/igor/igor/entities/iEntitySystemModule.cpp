@@ -18,6 +18,7 @@
 #include <igor/entities/systems/iAudioSystem.h>
 #include <igor/entities/systems/iParticleSimulationSystem.h>
 #include <igor/entities/systems/iParticleRenderSystem.h>
+#include <igor/entities/systems/iPhysicsSystem.h>
 
 #include <igor/entities/components/iQuadtreeComponent.h>
 #include <igor/entities/components/iOctreeComponent.h>
@@ -42,6 +43,7 @@
 #include <igor/entities/components/iAudioListenerComponent.h>
 #include <igor/entities/components/iParticleEmitterComponent.h>
 #include <igor/entities/components/iParticleSystemComponent.h>
+#include <igor/entities/components/iPhysicsBodyComponent.h>
 
 #include <igor/entities/traversal/iEntityCopyTraverser.h>
 
@@ -78,6 +80,7 @@ namespace igor
         registerComponentType<iAudioListenerComponent>(iAudioListenerComponent::createInstance, iAudioListenerComponent::getTypeName());
         registerComponentType<iParticleEmitterComponent>(iParticleEmitterComponent::createInstance, iParticleEmitterComponent::getTypeName());
         registerComponentType<iParticleSystemComponent>(iParticleSystemComponent::createInstance, iParticleSystemComponent::getTypeName());
+        registerComponentType<iPhysicsBodyComponent>(iPhysicsBodyComponent::createInstance, iPhysicsBodyComponent::getTypeName());
 
         registerSystemType(iAnimationSystem::createInstance, iAnimationSystem::getTypeName());
         registerSystemType(iScriptSystem::createInstance, iScriptSystem::getTypeName());
@@ -93,6 +96,7 @@ namespace igor
         registerSystemType(iAudioSystem::createInstance, iAudioSystem::getTypeName());
         registerSystemType(iParticleSimulationSystem::createInstance, iParticleSimulationSystem::getTypeName());
         registerSystemType(iParticleRenderSystem::createInstance, iParticleRenderSystem::getTypeName());
+        registerSystemType(iPhysicsSystem::createInstance, iPhysicsSystem::getTypeName());
 
         _simulationFrameTime = iTimer::getInstance().getTime();
     }
@@ -150,6 +154,7 @@ namespace igor
         scene->addSystem(iLODSystem::getTypeName());
         scene->addSystem(iAudioSystem::getTypeName());
         scene->addSystem(iParticleSimulationSystem::getTypeName());
+        scene->addSystem(iPhysicsSystem::getTypeName());
 
         scene->addSystem(iCameraSystem::getTypeName()); // pre render
         scene->addSystem(iSkyBoxSystem::getTypeName());
