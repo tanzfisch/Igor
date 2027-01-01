@@ -196,6 +196,14 @@ private:
     \param source the event source
     */
     void onSavePrefab(const iWidgetPtr source);
+    void onCreateSkyBoxEntity(const iWidgetPtr source);
+    void onCreateWaterEntity(const iWidgetPtr source);
+    void onCreateParticleSystemEntity(const iWidgetPtr source);
+    void onCreateParticleEmitterEntity(const iWidgetPtr source);
+    void onCreatePhysicsBodyEntity(const iWidgetPtr source);
+    void onCreateAudioSourceEntity(const iWidgetPtr source);
+    void onCreateAudioListenerEntity(const iWidgetPtr source);
+    void onCreateLODSwitchEntity(const iWidgetPtr source);
 
     /*! populate outliner with sub scenes
 

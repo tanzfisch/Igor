@@ -20,6 +20,15 @@
 #include "components/UserControlComponentVelocity.h"
 #include "components/UserControlComponentUserData.h"
 #include "components/UserControlComponentVoxelTerrain.h"
+#include "components/UserControlComponentSkyBox.h"
+#include "components/UserControlComponentLODSwitch.h"
+#include "components/UserControlComponentLODTrigger.h"
+#include "components/UserControlComponentAudioSource.h"
+#include "components/UserControlComponentAudioListener.h"
+#include "components/UserControlComponentParticleEmitter.h"
+#include "components/UserControlComponentParticleSystem.h"
+#include "components/UserControlComponentPhysicsBody.h"
+#include "components/UserControlComponentWater.h"
 
 #include "../../MicaDefines.h"
 #include "../../outliner/WriteProtection.h"
@@ -363,6 +372,69 @@ void UserControlEntity::update()
     if (voxelTerrain != nullptr)
     {
         UserControlComponentVoxelTerrain *userControl = new UserControlComponentVoxelTerrain(_sceneID, _entityID, _componentsLayout);
+        userControl->onInit();
+        userControl->onUpdateUI();
+    }
+
+    if (entity->getComponent<iSkyBoxComponent>() != nullptr)
+    {
+        auto *userControl = new UserControlComponentSkyBox(_sceneID, _entityID, _componentsLayout);
+        userControl->onInit();
+        userControl->onUpdateUI();
+    }
+
+    if (entity->getComponent<iLODSwitchComponent>() != nullptr)
+    {
+        auto *userControl = new UserControlComponentLODSwitch(_sceneID, _entityID, _componentsLayout);
+        userControl->onInit();
+        userControl->onUpdateUI();
+    }
+
+    if (entity->getComponent<iLODTriggerComponent>() != nullptr)
+    {
+        auto *userControl = new UserControlComponentLODTrigger(_sceneID, _entityID, _componentsLayout);
+        userControl->onInit();
+        userControl->onUpdateUI();
+    }
+
+    if (entity->getComponent<iAudioSourceComponent>() != nullptr)
+    {
+        auto *userControl = new UserControlComponentAudioSource(_sceneID, _entityID, _componentsLayout);
+        userControl->onInit();
+        userControl->onUpdateUI();
+    }
+
+    if (entity->getComponent<iAudioListenerComponent>() != nullptr)
+    {
+        auto *userControl = new UserControlComponentAudioListener(_sceneID, _entityID, _componentsLayout);
+        userControl->onInit();
+        userControl->onUpdateUI();
+    }
+
+    if (entity->getComponent<iParticleEmitterComponent>() != nullptr)
+    {
+        auto *userControl = new UserControlComponentParticleEmitter(_sceneID, _entityID, _componentsLayout);
+        userControl->onInit();
+        userControl->onUpdateUI();
+    }
+
+    if (entity->getComponent<iParticleSystemComponent>() != nullptr)
+    {
+        auto *userControl = new UserControlComponentParticleSystem(_sceneID, _entityID, _componentsLayout);
+        userControl->onInit();
+        userControl->onUpdateUI();
+    }
+
+    if (entity->getComponent<iPhysicsBodyComponent>() != nullptr)
+    {
+        auto *userControl = new UserControlComponentPhysicsBody(_sceneID, _entityID, _componentsLayout);
+        userControl->onInit();
+        userControl->onUpdateUI();
+    }
+
+    if (entity->getComponent<iWaterComponent>() != nullptr)
+    {
+        auto *userControl = new UserControlComponentWater(_sceneID, _entityID, _componentsLayout);
         userControl->onInit();
         userControl->onUpdateUI();
     }

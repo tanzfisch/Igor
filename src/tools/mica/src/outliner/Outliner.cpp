@@ -315,6 +315,14 @@ void Outliner::onContextMenuTreeView(const iWidgetPtr source)
         else
         {
             _contextMenu.addAction("igor:create_new_entity", actionContext, editable);
+            _contextMenu.addCallback(iClickDelegate(this, &Outliner::onCreateSkyBoxEntity), "Create Sky Box", "Creates an entity with a Sky Box component.", "", editable, actionContext);
+            _contextMenu.addCallback(iClickDelegate(this, &Outliner::onCreateWaterEntity), "Create Water", "Creates an entity with an FFT Ocean Water component.", "", editable, actionContext);
+            _contextMenu.addCallback(iClickDelegate(this, &Outliner::onCreateParticleSystemEntity), "Create Particle System", "Creates an entity with a 3D Particle System component.", "", editable, actionContext);
+            _contextMenu.addCallback(iClickDelegate(this, &Outliner::onCreateParticleEmitterEntity), "Create Particle Emitter", "Creates an entity with a Particle Emitter component.", "", editable, actionContext);
+            _contextMenu.addCallback(iClickDelegate(this, &Outliner::onCreatePhysicsBodyEntity), "Create Physics Body", "Creates an entity with a Physics Body component.", "", editable, actionContext);
+            _contextMenu.addCallback(iClickDelegate(this, &Outliner::onCreateAudioSourceEntity), "Create Audio Source", "Creates an entity with a Positional Audio Source component.", "", editable, actionContext);
+            _contextMenu.addCallback(iClickDelegate(this, &Outliner::onCreateAudioListenerEntity), "Create Audio Listener", "Creates an entity with an Audio Listener component.", "", editable, actionContext);
+            _contextMenu.addCallback(iClickDelegate(this, &Outliner::onCreateLODSwitchEntity), "Create LOD Switch", "Creates an entity with a Distance LOD Switch component.", "", editable, actionContext);
             _contextMenu.addAction("igor:delete_entity", actionContext, removable);
             _contextMenu.addSeparator();
 
@@ -607,4 +615,96 @@ void Outliner::onHierarchyChanged(iEntityScenePtr scene)
     _writeProtectionHierarchyChanged = true;
 
     refresh();
+}
+
+static iEntityPtr createChildEntityFromContext(const iWidgetPtr source, const iaString &name)
+{
+    auto projectScene = iProject::getInstance().getRootScene();
+    if (projectScene == nullptr)
+    {
+        return nullptr;
+    }
+
+    iEntityPtr parent = nullptr;
+    if (source != nullptr && source->getUserData().hasValue())
+    {
+        auto ctx = std::dynamic_pointer_cast<iEntityActionContext>(source->getUserData().getValue<iActionContextPtr>());
+        if (ctx != nullptr && !ctx->getEntities().empty())
+        {
+            parent = projectScene->getEntity(ctx->getEntities()[0]);
+        }
+    }
+
+    iEntityPtr entity = projectScene->createEntity(name);
+    if (parent != nullptr)
+    {
+        entity->setParent(parent);
+    }
+    entity->addComponent(new iTransformComponent());
+    projectScene->setSelection({entity->getID()});
+    return entity;
+}
+
+void Outliner::onCreateSkyBoxEntity(const iWidgetPtr source)
+{
+    if (auto entity = createChildEntityFromContext(source, "Sky Box"))
+    {
+        entity->addComponent(new iSkyBoxComponent());
+    }
+}
+
+void Outliner::onCreateWaterEntity(const iWidgetPtr source)
+{
+    if (auto entity = createChildEntityFromContext(source, "Water"))
+    {
+        entity->addComponent(new iWaterComponent());
+    }
+}
+
+void Outliner::onCreateParticleSystemEntity(const iWidgetPtr source)
+{
+    if (auto entity = createChildEntityFromContext(source, "Particle System"))
+    {
+        entity->addComponent(new iParticleSystemComponent());
+    }
+}
+
+void Outliner::onCreateParticleEmitterEntity(const iWidgetPtr source)
+{
+    if (auto entity = createChildEntityFromContext(source, "Particle Emitter"))
+    {
+        entity->addComponent(new iParticleEmitterComponent());
+    }
+}
+
+void Outliner::onCreatePhysicsBodyEntity(const iWidgetPtr source)
+{
+    if (auto entity = createChildEntityFromContext(source, "Physics Body"))
+    {
+        entity->addComponent(new iPhysicsBodyComponent());
+    }
+}
+
+void Outliner::onCreateAudioSourceEntity(const iWidgetPtr source)
+{
+    if (auto entity = createChildEntityFromContext(source, "Audio Source"))
+    {
+        entity->addComponent(new iAudioSourceComponent());
+    }
+}
+
+void Outliner::onCreateAudioListenerEntity(const iWidgetPtr source)
+{
+    if (auto entity = createChildEntityFromContext(source, "Audio Listener"))
+    {
+        entity->addComponent(new iAudioListenerComponent());
+    }
+}
+
+void Outliner::onCreateLODSwitchEntity(const iWidgetPtr source)
+{
+    if (auto entity = createChildEntityFromContext(source, "LOD Switch"))
+    {
+        entity->addComponent(new iLODSwitchComponent());
+    }
 }
