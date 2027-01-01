@@ -50,7 +50,7 @@ namespace igor
         _lowestLOD = lodCount - 1;
         _lodRingRadius = std::max<int64>(1, lodRingRadius);
         // top-level blocks are discovered (and their top drawable children kept) well beyond the outermost ring
-        _voxelBlockDiscoveryDistance = iaVector3I(_lodRingRadius + 5, _lodRingRadius + 5, _lodRingRadius + 5);
+        _voxelBlockDiscoveryDistance = iaVector3I(_lodRingRadius + 3, _lodRingRadius + 3, _lodRingRadius + 3);
 
         initBlocks();
     }
@@ -112,20 +112,26 @@ namespace igor
             {
                 if (block->_voxelGenerationTaskID != iTask::INVALID_TASK_ID)
                 {
-                    auto task = iTaskManager::getInstance().getTask(block->_voxelGenerationTaskID);
-                    if (task != nullptr)
+                    if (!iTaskManager::getInstance().cancelQueuedTask(block->_voxelGenerationTaskID))
                     {
-                        task->abort();
+                        auto task = iTaskManager::getInstance().getTask(block->_voxelGenerationTaskID);
+                        if (task != nullptr)
+                        {
+                            task->abort();
+                        }
                     }
                     block->_voxelGenerationTaskID = iTask::INVALID_TASK_ID;
                 }
 
                 if (block->_meshGenerationTaskID != iTask::INVALID_TASK_ID)
                 {
-                    auto task = iTaskManager::getInstance().getTask(block->_meshGenerationTaskID);
-                    if (task != nullptr)
+                    if (!iTaskManager::getInstance().cancelQueuedTask(block->_meshGenerationTaskID))
                     {
-                        task->abort();
+                        auto task = iTaskManager::getInstance().getTask(block->_meshGenerationTaskID);
+                        if (task != nullptr)
+                        {
+                            task->abort();
+                        }
                     }
                     block->_meshGenerationTaskID = iTask::INVALID_TASK_ID;
                 }
@@ -478,7 +484,7 @@ namespace igor
         _lodRingRadius = clamped;
         if (!_customDiscoveryDistance)
         {
-            _voxelBlockDiscoveryDistance = iaVector3I(_lodRingRadius + 5, _lodRingRadius + 5, _lodRingRadius + 5);
+            _voxelBlockDiscoveryDistance = iaVector3I(_lodRingRadius + 3, _lodRingRadius + 3, _lodRingRadius + 3);
         }
         _dirtyDiscovery = true;
         increaseVersion();

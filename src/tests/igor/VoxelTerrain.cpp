@@ -1567,14 +1567,14 @@ IAUX_TEST(VoxelTerrainTests, PrefabSerializationKeepsSettingsTweakedAfterPreset)
 IAUX_TEST(VoxelTerrainTests, DiscoveryDistanceDefaultsAndValidation)
 {
     iVoxelTerrainComponent terrain;
+    IAUX_EXPECT_EQUAL(terrain.getDiscoveryDistance()._x, 4);
+    IAUX_EXPECT_EQUAL(terrain.getDiscoveryDistance()._y, 4);
+    IAUX_EXPECT_EQUAL(terrain.getDiscoveryDistance()._z, 4);
+
+    terrain.setLODRingRadius(3);
     IAUX_EXPECT_EQUAL(terrain.getDiscoveryDistance()._x, 6);
     IAUX_EXPECT_EQUAL(terrain.getDiscoveryDistance()._y, 6);
     IAUX_EXPECT_EQUAL(terrain.getDiscoveryDistance()._z, 6);
-
-    terrain.setLODRingRadius(3);
-    IAUX_EXPECT_EQUAL(terrain.getDiscoveryDistance()._x, 8);
-    IAUX_EXPECT_EQUAL(terrain.getDiscoveryDistance()._y, 8);
-    IAUX_EXPECT_EQUAL(terrain.getDiscoveryDistance()._z, 8);
 
     terrain.setDiscoveryDistance(iaVector3I(6, 1, 2));
     IAUX_EXPECT_EQUAL(terrain.getDiscoveryDistance()._x, 6);
@@ -1795,9 +1795,9 @@ IAUX_TEST(VoxelTerrainTests, PrefabSerializationMissingDiscoveryDistanceUsesDefa
     IAUX_EXPECT_EQUAL(dstTerrain->getMaxDiscoveryBoundaries()._x, 8);
     IAUX_EXPECT_EQUAL(dstTerrain->getMaxDiscoveryBoundaries()._y, 3);
     IAUX_EXPECT_EQUAL(dstTerrain->getMaxDiscoveryBoundaries()._z, 12);
-    IAUX_EXPECT_EQUAL(dstTerrain->getDiscoveryDistance()._x, 6);
-    IAUX_EXPECT_EQUAL(dstTerrain->getDiscoveryDistance()._y, 6);
-    IAUX_EXPECT_EQUAL(dstTerrain->getDiscoveryDistance()._z, 6);
+    IAUX_EXPECT_EQUAL(dstTerrain->getDiscoveryDistance()._x, 4);
+    IAUX_EXPECT_EQUAL(dstTerrain->getDiscoveryDistance()._y, 4);
+    IAUX_EXPECT_EQUAL(dstTerrain->getDiscoveryDistance()._z, 4);
     IAUX_EXPECT_NEAR(dstTerrain->getIsoLevel(), 0.35, 1e-6);
     IAUX_EXPECT_EQUAL(dstTerrain->getVoxelSizeExponent(), -2);
     IAUX_EXPECT_EQUAL(dstTerrain->getPhysicsMaterialID(), 99u);

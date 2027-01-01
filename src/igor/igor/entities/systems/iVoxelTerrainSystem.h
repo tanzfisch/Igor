@@ -95,6 +95,10 @@ namespace igor
         /*! entity id of optional override observer
         */
         iEntityID _overrideObserverEntity = iEntityID::getInvalid();
+
+        /*! number of mesh tasks that may still be started in the current frame
+        */
+        int32 _meshTaskBudget = 0;
         /*! view of entities with voxel terrain component
         */
         iEntityViewPtr _view = nullptr;

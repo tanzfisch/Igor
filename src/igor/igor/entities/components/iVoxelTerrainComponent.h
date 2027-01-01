@@ -285,7 +285,7 @@ namespace igor
 
         /*! \returns the per-axis discovery distance around the observer in lowest-LOD blocks
 
-        Defaults to (6, 6, 6). Until setDiscoveryDistance is called, all axes use the LOD ring radius plus 5.
+        Defaults to (4, 4, 4). Until setDiscoveryDistance is called, all axes use the LOD ring radius plus 3.
         */
         const iaVector3I &getDiscoveryDistance() const;
 
@@ -405,7 +405,7 @@ namespace igor
 
         /*! voxel block discovery distance in lowest-LOD blocks per axis
         */
-        iaVector3I _voxelBlockDiscoveryDistance = iaVector3I(6, 6, 6);
+        iaVector3I _voxelBlockDiscoveryDistance = iaVector3I(4, 4, 4);
 
         /*! true if the discovery distance was set explicitly and no longer follows the LOD ring radius
         */

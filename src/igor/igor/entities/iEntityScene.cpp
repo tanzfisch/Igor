@@ -4,6 +4,8 @@
 
 #include <igor/entities/iEntityScene.h>
 
+#include <algorithm>
+
 #include <igor/entities/iEntitySystemModule.h>
 #include <igor/entities/systems/iCameraSystem.h>
 #include <igor/renderer/iRenderer.h>
@@ -151,6 +153,11 @@ namespace igor
             _mutex.unlock();
 
             iEntitySystemModule::getInstance().getDestroyEntityEvent()(entity);
+
+            _processQueueMutex.lock();
+            _processQueue.erase(std::remove(_processQueue.begin(), _processQueue.end(), entity), _processQueue.end());
+            _processQueueMutex.unlock();
+
             delete entity;
         }
 

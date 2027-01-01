@@ -71,7 +71,7 @@ namespace
         \param sceneName name of the scene
         \param octreeSize size of the scene's octree
         */
-        void start(const iaux::iaString &sceneName = "system_test", float64 octreeSize = 100000.0)
+        void start(const iaux::iaString &sceneName = "system_test", float64 octreeSize = igor::iEntityScene::DEFAULT_OCTREE_HALF_EDGE)
         {
             _started = true;
 
@@ -105,7 +105,7 @@ namespace
             }
 
             _scene = igor::iEntitySystemModule::getInstance().createScene(sceneName, igor::iEntitySceneID::getInvalid(), false);
-            _scene->initializeOctree(igor::iAACubed(iaux::iaVector3d(0.0, 0.0, 0.0), octreeSize));
+            _scene->initializeOctree(igor::iAACubed(iaux::iaVector3d(0.0, 0.0, 0.0), octreeSize), 8, igor::iEntityScene::DEFAULT_OCTREE_MAX_DEPTH);
             igor::iEntitySystemModule::getInstance().activateScene(_scene);
         }
 

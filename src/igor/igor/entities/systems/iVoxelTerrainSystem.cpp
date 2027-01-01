@@ -32,6 +32,7 @@ using namespace iaux;
 
 namespace igor
 {
+
     const iaVector3I s_childOffsetPosition[8] = {
         iaVector3I(0, 0, 0),
         iaVector3I(1, 0, 0),
@@ -43,6 +44,40 @@ namespace igor
         iaVector3I(0, 1, 1)
     };
     
+    static const int32 MESH_TASKS_PER_FRAME = 4;
+
+    static uint32 calcVoxelTaskPriority(uint32 lowestLOD, uint32 lod, int64 distance)
+    {
+        return (lowestLOD - lod) * 100 + static_cast<uint32>(std::min<int64>(std::max<int64>(0, distance), 99));
+    }
+
+    static bool cancelQueuedVoxelTask(iTaskID &taskID)
+    {
+        if (taskID != iTask::INVALID_TASK_ID && iTaskManager::isInstantiated() &&
+            iTaskManager::getInstance().cancelQueuedTask(taskID))
+        {
+            taskID = iTask::INVALID_TASK_ID;
+            return true;
+        }
+        return false;
+    }
+
+    static int64 lowerDiscoveryBoundary(int64 maxDiscoveryBoundary)
+    {
+        return maxDiscoveryBoundary >= iVoxelTerrainComponent::INFINITE_DISCOVERY_BOUNDARY ? -maxDiscoveryBoundary : 0;
+    }
+
+    static int64 floorDiv(int64 value, int64 divisor)
+    {
+        const int64 quotient = value / divisor;
+        return (value % divisor != 0 && ((value < 0) != (divisor < 0))) ? quotient - 1 : quotient;
+    }
+
+    static iaVector3I floorDiv(const iaVector3I &value, int64 divisor)
+    {
+        return iaVector3I(floorDiv(value._x, divisor), floorDiv(value._y, divisor), floorDiv(value._z, divisor));
+    }
+
     iVoxelTerrainSystem::iVoxelTerrainSystem()
     {
         _view = createView<iVoxelTerrainComponent>("voxel_terrain");
@@ -72,6 +107,8 @@ namespace igor
             return;
         }
 
+        _meshTaskBudget = MESH_TASKS_PER_FRAME;
+
         for (auto entity : _view->getEntities())
         {
             if (!entity->isActive())
@@ -94,6 +131,8 @@ namespace igor
         {
             return;
         }
+
+        _meshTaskBudget = MESH_TASKS_PER_FRAME;
 
         for (auto entity : scene->getEntities())
         {
@@ -171,7 +210,9 @@ namespace igor
 
                 localPos *= std::ldexp(1.0, -terrain->_voxelSizeExponent);
 
-                const iaVector3I observerPosition = localPos.convert<int64>();
+                const iaVector3I observerPosition(static_cast<int64>(std::floor(localPos._x)),
+                                                     static_cast<int64>(std::floor(localPos._y)),
+                                                     static_cast<int64>(std::floor(localPos._z)));
 
                 discoverBlocks(terrain, observerPosition);
                 updateBlocks(scene, terrainEntity, terrain, observerPosition);
@@ -206,12 +247,12 @@ namespace igor
 
         const int64 lodFactor = static_cast<int64>(1LL << terrain->_lowestLOD);
         const int64 worldBlockSize = iVoxelBlock::VOXEL_BLOCK_SIZE * lodFactor;
-        min /= worldBlockSize;
-        max /= worldBlockSize;
+        min = floorDiv(min, worldBlockSize);
+        max = floorDiv(max, worldBlockSize);
 
-        min._x = std::max(min._x, int64(0));
-        min._y = std::max(min._y, int64(0));
-        min._z = std::max(min._z, int64(0));
+        min._x = std::max(min._x, lowerDiscoveryBoundary(terrain->_maxDiscoveryBoundaries._x));
+        min._y = std::max(min._y, lowerDiscoveryBoundary(terrain->_maxDiscoveryBoundaries._y));
+        min._z = std::max(min._z, lowerDiscoveryBoundary(terrain->_maxDiscoveryBoundaries._z));
 
         max._x = std::min(max._x, terrain->_maxDiscoveryBoundaries._x);
         max._y = std::min(max._y, terrain->_maxDiscoveryBoundaries._y);
@@ -386,21 +427,21 @@ namespace igor
             terrain->_lastDiscoveryPosition = observerPosition;
 
             iaVector3I center = observerPosition;
-            center /= worldBlockSize;
+            center = floorDiv(center, worldBlockSize);
 
             iaVector3I start(center);
-            start._x -= terrain->_voxelBlockDiscoveryDistance;
-            start._y -= terrain->_voxelBlockDiscoveryDistance;
-            start._z -= terrain->_voxelBlockDiscoveryDistance;
+            start._x -= terrain->_voxelBlockDiscoveryDistance._x;
+            start._y -= terrain->_voxelBlockDiscoveryDistance._y;
+            start._z -= terrain->_voxelBlockDiscoveryDistance._z;
 
             iaVector3I stop(center);
-            stop._x += terrain->_voxelBlockDiscoveryDistance;
-            stop._y += terrain->_voxelBlockDiscoveryDistance;
-            stop._z += terrain->_voxelBlockDiscoveryDistance;
+            stop._x += terrain->_voxelBlockDiscoveryDistance._x;
+            stop._y += terrain->_voxelBlockDiscoveryDistance._y;
+            stop._z += terrain->_voxelBlockDiscoveryDistance._z;
 
-            start._x = std::max(start._x, int64(0));
-            start._y = std::max(start._y, int64(0));
-            start._z = std::max(start._z, int64(0));
+            start._x = std::max(start._x, lowerDiscoveryBoundary(terrain->_maxDiscoveryBoundaries._x));
+            start._y = std::max(start._y, lowerDiscoveryBoundary(terrain->_maxDiscoveryBoundaries._y));
+            start._z = std::max(start._z, lowerDiscoveryBoundary(terrain->_maxDiscoveryBoundaries._z));
 
             stop._x = std::min(stop._x, terrain->_maxDiscoveryBoundaries._x);
             stop._y = std::min(stop._y, terrain->_maxDiscoveryBoundaries._y);
@@ -446,6 +487,12 @@ namespace igor
     {
         setNeighboursDirty(terrain, currentBlock);
         detachNeighbours(terrain, currentBlock);
+
+        cancelQueuedVoxelTask(currentBlock->_voxelGenerationTaskID);
+        if (cancelQueuedVoxelTask(currentBlock->_meshGenerationTaskID))
+        {
+            currentBlock->_meshTaskData.reset();
+        }
 
         auto foundBlock = terrain->_voxelBlocks[currentBlock->_lod].find(currentBlock->_positionInLOD);
         if (foundBlock != terrain->_voxelBlocks[currentBlock->_lod].end())
@@ -539,7 +586,20 @@ namespace igor
         }
 
         iaVector3I distance = observerPosition;
-        distance /= voxelBlock->_size;
+        distance = floorDiv(distance, static_cast<int64>(voxelBlock->_size));
+        if (iTaskManager::isInstantiated())
+        {
+            if (voxelBlock->_voxelGenerationTaskID != iTask::INVALID_TASK_ID || voxelBlock->_meshGenerationTaskID != iTask::INVALID_TASK_ID)
+            {
+                const iaVector3I observerBlock = floorDiv(observerPosition, static_cast<int64>(voxelBlock->_size));
+                const int64 taskDistance = std::max(std::abs(observerBlock._x - voxelBlock->_positionInLOD._x),
+                                                    std::max(std::abs(observerBlock._y - voxelBlock->_positionInLOD._y),
+                                                             std::abs(observerBlock._z - voxelBlock->_positionInLOD._z)));
+                const uint32 priority = calcVoxelTaskPriority(terrain->_lowestLOD, voxelBlock->_lod, taskDistance);
+                iTaskManager::getInstance().setTaskPriority(voxelBlock->_voxelGenerationTaskID, priority);
+                iTaskManager::getInstance().setTaskPriority(voxelBlock->_meshGenerationTaskID, priority);
+            }
+        }
         distance -= voxelBlock->_positionInLOD;
         distance._x = std::abs(distance._x);
         distance._y = std::abs(distance._y);
@@ -549,9 +609,9 @@ namespace igor
 
         if (voxelBlock->_lod == terrain->_lowestLOD)
         {
-            if (distance._x <= terrain->_voxelBlockDiscoveryDistance &&
-                distance._y <= terrain->_voxelBlockDiscoveryDistance &&
-                distance._z <= terrain->_voxelBlockDiscoveryDistance)
+            if (distance._x <= terrain->_voxelBlockDiscoveryDistance._x &&
+                distance._y <= terrain->_voxelBlockDiscoveryDistance._y &&
+                distance._z <= terrain->_voxelBlockDiscoveryDistance._z)
             {
                 inRange = true;
             }
@@ -613,7 +673,7 @@ namespace igor
                 voxelBlock->_voxelBlockInfo->_lod = voxelBlock->_lod;
 
                 // coarse LODs first, and within a LOD the blocks nearest to the observer first
-                const uint32 priority = (terrain->_lowestLOD - voxelBlock->_lod) * 100 + static_cast<uint32>(std::min<int64>(chebyshev, 99));
+                const uint32 priority = calcVoxelTaskPriority(terrain->_lowestLOD, voxelBlock->_lod, chebyshev);
 
                 auto *task = new iTaskGenerateVoxels(voxelBlock->_voxelBlockInfo, voxelBlock->_voxelData, priority, terrain->_generateVoxelsDelegate);
                 if (terrain->usesBuiltInTerrainGenerator())
@@ -893,7 +953,9 @@ namespace igor
                     }
 
                     const iaVector3I position = voxelBlock->_positionInLOD + iaVector3I(dx, dy, dz);
-                    if (position._x < 0 || position._y < 0 || position._z < 0 ||
+                    if (position._x < lowerDiscoveryBoundary(terrain->_maxDiscoveryBoundaries._x) * extentScale ||
+                        position._y < lowerDiscoveryBoundary(terrain->_maxDiscoveryBoundaries._y) * extentScale ||
+                        position._z < lowerDiscoveryBoundary(terrain->_maxDiscoveryBoundaries._z) * extentScale ||
                         position._x >= terrain->_maxDiscoveryBoundaries._x * extentScale ||
                         position._y >= terrain->_maxDiscoveryBoundaries._y * extentScale ||
                         position._z >= terrain->_maxDiscoveryBoundaries._z * extentScale)
@@ -1130,7 +1192,9 @@ namespace igor
         for (int i = 0; i < 6; ++i)
         {
             const iaVector3I neighbourPos = voxelBlock->_positionInLOD + offsets[i];
-            if (neighbourPos._x < 0 || neighbourPos._y < 0 || neighbourPos._z < 0 ||
+            if (neighbourPos._x < lowerDiscoveryBoundary(terrain->_maxDiscoveryBoundaries._x) * extentScale ||
+                neighbourPos._y < lowerDiscoveryBoundary(terrain->_maxDiscoveryBoundaries._y) * extentScale ||
+                neighbourPos._z < lowerDiscoveryBoundary(terrain->_maxDiscoveryBoundaries._z) * extentScale ||
                 neighbourPos._x >= maxX || neighbourPos._y >= maxY || neighbourPos._z >= maxZ)
             {
                 continue;
@@ -1160,8 +1224,10 @@ namespace igor
             if (voxelBlock->_voxelData != nullptr)
             {
                 auto parent = terrain->_voxelBlocksMap.find(voxelBlock->_parent);
-                if (parent != terrain->_voxelBlocksMap.end() && parent->second->_voxelData != nullptr)
+                if (parent != terrain->_voxelBlocksMap.end() && parent->second->_voxelData != nullptr &&
+                    _meshTaskBudget > 0)
                 {
+                    _meshTaskBudget--;
                     voxelBlock->_mutationCounter++;
 
                     iaVector3I voxelOffsetToNextLOD(s_childOffsetPosition[voxelBlock->_childAddress]);
@@ -1179,12 +1245,12 @@ namespace igor
                     taskData->_neighboursLOD = voxelBlock->_neighboursLOD;
                     taskData->_isoLevel = terrain->_isoLevel;
 
-                    const iaVector3I observerBlock = observerPosition / static_cast<int64>(voxelBlock->_size);
+                    const iaVector3I observerBlock = floorDiv(observerPosition, static_cast<int64>(voxelBlock->_size));
                     const int64 meshDistance = std::max(std::abs(observerBlock._x - voxelBlock->_positionInLOD._x),
                                                         std::max(std::abs(observerBlock._y - voxelBlock->_positionInLOD._y),
                                                                  std::abs(observerBlock._z - voxelBlock->_positionInLOD._z)));
                     
-                    const uint32 priority = (terrain->_lowestLOD - voxelBlock->_lod) * 100 + static_cast<uint32>(std::min<int64>(meshDistance, 99));
+                    const uint32 priority = calcVoxelTaskPriority(terrain->_lowestLOD, voxelBlock->_lod, meshDistance);
 
                     auto *task = new iTaskGenerateVoxelMesh(taskData, priority);
                     voxelBlock->_meshTaskData = taskData;
@@ -1235,14 +1301,33 @@ namespace igor
                 blockName += "_lod";
                 blockName += iaString::toString(voxelBlock->_lod);
 
-                iEntityPtr blockEntity = scene->createEntity(blockName);
-                blockEntity->setParent(terrainEntity);
-
                 const float64 voxelSize = std::ldexp(1.0, terrain->_voxelSizeExponent);
                 const float64 blockSize = static_cast<float64>(voxelBlock->_size) * voxelSize;
                 const iaVector3d position(static_cast<float64>(voxelBlock->_positionInLOD._x) * blockSize,
                                           static_cast<float64>(voxelBlock->_positionInLOD._y) * blockSize,
                                           static_cast<float64>(voxelBlock->_positionInLOD._z) * blockSize);
+
+                if (scene->hasOctree())
+                {
+                    iaMatrixd terrainMatrix;
+                    terrainMatrix.identity();
+                    auto terrainTransform = terrainEntity->getComponent<iTransformComponent>();
+                    if (terrainTransform != nullptr)
+                    {
+                        terrainMatrix = terrainTransform->getWorldMatrix();
+                    }
+
+                    const float64 halfSize = blockSize * 0.5;
+                    const iaVector3d worldCenter = terrainMatrix * (position + iaVector3d(halfSize, halfSize, halfSize));
+                    if (!iIntersection::intersects(worldCenter, scene->getOctree().getVolume()))
+                    {
+                        voxelBlock->_state = iVoxelBlockState::Ready;
+                        return;
+                    }
+                }
+
+                iEntityPtr blockEntity = scene->createEntity(blockName);
+                blockEntity->setParent(terrainEntity);
 
                 blockEntity->addComponent(new iTransformComponent(position, iaQuaterniond(), iaVector3d(voxelSize, voxelSize, voxelSize)));
 

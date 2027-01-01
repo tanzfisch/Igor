@@ -235,7 +235,8 @@ namespace igor
             iEntitySystemModule::getInstance().activateScene(_activeScene);
             if (!_activeScene->hasOctree())
             {
-                _activeScene->initializeOctree(iAACubed(iaVector3d(0.0, 0.0, 0.0), 100000.0));
+                _activeScene->initializeOctree(iAACubed(iaVector3d(0.0, 0.0, 0.0), iEntityScene::DEFAULT_OCTREE_HALF_EDGE),
+                                                8, iEntityScene::DEFAULT_OCTREE_MAX_DEPTH);
             }
             return true;
         }
@@ -274,7 +275,8 @@ namespace igor
         // mesh rendering queries the octree, so a project scene without one would never draw meshes
         if (!_activeScene->hasOctree())
         {
-            _activeScene->initializeOctree(iAACubed(iaVector3d(0.0, 0.0, 0.0), 100000.0));
+            _activeScene->initializeOctree(iAACubed(iaVector3d(0.0, 0.0, 0.0), iEntityScene::DEFAULT_OCTREE_HALF_EDGE),
+                                                8, iEntityScene::DEFAULT_OCTREE_MAX_DEPTH);
         }
 
         if (projectJson.contains("scenes"))
