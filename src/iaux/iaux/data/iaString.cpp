@@ -268,18 +268,64 @@ namespace iaux
             size != 0 &&
             !isEmpty())
         {
-            int64 result = _charCount + 1;
+            int64 written = 0;
 
-            if (size < result)
+            for (int64 i = 0; i < _charCount; ++i)
             {
-                result = size;
+                uint32 character = static_cast<uint32>(_data[i]);
+                int units = 1;
+
+                if constexpr (sizeof(wchar_t) == 2)
+                {
+                    if (character >= 0xD800 && character <= 0xDBFF && i + 1 < _charCount)
+                    {
+                        uint32 next = static_cast<uint32>(_data[i + 1]);
+                        if (next >= 0xDC00 && next <= 0xDFFF)
+                        {
+                            character = 0x10000 + ((character - 0xD800) << 10) + (next - 0xDC00);
+                            units = 2;
+                        }
+                    }
+                }
+
+                char encoded[4];
+                int64 count = 0;
+
+                if (character < 0x80)
+                {
+                    encoded[count++] = static_cast<char>(character);
+                }
+                else if (character < 0x800)
+                {
+                    encoded[count++] = static_cast<char>(0xC0 | (character >> 6));
+                    encoded[count++] = static_cast<char>(0x80 | (character & 0x3F));
+                }
+                else if (character < 0x10000)
+                {
+                    encoded[count++] = static_cast<char>(0xE0 | (character >> 12));
+                    encoded[count++] = static_cast<char>(0x80 | ((character >> 6) & 0x3F));
+                    encoded[count++] = static_cast<char>(0x80 | (character & 0x3F));
+                }
+                else
+                {
+                    encoded[count++] = static_cast<char>(0xF0 | (character >> 18));
+                    encoded[count++] = static_cast<char>(0x80 | ((character >> 12) & 0x3F));
+                    encoded[count++] = static_cast<char>(0x80 | ((character >> 6) & 0x3F));
+                    encoded[count++] = static_cast<char>(0x80 | (character & 0x3F));
+                }
+
+                if (written + count >= size)
+                {
+                    break;
+                }
+
+                memcpy(buffer + written, encoded, count);
+                written += count;
+                i += units - 1;
             }
 
-            wcstombs(buffer, _data, result);
-
-            buffer[result - 1] = 0;
-
-            return result;
+            buffer[written] = 0;
+            return written + 1;
         }
 
         return 0;
@@ -485,18 +531,85 @@ namespace iaux
 
         if (text != nullptr)
         {
+            int64 byteCount = 0;
             if (size != INVALID_POSITION)
             {
                 con_assert(strlen(text) >= size, "inconsistant data");
-                _charCount = size;
+                byteCount = size;
             }
             else
             {
-                _charCount = static_cast<int64>(strlen(text));
+                byteCount = static_cast<int64>(strlen(text));
             }
 
-            _data = new wchar_t[_charCount + 1];
-            mbstowcs(_data, text, _charCount);
+            _data = new wchar_t[byteCount + 1];
+
+            for (int64 i = 0; i < byteCount;)
+            {
+                uint32 character = static_cast<uint8>(text[i++]);
+
+                if (character >= 0x80)
+                {
+                    int extra = 0;
+                    uint32 codepoint = 0;
+                    uint32 minimum = 0;
+
+                    if (character >= 0xC2 && character <= 0xDF)
+                    {
+                        extra = 1;
+                        codepoint = character & 0x1F;
+                        minimum = 0x80;
+                    }
+                    else if (character >= 0xE0 && character <= 0xEF)
+                    {
+                        extra = 2;
+                        codepoint = character & 0x0F;
+                        minimum = 0x800;
+                    }
+                    else if (character >= 0xF0 && character <= 0xF4)
+                    {
+                        extra = 3;
+                        codepoint = character & 0x07;
+                        minimum = 0x10000;
+                    }
+
+                    if (extra > 0 && i + extra <= byteCount)
+                    {
+                        bool valid = true;
+                        for (int j = 0; j < extra; ++j)
+                        {
+                            uint32 next = static_cast<uint8>(text[i + j]);
+                            if ((next & 0xC0) != 0x80)
+                            {
+                                valid = false;
+                                break;
+                            }
+                            codepoint = (codepoint << 6) | (next & 0x3F);
+                        }
+
+                        if (valid && codepoint >= minimum && codepoint <= 0x10FFFF &&
+                            (codepoint < 0xD800 || codepoint > 0xDFFF))
+                        {
+                            character = codepoint;
+                            i += extra;
+                        }
+                    }
+                }
+
+                if constexpr (sizeof(wchar_t) == 2)
+                {
+                    if (character > 0xFFFF)
+                    {
+                        character -= 0x10000;
+                        _data[_charCount++] = static_cast<wchar_t>(0xD800 + (character >> 10));
+                        _data[_charCount++] = static_cast<wchar_t>(0xDC00 + (character & 0x3FF));
+                        continue;
+                    }
+                }
+
+                _data[_charCount++] = static_cast<wchar_t>(character);
+            }
+
             _data[_charCount] = 0;
 
             CHECK_CONSISTENCY();

@@ -549,7 +549,7 @@ namespace iaux
 
         int index = 1;
         while (iaPath::exists(result)) {
-            result = path + stem + iaString::toString(index) + '.' + extension;
+            result = path + IGOR_PATHSEPARATOR + stem + iaString::toString(index) + '.' + extension;
             ++index;
         }
 

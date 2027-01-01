@@ -192,6 +192,7 @@ IAUX_TEST(FileDirTests, PathDirectoryOperationsAndFileIO)
 
     iaString unique = iaPath::generateUniqueFilename(filePath);
     IAUX_EXPECT_NOT_EQUAL(unique, filePath);
+    IAUX_EXPECT_EQUAL(unique, rootStr + L"/hello1.dat");
 
     iaPath::remove(renamedPath);
     IAUX_EXPECT_FALSE(iaPath::exists(renamedPath));
