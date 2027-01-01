@@ -13,11 +13,12 @@
 #include <iaux/system/iaConsole.h>
 
 #include <thread>
-#include <chrono>
+
 
 namespace igor
 {
-    bool iTaskManager::_running = false;
+
+    std::atomic<bool> iTaskManager::_running{false};
 
     static int64 getThreadCountFromConfig()
     {
@@ -66,7 +67,16 @@ namespace igor
 
     iTaskManager::~iTaskManager()
     {
+        _mutexRegularThreads.lock();
         iTaskManager::_running = false;
+        _mutexRegularThreads.unlock();
+
+        _mutexRenderContextThreads.lock();
+        for (auto &thread : _renderContextThreads)
+        {
+            thread.second._stopThread = true;
+        }
+        _mutexRenderContextThreads.unlock();
 
         flushIncomingTasks();
 
@@ -93,31 +103,49 @@ namespace igor
         con_debug("waiting for " << _renderContextThreads.size() << " render context threads to join");
 
         // render context threads
+        std::vector<iRenderContextThread *> renderContextThreads;
         _mutexRenderContextThreads.lock();
-        auto threadIter = _renderContextThreads.begin();
-        while (_renderContextThreads.end() != threadIter)
+        for (auto &thread : _renderContextThreads)
         {
-            (*threadIter).second._stopThread = true;
-            (*threadIter).first->join();
-            delete (*threadIter).first;
-            threadIter++;
+            thread.second._stopThread = true;
+            renderContextThreads.push_back(thread.first);
         }
+        _mutexRenderContextThreads.unlock();
+
+        for (auto thread : renderContextThreads)
+        {
+            thread->join();
+        }
+
+        _mutexRenderContextThreads.lock();
         _renderContextThreads.clear();
         _mutexRenderContextThreads.unlock();
+
+        for (auto thread : renderContextThreads)
+        {
+            delete thread;
+        }
 
         con_debug("waiting for " << _regularThreads.size() << " regular threads to join");
 
         // and regular threads
         _mutexRegularThreads.lock();
-        for (auto thread : _regularThreads)
+        std::vector<iThread *> regularThreads = _regularThreads;
+        _mutexRegularThreads.unlock();
+
+        for (auto thread : regularThreads)
         {
             thread->join();
             delete thread;
         }
+
+        _mutexRegularThreads.lock();
         _regularThreads.clear();
         _mutexRegularThreads.unlock();
 
         // no worker is running anymore, delete all tasks left
+        flushIncomingTasks();
+
         _mutexRenderContextTasks.lock();
         for (auto task : _renderContextTasksQueued)
         {
@@ -154,6 +182,80 @@ namespace igor
         {
             task->abort();
         }
+    }
+
+    bool iTaskManager::cancelQueuedTask(iTaskID taskID)
+    {
+        iTask *cancelled = nullptr;
+
+        _mutexAllTasks.lock();
+        auto iter = _allTasks.find(taskID);
+        if (iter != _allTasks.end())
+        {
+            iTask *task = iter->second;
+
+            _mutexIncomingTasks.lock();
+            auto incomingIter = std::find(_tasksIncoming.begin(), _tasksIncoming.end(), task);
+            if (incomingIter != _tasksIncoming.end())
+            {
+                _tasksIncoming.erase(incomingIter);
+                cancelled = task;
+            }
+            _mutexIncomingTasks.unlock();
+
+            if (cancelled == nullptr)
+            {
+                _mutexRegularTasks.lock();
+                auto queuedIter = std::find(_regularTasksQueued.begin(), _regularTasksQueued.end(), task);
+                if (queuedIter != _regularTasksQueued.end())
+                {
+                    _regularTasksQueued.erase(queuedIter);
+                    cancelled = task;
+                }
+                _mutexRegularTasks.unlock();
+            }
+
+            if (cancelled == nullptr)
+            {
+                _mutexRenderContextTasks.lock();
+                auto queuedIter = std::find(_renderContextTasksQueued.begin(), _renderContextTasksQueued.end(), task);
+                if (queuedIter != _renderContextTasksQueued.end())
+                {
+                    _renderContextTasksQueued.erase(queuedIter);
+                    cancelled = task;
+                }
+                _mutexRenderContextTasks.unlock();
+            }
+
+            if (cancelled != nullptr)
+            {
+                _allTasks.erase(iter);
+            }
+        }
+        _mutexAllTasks.unlock();
+
+        if (cancelled == nullptr)
+        {
+            return false;
+        }
+
+        delete cancelled;
+        return true;
+    }
+
+    void iTaskManager::setTaskPriority(iTaskID taskID, uint32 priority)
+    {
+        _mutexAllTasks.lock();
+        auto iter = _allTasks.find(taskID);
+        if (iter != _allTasks.end())
+        {
+            if (iter->second->getPriority() != priority)
+            {
+                iter->second->setPriority(priority);
+                _taskQueueOrderDirty = true;
+            }
+        }
+        _mutexAllTasks.unlock();
     }
 
     uint32 iTaskManager::getRegularThreadCount() const
@@ -234,11 +336,8 @@ namespace igor
         iRenderContextThread *workerThread = new iRenderContextThread(window);
         if (workerThread->isValid())
         {
-            ThreadContext context;
-            context._window = window;
-
             _mutexRenderContextThreads.lock();
-            _renderContextThreads[workerThread] = context;
+            _renderContextThreads[workerThread]._window = window;
             _mutexRenderContextThreads.unlock();
 
             workerThread->run(iThreadCallbackDelegate(this, &iTaskManager::workWithRenderContextTasks));
@@ -283,23 +382,34 @@ namespace igor
         _mutexRenderContextTasks.unlock();
 
         // remove render context threads
+        std::vector<iRenderContextThread *> threads;
         _mutexRenderContextThreads.lock();
-        auto threadIter = _renderContextThreads.begin();
-        while (_renderContextThreads.end() != threadIter)
+        for (auto &thread : _renderContextThreads)
         {
-            if ((*threadIter).second._window == window)
+            if (thread.second._window == window)
             {
-                (*threadIter).second._stopThread = true;
-                (*threadIter).first->join();
-                delete (*threadIter).first;
-                threadIter = _renderContextThreads.erase(threadIter);
-            }
-            else
-            {
-                ++threadIter;
+                thread.second._stopThread = true;
+                threads.push_back(thread.first);
             }
         }
         _mutexRenderContextThreads.unlock();
+
+        for (auto thread : threads)
+        {
+            thread->join();
+        }
+
+        _mutexRenderContextThreads.lock();
+        for (auto thread : threads)
+        {
+            _renderContextThreads.erase(thread);
+        }
+        _mutexRenderContextThreads.unlock();
+
+        for (auto thread : threads)
+        {
+            delete thread;
+        }
 
         // the workers of this window are joined, delete their running tasks that are left
         std::vector<iTaskID> removeFromAllTasks;
@@ -394,6 +504,7 @@ namespace igor
                     if (taskTodo->isRepeating())
                     {
                         _renderContextTasksQueued.push_back(taskTodo);
+                        _taskQueueOrderDirty = true;
                     }
                     else
                     {
@@ -471,6 +582,7 @@ namespace igor
                     if (taskTodo->isRepeating())
                     {
                         _regularTasksQueued.push_back(taskTodo);
+                        _taskQueueOrderDirty = true;
                     }
                     else
                     {
@@ -522,6 +634,9 @@ namespace igor
         const bool hasRegularThreads = !_regularThreads.empty();
         _mutexRegularThreads.unlock();
 
+        bool sortRegularTasks = _taskQueueOrderDirty.exchange(false);
+        bool sortRenderContextTasks = sortRegularTasks;
+
         for (auto incomingTask : incoming)
         {
             if (hasRegularThreads &&
@@ -530,24 +645,32 @@ namespace igor
                 _mutexRegularTasks.lock();
                 _regularTasksQueued.push_back(incomingTask);
                 _mutexRegularTasks.unlock();
+                sortRegularTasks = true;
             }
             else
             {
                 _mutexRenderContextTasks.lock();
                 _renderContextTasksQueued.push_back(incomingTask);
                 _mutexRenderContextTasks.unlock();
+                sortRenderContextTasks = true;
             }
         }
 
-        _mutexRegularTasks.lock();
-        _regularTasksQueued.sort([](const iTask *a, const iTask *b)
-                                 { return a->_priority < b->_priority; });
-        _mutexRegularTasks.unlock();
+        if (sortRegularTasks)
+        {
+            _mutexRegularTasks.lock();
+            _regularTasksQueued.sort([](const iTask *a, const iTask *b)
+                                     { return a->_priority < b->_priority; });
+            _mutexRegularTasks.unlock();
+        }
 
-        _mutexRenderContextTasks.lock();
-        _renderContextTasksQueued.sort([](const iTask *a, const iTask *b)
-                                       { return a->_priority < b->_priority; });
-        _mutexRenderContextTasks.unlock();
+        if (sortRenderContextTasks)
+        {
+            _mutexRenderContextTasks.lock();
+            _renderContextTasksQueued.sort([](const iTask *a, const iTask *b)
+                                           { return a->_priority < b->_priority; });
+            _mutexRenderContextTasks.unlock();
+        }
     }
 
     iTask *iTaskManager::getTask(iTaskID taskID)
@@ -596,6 +719,7 @@ namespace igor
                 _mutexIncomingTasks.lock();
                 _tasksIncoming.push_back(task);
                 _mutexIncomingTasks.unlock();
+                _taskQueueOrderDirty = true;
             }
         }
         else

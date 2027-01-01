@@ -37,6 +37,7 @@
 #include <iaux/system/iaEvent.h>
 using namespace iaux;
 
+#include <atomic>
 #include <list>
 #include <map>
 #include <vector>
@@ -75,7 +76,7 @@ namespace igor
 
             /*! flag to control the render context thread
             */
-            bool _stopThread = false;
+            std::atomic<bool> _stopThread{false};
         };
 
     public:
@@ -99,6 +100,25 @@ namespace igor
         \param taskID the task id to abort
         */
         void abortTask(iTaskID taskID);
+
+        /*! removes a task that has not started yet from the task queues and deletes it
+
+        a task that is already running, already finished or unknown is left unchanged.
+        the task finished event is not raised for a cancelled task
+
+        \param taskID the task id to cancel
+        \returns true if the task was queued and has been removed and deleted, false otherwise
+        */
+        bool cancelQueuedTask(iTaskID taskID);
+
+        /*! changes the priority of a task that is still managed by the task manager
+
+        the new priority is used the next time the task queues are sorted
+
+        \param taskID the task id
+        \param priority new priority, zero is highest
+        */
+        void setTaskPriority(iTaskID taskID, uint32 priority);
 
         /*! \returns regular thread count
         */
@@ -147,7 +167,7 @@ namespace igor
     private:
         /*! counts how many tasks where done
         */
-        uint64 _tasksDone = 0;
+        std::atomic<uint64> _tasksDone{0};
 
         /*! task finished event
         */
@@ -155,11 +175,15 @@ namespace igor
 
         /*! if true the task manager is running
         */
-        static bool _running;
+        static std::atomic<bool> _running;
 
         /*! incoming tasks
         */
         std::list<iTask *> _tasksIncoming;
+
+        /*! true when a task priority changed and the queued tasks have to be sorted again
+        */
+        std::atomic<bool> _taskQueueOrderDirty{false};
 
         /*! mutex for incoming tasks
         */
@@ -242,6 +266,8 @@ namespace igor
 
         /*! kills all render context tasks and threads that are associated with a specified window
 
+        signals the window's threads to stop and waits for them without holding the thread list mutex
+
         \param window the window these tasks and threads are associated with 
         */
         void killRenderContextThreads(iWindowPtr window);
@@ -259,6 +285,9 @@ namespace igor
         iTaskManager();
 
         /*! stops all threads and cleans up
+
+        signals all worker threads to stop, waits for them without holding the thread list mutexes
+        and deletes all remaining tasks, including tasks added while the workers were stopping
         */
         virtual ~iTaskManager();
     };

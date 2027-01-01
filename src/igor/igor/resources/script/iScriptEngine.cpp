@@ -13,6 +13,7 @@
 #include <igor/system/iMouse.h>
 #include <iaux/system/iaConsole.h>
 #include <iaux/data/iaConvert.h>
+#include <iaux/system/iaMutex.h>
 using namespace iaux;
 
 extern "C"
@@ -69,7 +70,7 @@ namespace igor
 
         bool execute(const char *script)
         {
-            auto lua = _lua[std::this_thread::get_id()];
+            auto lua = getLua();
             if (luaL_dostring(lua, script))
             {
                 const auto error = lua_tostring(lua, -1);
@@ -178,7 +179,7 @@ namespace igor
 
         bool initEntityScript(iEntityPtr entity, iScriptPtr script)
         {
-            auto lua = _lua[std::this_thread::get_id()];
+            auto lua = getLua();
 
             luabridge::LuaRef entityTable = luabridge::newTable(lua);
 
@@ -246,7 +247,7 @@ namespace igor
 
         bool deinitEntityScript(iEntityPtr entity)
         {
-            auto lua = _lua[std::this_thread::get_id()];
+            auto lua = getLua();
 
             // TODO
 
@@ -261,7 +262,7 @@ namespace igor
                 return true;
             }
 
-            auto lua = _lua[std::this_thread::get_id()];
+            auto lua = getLua();
 
             lua_rawgeti(lua, LUA_REGISTRYINDEX, entityData._initRef);
             lua_rawgeti(lua, LUA_REGISTRYINDEX, entityData._envRef);
@@ -284,7 +285,7 @@ namespace igor
                 return true;
             }
 
-            auto lua = _lua[std::this_thread::get_id()];
+            auto lua = getLua();
 
             lua_rawgeti(lua, LUA_REGISTRYINDEX, entityData._updateRef);
             lua_rawgeti(lua, LUA_REGISTRYINDEX, entityData._envRef);
@@ -301,12 +302,24 @@ namespace igor
             return true;
         }
 
+        /*! returns lua instance of the current thread
+         */
+        lua_State *getLua()
+        {
+            iaMutex::iaScopedLock lock(_mutexLua);
+            auto iter = _lua.find(std::this_thread::get_id());
+            return iter != _lua.end() ? iter->second : nullptr;
+        }
+
         void registerThread()
         {
             lua_State *lua = luaL_newstate();
             con_assert_sticky(lua != nullptr, "failed to init Lua");
 
-            _lua[std::this_thread::get_id()] = lua;
+            {
+                iaMutex::iaScopedLock lock(_mutexLua);
+                _lua[std::this_thread::get_id()] = lua;
+            }
 
             luaL_openlibs(lua);
         }
@@ -966,6 +979,10 @@ namespace igor
         /*! lua instance per thread
          */
         std::unordered_map<std::thread::id, lua_State *> _lua;
+
+        /*! mutex protecting the lua instances per thread
+         */
+        iaMutex _mutexLua;
 
         /*! entity data
          */
