@@ -5,94 +5,101 @@
 #include "ExampleSound.h"
 
 ExampleSound::ExampleSound(iWindowPtr window)
-    : ExampleBase(window, L"Sound", true, "igor_skybox_debug")
+    : ExampleBase(window, "Sound", true, "igor_skybox_debug")
 {
 }
 
 void ExampleSound::onInit()
 {
-    // load some sounds
+    iEntityScenePtr scene = iEntitySystemModule::getInstance().createScene("SoundScene");
+    _sceneID = scene->getID();
+    getView().setScene(_sceneID);
+
     _soundBeep = iResourceManager::getInstance().loadResource<iSound>("example_sound_beep");
-    _soundLeftRight = iResourceManager::getInstance().loadResource<iSound>("example_sound_left_right");
+    _soundLeftRight = iResourceManager::getInstance().loadResource<iSound>("example_sound_leftright");
 
-    // setup camera
-    iNodeTransform *camTransform = iNodeManager::getInstance().createNode<iNodeTransform>();
-    camTransform->setName("camera transform");
-    camTransform->translate(0, 3, 0);
-    camTransform->rotate(-0.4, iaAxis::X);
+    iEntityPtr light = scene->createEntity("light");
+    light->addComponent(new iTransformComponent(iaVector3d(100.0, 100.0, 100.0)));
+    auto *lightComp = light->addComponent(new iLightComponent());
+    lightComp->setAmbient(0.3f, 0.3f, 0.3f);
+    lightComp->setDiffuse(0.8f, 0.8f, 0.8f);
+    lightComp->setSpecular(1.0f, 1.0f, 1.0f);
 
-    iNodeCamera *camera = iNodeManager::getInstance().createNode<iNodeCamera>();
-    camera->setName("camera");
-    getScene()->getRoot()->insertNode(camTransform);
-    camTransform->insertNode(camera);
-    getView().setCamera(camera->getID());
+    iEntityPtr camera = scene->createEntity("camera");
+    camera->addComponent(new iTransformComponent());
+    camera->addComponent(new iCameraComponent());
+    auto *listener = camera->addComponent(new iAudioListenerComponent());
+    (void)listener;
 
-    // attach audio listener to camera
-    iNodeAudioListener *audioListener = iNodeManager::getInstance().createNode<iNodeAudioListener>();
-    audioListener->setName("audio listener");
-    camera->insertNode(audioListener);
+    iEntityPtr catCenter = scene->createEntity("cat center");
+    catCenter->addComponent(new iTransformComponent(iaVector3d(0.0, 0.0, -8.0)));
 
-    // setup audio source
-    iNodeTransform *catCenter = iNodeManager::getInstance().createNode<iNodeTransform>();
-    catCenter->setName("cat center");
-    catCenter->translate(0, 0, -8);
-    iNodeTransform *catRotate = iNodeManager::getInstance().createNode<iNodeTransform>();
-    catRotate->setName("cat rotate");
-    _rotate = catRotate->getID();
-    iNodeTransform *catTranslate = iNodeManager::getInstance().createNode<iNodeTransform>();
-    catTranslate->setName("cat translate");
-    catTranslate->translate(0, 0, 5);
-    catTranslate->rotate(M_PI * 0.5, iaAxis::Y);
+    iEntityPtr catRotate = scene->createEntity("cat rotate");
+    catRotate->setParent(catCenter);
+    catRotate->addComponent(new iTransformComponent());
+    _rotateEntityID = catRotate->getID();
 
-    // load a model to visualize the audio source
-    iNodeModel *catModel = iNodeManager::getInstance().createNode<iNodeModel>();
-    catModel->setModel("example_model_cat");
+    iEntityPtr catTranslate = scene->createEntity("cat translate");
+    catTranslate->setParent(catRotate);
+    catTranslate->addComponent(new iTransformComponent(
+        iaVector3d(0.0, 0.0, 5.0),
+        iaQuaterniond::fromEuler(iaVector3d(0.0, M_PI * 0.5, 0.0))));
 
-    // add the source
-    iNodeAudioSource *audioSource = iNodeManager::getInstance().createNode<iNodeAudioSource>();
-    audioSource->setName("audio source beep");
+    iModelPtr catModel = iResourceManager::getInstance().requestResource<iModel>("example_model_cat");
+    catTranslate->addComponent(new iMeshReferenceComponent(catModel));
+    catTranslate->addComponent(new iMeshRenderComponent());
+
+    auto *audioSource = catTranslate->addComponent(new iAudioSourceComponent());
     audioSource->setSound(_soundBeep);
     audioSource->setLoop(true);
     audioSource->play();
 
-    // add an extra stereo audio source
-    iNodeAudioSource *audioSourceStereo = iNodeManager::getInstance().createNode<iNodeAudioSource>();
-    audioSourceStereo->setName("audio source leftright");
+    iEntityPtr stereoEntity = scene->createEntity("audio source leftright");
+    stereoEntity->addComponent(new iTransformComponent());
+    auto *audioSourceStereo = stereoEntity->addComponent(new iAudioSourceComponent());
     audioSourceStereo->setSound(_soundLeftRight);
     audioSourceStereo->setLoop(true);
-    audioSourceStereo->setGain(0.3);
+    audioSourceStereo->setGain(0.3f);
     audioSourceStereo->play();
 
-    // add eversthing to the scene
-    getScene()->getRoot()->insertNode(catCenter);
-    catCenter->insertNode(catRotate);
-    catRotate->insertNode(catTranslate);
-    catTranslate->insertNode(catModel);
-    catTranslate->insertNode(audioSource);
+    iEntitySystemModule::getInstance().activateScene(scene);
 
-    getScene()->getRoot()->insertNode(audioSourceStereo);
-
-    // animation
     _timerHandle = new iTimerHandle(iTimerTickDelegate(this, &ExampleSound::onUpdate), iaTime::fromMilliseconds(10));
     _timerHandle->start();
 }
 
 void ExampleSound::onUpdate(const iaTime &time)
 {
-    iNodeTransform *transform = static_cast<iNodeTransform *>(iNodeManager::getInstance().getNode(_rotate));
-    transform->rotate(0.03f, iaAxis::Y);
+    iEntityScenePtr scene = iEntitySystemModule::getInstance().getScene(_sceneID);
+    if (scene == nullptr)
+    {
+        return;
+    }
+
+    iEntityPtr rotateEntity = scene->getEntity(_rotateEntityID);
+    if (rotateEntity != nullptr)
+    {
+        if (auto *transform = rotateEntity->getComponent<iTransformComponent>())
+        {
+            transform->rotate(iaQuaterniond::fromEuler(iaVector3d(0.0, 0.03, 0.0)));
+        }
+    }
 }
 
 void ExampleSound::onDeinit()
 {
-    // destroy timer handle
-    if (_timerHandle)
+    if (_timerHandle != nullptr)
     {
         delete _timerHandle;
         _timerHandle = nullptr;
     }
 
-    // free sounds
+    if (_sceneID.isValid())
+    {
+        iEntitySystemModule::getInstance().destroyScene(_sceneID);
+        _sceneID = iEntitySceneID::getInvalid();
+    }
+
     _soundBeep = nullptr;
     _soundLeftRight = nullptr;
 }

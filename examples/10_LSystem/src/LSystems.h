@@ -26,16 +26,15 @@
 //
 // contact: igorgameengine@protonmail.com
 
-#ifndef IGOR_LSYSTEMSEXAMPLE_H
-#define IGOR_LSYSTEMSEXAMPLE_H
+#ifndef __LSYSTEMS_EXAMPLE__
+#define __LSYSTEMS_EXAMPLE__
 
 #include <ExampleBase.h>
 
 /*! the LSystems example class
-*/
+ */
 class LSystems : public ExampleBase
 {
-
 public:
     /*! init
 
@@ -44,117 +43,97 @@ public:
     LSystems(iWindowPtr window);
 
     /*! does nothing
-    */
+     */
     ~LSystems() = default;
 
 private:
-    /*! id to transform node used for manipulating the heading of the camera
-    */
-    uint64 _cameraHeading = iNode::INVALID_NODE_ID;
+    /*! entity scene id
+     */
+    iEntitySceneID _sceneID = iEntitySceneID::getInvalid();
 
-    /*! id to transform node used for manipulating the pitch of the camera
-    */
-    uint64 _cameraPitch = iNode::INVALID_NODE_ID;
+    /*! camera heading entity id
+     */
+    iEntityID _cameraHeading = iEntityID::getInvalid();
 
-    /*! id to transform node used for manipulating the distance of the camera to the origin
-    */
-    uint64 _cameraTranslation = iNode::INVALID_NODE_ID;
+    /*! camera pitch entity id
+     */
+    iEntityID _cameraPitch = iEntityID::getInvalid();
 
-    /*! timer handle to control the movement of the light source over time
-    */
-    iTimerHandle *_animationTimingHandle = nullptr;
+    /*! camera translation entity id
+     */
+    iEntityID _cameraTranslation = iEntityID::getInvalid();
+
+    /*! current plant entity id
+     */
+    iEntityID _plantEntity = iEntityID::getInvalid();
 
     /*! counter to switch between styles of L-Systems
-    */
+     */
     uint32 _styleCounter = 0;
 
     /*! incarnation counter
-    */
+     */
     uint32 _incarnation = 1;
 
     /*! the L-System
-    */
+     */
     iLSystem _lSystem;
 
     /*! segment length
-    */
-    float32 _segmentLength = 0;
+     */
+    float32 _segmentLength = 0.25f;
 
     /*! angle between bones
-    */
-    float32 _angle = 0;
+     */
+    float32 _angle = 0.25f;
 
     /*! color of trunk
-    */
+     */
     iaColor3f _trunkColor;
 
     /*! color of branch
-    */
+     */
     iaColor3f _branchColor;
 
     /*! color of bud
-    */
+     */
     iaColor3f _budColor;
 
     /*! color of flower
-    */
+     */
     iaColor3f _flowerColor;
 
     /*! color of leaf
-    */
+     */
     iaColor3f _leafColor;
 
-    /*! node ids of plants in progress
-    */
-    std::vector<uint64> _plantsInProgress;
+    /*! L-System axiom
+     */
+    iaString _axiom;
 
-    /*! group node where we put the L-System model nodes in so we can delete them all at once
-    */
-    uint64 _groupNodeID = iNode::INVALID_NODE_ID;
+    /*! L-System iterations
+     */
+    uint32 _iterations = 4;
 
-    /*! \returns true if all plants are done creating
-    */
-    bool checkIfDone();
+    /*! shader for plant meshes
+     */
+    iShaderPtr _shader;
 
-    /*! generates L-Systems
-    */
-    void generateLSystems();
-
-    /*! init L-System with style 1
-    */
-    void initStyle1();
-
-    /*! init L-System with style 2
-    */
-    void initStyle2();
-
-    /*! init L-System with style 3
-    */
-    void initStyle3();
-
-    /*! generates plant at specified position
-
-    \param matrix matrix to position the plant
-    \param axiom start string to generate L-System
-    \param iterations iteration count
-    \param seed random seed
-    \retruns id of generated plant node
-    */
-    uint64 generatePlant(const iaMatrixd &matrix, const iaString &axiom, uint32 iterations, uint64 seed);
-
-    /*! deinit example
-    */
-    void onDeinit() override;
-
-    /*! init example
-    */
-    void onInit() override;
+    /*! configures the active L-system style and regenerates the plant
+     */
+    void generatePlant();
 
     /*! called on any other event
 
     \param event the event to handle
     */
     void onEvent(iEvent &event) override;
+
+    /*! called when key was pressed
+
+    \param event the event to handle
+    */
+    bool onKeyDown(iEventKeyDown &event);
 
     /*! handles mouse move event
 
@@ -170,15 +149,17 @@ private:
     */
     bool onMouseWheelEvent(iEventMouseWheel &event);
 
-    /*! called when key was pressed
+    /*! init example
+     */
+    void onInit() override;
 
-    \param event the event to handle
-    */
-    bool onKeyDown(iEventKeyDown &event);
+    /*! deinit example
+     */
+    void onDeinit() override;
 
     /*! \returns help screen string
-    */
-    iaString getHelpString() override;    
+     */
+    iaString getHelpString() override;
 };
 
-#endif // IGOR_LSYSTEMSEXAMPLE_H
+#endif // __LSYSTEMS_EXAMPLE__
