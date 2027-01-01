@@ -4,6 +4,8 @@
 
 #include "UserControlEntity.h"
 
+#include "ComponentMenu.h"
+
 #include "components/UserControlComponentTransform.h"
 #include "components/UserControlComponentSpriteRender.h"
 #include "components/UserControlComponentAnimation.h"
@@ -33,15 +35,13 @@
 #include "../../MicaDefines.h"
 #include "../../outliner/WriteProtection.h"
 
-#include <algorithm>
-
 UserControlEntity::UserControlEntity(iEntitySceneID sceneID, iEntityID entityID, const iWidgetPtr parent)
     : iUserControl(iWidgetType::iUserControl, parent), _sceneID(sceneID), _entityID(entityID)
 {
     con_assert(iEntitySystemModule::getInstance().getScene(getSceneID()) != nullptr, "invalid scene id");
     con_assert(iEntitySystemModule::getInstance().getScene(getSceneID())->getEntity(entityID) != nullptr, "invalid entity id");
 
-    _componentSelectionDialog = std::make_unique<iDialogDecisionBox>();
+    _componentMenu = std::make_unique<iDialogMenu>();
 }
 
 UserControlEntity::~UserControlEntity()
@@ -117,7 +117,7 @@ void UserControlEntity::init()
     _addComponent = new iWidgetButton(entityLayout);
     _addComponent->setHorizontalAlignment(iHorizontalAlignment::Left);
     _addComponent->setText("Add Component");
-    _addComponent->setTooltip("Opens a list of component types and adds the selected component to this entity. Components give the entity features such as rendering, lighting or scripted behavior.");
+    _addComponent->setTooltip("Opens a menu of component types grouped by category and adds the selected component to this entity. Components give the entity features such as rendering, lighting or scripted behavior.");
     _addComponent->setMinWidth(MICA_REGULAR_LABEL_SIZE);
     _addComponent->getClickEvent().add(iClickDelegate(this, &UserControlEntity::onAddComponentClicked));
 
@@ -150,14 +150,9 @@ void UserControlEntity::onEntityChanged(iEntityPtr entity)
     update();
 }
 
-void UserControlEntity::onDialogClosed(iDialogPtr source)
+void UserControlEntity::onComponentSelected(iWidgetPtr source)
 {
     if (WriteProtection::getInstance().isWriteProtected(getSceneID(), getEntityID()))
-    {
-        return;
-    }
-
-    if (_componentSelectionDialog->getReturnState() != iDialogReturnState::Ok)
     {
         return;
     }
@@ -174,19 +169,10 @@ void UserControlEntity::onDialogClosed(iDialogPtr source)
         return;
     }
 
-    const auto &componentTypes = iEntitySystemModule::getInstance().getRegisteredComponentTypes();
-
-    int selectedIndex = _componentSelectionDialog->getSelection();
-
-    auto iter = componentTypes.find(_typeIndices[selectedIndex]);
-    if (iter == componentTypes.end())
+    if (ComponentMenu::addComponent(entity, source))
     {
-        return;
+        update();
     }
-
-    entity->addComponent(iter->first, iter->second._factory());
-
-    update();
 }
 
 void UserControlEntity::onAddComponentClicked(iWidgetPtr source)
@@ -196,30 +182,21 @@ void UserControlEntity::onAddComponentClicked(iWidgetPtr source)
         return;
     }
 
-    const auto &componentTypes = iEntitySystemModule::getInstance().getRegisteredComponentTypes();
-    std::vector<iaString> selectionTexts;
-    _typeIndices.clear();
-
-    for (const auto &componentType : componentTypes)
-    {
-        _typeIndices.push_back(componentType.first);
-    }
-
-    std::sort(_typeIndices.begin(), _typeIndices.end(), [&componentTypes](const std::type_index &a, const std::type_index &b)
-              { return componentTypes.at(a)._displayName < componentTypes.at(b)._displayName; });
-
-    for (const auto &typeIndex : _typeIndices)
-    {
-        selectionTexts.push_back(componentTypes.at(typeIndex)._displayName);
-    }
-
-    _componentSelectionDialog->open(iDialogCloseDelegate(this, &UserControlEntity::onDialogClosed),
-                                    "Component Type Selection", "Select component type to add to entity", selectionTexts);
+    ComponentMenu::populate(*_componentMenu, iClickDelegate(this, &UserControlEntity::onComponentSelected));
+    _componentMenu->openBelow(_addComponent);
 }
 
 void UserControlEntity::updateWriteProtection()
 {
-    setEnabled(!WriteProtection::getInstance().isWriteProtected(getSceneID(), getEntityID()));
+    const bool writeProtected = WriteProtection::getInstance().isWriteProtected(getSceneID(), getEntityID());
+    setEnabled(!writeProtected);
+
+    if (writeProtected &&
+        _componentMenu->isOpen())
+    {
+        _componentMenu->setReturnState(iDialogReturnState::Cancel);
+        _componentMenu->close();
+    }
 }
 
 void UserControlEntity::update()

@@ -29,6 +29,12 @@ namespace igor
         return name;
     }
 
+    const iaString& iMeshReferenceComponent::getCategory()
+    {
+        static const iaString category("Rendering");
+        return category;
+    }
+
     iMeshReferenceComponent::iMeshReferenceComponent(iModelPtr model, const std::vector<iaString> &meshPaths)
         : _model(model), _meshPaths(meshPaths)
     {

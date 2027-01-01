@@ -29,6 +29,12 @@ namespace igor
         return name;
     }
 
+    const iaString &iVelocityComponent::getCategory()
+    {
+        static const iaString category("Transform");
+        return category;
+    }
+
     void iVelocityComponent::setVelocity(const iaVector3d &velocity)
     {
         _velocity = velocity;

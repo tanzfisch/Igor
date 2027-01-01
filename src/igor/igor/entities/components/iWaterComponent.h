@@ -63,6 +63,10 @@ namespace igor
          */
         static const iaString &getDisplayName();
 
+        /*! \returns category of component for use in UI
+         */
+        static const iaString &getCategory();
+
         /*! sets wind speed in m/s
 
         \param windSpeed wind speed at 10 m height

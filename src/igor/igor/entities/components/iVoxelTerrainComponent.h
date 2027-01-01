@@ -161,6 +161,10 @@ namespace igor
         */
         static const iaString &getDisplayName();
 
+        /*! \returns category of component for use in UI
+         */
+        static const iaString &getCategory();
+
         /*! sets observer entity to track for LOD discovery and transitions
 
         \param observerID the observer entity id (e.g. camera or player)

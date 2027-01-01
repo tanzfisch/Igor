@@ -28,6 +28,12 @@ namespace igor
         return name;
     }
 
+    const iaString &iGlobalBoundaryComponent::getCategory()
+    {
+        static const iaString category("Spatial");
+        return category;
+    }
+
     iEntityComponentPtr iGlobalBoundaryComponent::getCopy()
     {
         iGlobalBoundaryComponent *component = new iGlobalBoundaryComponent();

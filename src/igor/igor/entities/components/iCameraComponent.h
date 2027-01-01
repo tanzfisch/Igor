@@ -65,6 +65,10 @@ namespace igor
          */
         static const iaString &getDisplayName();
 
+        /*! \returns category of component for use in UI
+         */
+        static const iaString &getCategory();
+
         /*! sets the view port within a window.
 
         values have to be from 0.0 to 1.0 and represent a resolution independent unit.

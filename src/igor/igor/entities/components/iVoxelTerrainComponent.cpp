@@ -219,6 +219,12 @@ namespace igor
         return name;
     }
 
+    const iaString &iVoxelTerrainComponent::getCategory()
+    {
+        static const iaString category("Environment");
+        return category;
+    }
+
     iEntityComponentPtr iVoxelTerrainComponent::getCopy()
     {
         iVoxelTerrainComponent *component = new iVoxelTerrainComponent(

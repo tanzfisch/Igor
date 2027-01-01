@@ -37,6 +37,12 @@ namespace igor
         return name;
     }
 
+    const iaString &iPhysicsBodyComponent::getCategory()
+    {
+        static const iaString category("Physics");
+        return category;
+    }
+
     iEntityComponentPtr iPhysicsBodyComponent::getCopy()
     {
         auto copy = new iPhysicsBodyComponent();

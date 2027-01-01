@@ -113,6 +113,10 @@ namespace igor
          */
         iaString _displayName = iaString("");
 
+        /*! category of component for use in UI, "Other" if the component declares none
+         */
+        iaString _category = iaString("Other");
+
         iEntityComponentTypeInfo()
         {
         }

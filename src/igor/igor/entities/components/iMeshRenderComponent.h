@@ -81,6 +81,10 @@ namespace igor
          */
         static const iaString &getDisplayName();
 
+        /*! \returns category of component for use in UI
+         */
+        static const iaString &getCategory();
+
         /*! adds mesh to render component
 
         \param mesh the mesh to add

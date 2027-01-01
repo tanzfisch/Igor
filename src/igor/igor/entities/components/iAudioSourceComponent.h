@@ -63,6 +63,10 @@ namespace igor
          */
         static const iaString &getDisplayName();
 
+        /*! \returns category of component for use in UI
+         */
+        static const iaString &getCategory();
+
         /*! sets the sound resource played by this source
 
         \param sound the sound to bind

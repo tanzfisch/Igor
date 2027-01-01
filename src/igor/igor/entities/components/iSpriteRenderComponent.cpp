@@ -28,6 +28,12 @@ namespace igor
         return name;
     }
 
+    const iaString &iSpriteRenderComponent::getCategory()
+    {
+        static const iaString category("Rendering");
+        return category;
+    }
+
     iEntityComponentPtr iSpriteRenderComponent::getCopy()
     {
         iSpriteRenderComponent *component = new iSpriteRenderComponent();

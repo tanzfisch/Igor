@@ -28,6 +28,12 @@ namespace igor
         return name;
     }
 
+    const iaString &iWaterComponent::getCategory()
+    {
+        static const iaString category("Environment");
+        return category;
+    }
+
     iEntityComponentPtr iWaterComponent::getCopy()
     {
         auto copy = new iWaterComponent();

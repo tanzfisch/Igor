@@ -28,6 +28,12 @@ namespace igor
         return name;
     }
 
+    const iaString &iSkyBoxComponent::getCategory()
+    {
+        static const iaString category("Rendering");
+        return category;
+    }
+
     iEntityComponentPtr iSkyBoxComponent::getCopy()
     {
         return new iSkyBoxComponent(_texture, _boxSize);

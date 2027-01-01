@@ -70,6 +70,10 @@ namespace igor
          */
         static const iaString &getDisplayName();
 
+        /*! \returns category of component for use in UI
+         */
+        static const iaString &getCategory();
+
         /*! sets the active distance threshold for a child entity by ID
 
         \param childID ID of child entity

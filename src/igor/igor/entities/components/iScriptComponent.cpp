@@ -29,6 +29,12 @@ namespace igor
         return name;
     }
 
+    const iaString &iScriptComponent::getCategory()
+    {
+        static const iaString category("Logic");
+        return category;
+    }
+
     iEntityComponentPtr iScriptComponent::getCopy()
     {
         iScriptComponent *component = new iScriptComponent();

@@ -23,6 +23,12 @@ namespace igor
         return name;
     }
 
+    const iaString &iLODTriggerComponent::getCategory()
+    {
+        static const iaString category("Spatial");
+        return category;
+    }
+
     iEntityComponentPtr iLODTriggerComponent::getCopy()
     {
         return new iLODTriggerComponent();

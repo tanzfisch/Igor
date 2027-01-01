@@ -30,6 +30,12 @@ namespace igor
         return name;
     }
 
+    const iaString &iUserDataComponent::getCategory()
+    {
+        static const iaString category("Logic");
+        return category;
+    }
+
     iEntityComponentPtr iUserDataComponent::getCopy()
     {
         iUserDataComponent *component = new iUserDataComponent();

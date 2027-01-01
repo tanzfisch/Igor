@@ -33,6 +33,12 @@ namespace igor
         return name;
     }
 
+    const iaString &iOctreeComponent::getCategory()
+    {
+        static const iaString category("Spatial");
+        return category;
+    }
+
     iOctreeComponent::iOctreeComponent(iOctreed::ObjectPtr object)
         : _object(object)
     {

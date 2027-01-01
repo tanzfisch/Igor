@@ -35,6 +35,12 @@ namespace igor
         return name;
     }
 
+    const iaString &iTransformComponent::getCategory()
+    {
+        static const iaString category("Transform");
+        return category;
+    }
+
     iEntityComponentPtr iTransformComponent::getCopy()
     {
         iTransformComponent *component = new iTransformComponent();

@@ -21,6 +21,17 @@ namespace igor
         setTitle(title);
     }
 
+    iWidgetMenu::~iWidgetMenu()
+    {
+        delete _dialogMenu;
+        _dialogMenu = nullptr;
+    }
+
+    iDialogMenuPtr iWidgetMenu::getDialogMenu() const
+    {
+        return _dialogMenu;
+    }
+
     void iWidgetMenu::init()
     {
         setHorizontalAlignment(iHorizontalAlignment::Stretch);
@@ -70,6 +81,29 @@ namespace igor
     void iWidgetMenu::onClick(const iWidgetPtr source)
     {
         _preMenuOpenEvent(this);
+
+        if (_dialogMenu->_parentMenuDialog != IGOR_INVALID_ID)
+        {
+            iWidgetPtr parentDialog = iWidgetManager::getInstance().getWidget(_dialogMenu->_parentMenuDialog);
+            if (parentDialog != nullptr &&
+                static_cast<iDialogMenuPtr>(parentDialog)->_dropDown)
+            {
+                if (_dialogMenu->isOpen())
+                {
+                    return;
+                }
+
+                for (auto sibling : static_cast<iDialogMenuPtr>(parentDialog)->getSubMenus())
+                {
+                    if (sibling != this &&
+                        sibling->_dialogMenu->isOpen())
+                    {
+                        sibling->_dialogMenu->setReturnState(iDialogReturnState::Cancel);
+                        sibling->_dialogMenu->close();
+                    }
+                }
+            }
+        }
 
         iWidgetPtr parent = iWidgetManager::getInstance().getWidget(_menuParent);
 

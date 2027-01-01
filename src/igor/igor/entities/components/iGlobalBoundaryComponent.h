@@ -72,6 +72,10 @@ namespace igor
          */
         static const iaString &getDisplayName();
 
+        /*! \returns category of component for use in UI
+         */
+        static const iaString &getCategory();
+
         /*! \returns global boundary type
          */
         iGlobalBoundaryType getType() const;

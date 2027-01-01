@@ -2,6 +2,37 @@
 // (c) Copyright 2012-2026 by Martin A. Loga
 // see copyright notice in corresponding header file
 
+#include <type_traits>
+
+namespace detail
+{
+    /*! reads the optional category of a component type
+     */
+    template <typename T, typename = void>
+    struct iEntityComponentCategory
+    {
+        /*! \returns the default category
+         */
+        static iaString get()
+        {
+            return iaString("Other");
+        }
+    };
+
+    /*! reads the category declared by a component type
+     */
+    template <typename T>
+    struct iEntityComponentCategory<T, std::void_t<decltype(T::getCategory())>>
+    {
+        /*! \returns the declared category
+         */
+        static iaString get()
+        {
+            return T::getCategory();
+        }
+    };
+}
+
 template <typename T>
 void iEntitySystemModule::registerComponentType(iEntityComponentFactory factoryFunction, const iaString &componentTypeName)
 {
@@ -26,5 +57,6 @@ void iEntitySystemModule::registerComponentType(iEntityComponentFactory factoryF
 
     iEntityComponentTypeInfo typeInfo(factoryFunction, id, componentTypeName);
     typeInfo._displayName = T::getDisplayName();
+    typeInfo._category = detail::iEntityComponentCategory<T>::get();
     _registeredComponentTypes[typeID] = typeInfo;
 }

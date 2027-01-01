@@ -106,13 +106,9 @@ private:
     */
     iWidgetButtonPtr _addComponent = nullptr;
     
-    /*! indexed type indices
+    /*! drop down menu for selecting a component type
     */
-    std::vector<std::type_index> _typeIndices;
-
-    /*! component type selection dialog
-    */
-    std::unique_ptr<iDialogDecisionBox> _componentSelectionDialog;
+    std::unique_ptr<iDialogMenu> _componentMenu;
 
     /*! called on add component button clicked
 
@@ -132,9 +128,11 @@ private:
     */
     void onActiveChanged(iWidgetPtr source);
 
-    /*! called when component type selection dialog closed
+    /*! called when a component type was selected from the drop down menu
+
+    \param source the selected menu entry
     */
-    void onDialogClosed(iDialogPtr source);
+    void onComponentSelected(iWidgetPtr source);
 
     /*! called when entity changed
 

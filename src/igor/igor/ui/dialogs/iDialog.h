@@ -76,6 +76,7 @@ namespace igor
     {
 
         friend class iWidgetManager;
+        friend class iDialogMenu;
 
     public:
         /*! ctor initializes member variables and registers mouse events

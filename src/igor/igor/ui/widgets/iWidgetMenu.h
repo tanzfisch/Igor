@@ -62,9 +62,13 @@ namespace igor
         */
         iWidgetMenu(const iaString &title = "", const iWidgetPtr parent = nullptr);
 
-        /*! nothing to do
+        /*! deletes the menu dialog and its entries
         */
-        virtual ~iWidgetMenu() = default;
+        virtual ~iWidgetMenu();
+
+        /*! \returns the dialog that shows the entries of this menu
+        */
+        iDialogMenuPtr getDialogMenu() const;
 
         /*! sets the menu title
 

@@ -27,6 +27,12 @@ namespace igor
         return name;
     }
 
+    const iaString &iLODSwitchComponent::getCategory()
+    {
+        static const iaString category("Spatial");
+        return category;
+    }
+
     iEntityComponentPtr iLODSwitchComponent::getCopy()
     {
         auto copy = new iLODSwitchComponent();

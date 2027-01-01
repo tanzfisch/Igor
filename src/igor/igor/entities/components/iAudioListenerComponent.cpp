@@ -25,6 +25,12 @@ namespace igor
         return name;
     }
 
+    const iaString &iAudioListenerComponent::getCategory()
+    {
+        static const iaString category("Audio");
+        return category;
+    }
+
     iEntityComponentPtr iAudioListenerComponent::getCopy()
     {
         auto copy = new iAudioListenerComponent();

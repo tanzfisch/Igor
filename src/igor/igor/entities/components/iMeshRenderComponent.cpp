@@ -34,6 +34,12 @@ namespace igor
         return name;
     }
 
+    const iaString& iMeshRenderComponent::getCategory()
+    {
+        static const iaString category("Rendering");
+        return category;
+    }
+
     iEntityComponentPtr iMeshRenderComponent::getCopy()
     {
         iMeshRenderComponent *component = new iMeshRenderComponent();

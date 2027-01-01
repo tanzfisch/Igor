@@ -25,6 +25,12 @@ namespace igor
         return name;
     }
 
+    const iaString &iParticleSystemComponent::getCategory()
+    {
+        static const iaString category("Effects");
+        return category;
+    }
+
     iEntityComponentPtr iParticleSystemComponent::getCopy()
     {
         auto copy = new iParticleSystemComponent();

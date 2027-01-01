@@ -28,6 +28,12 @@ namespace igor
         return name;
     }
 
+    const iaString& iCircleComponent::getCategory()
+    {
+        static const iaString category("Physics");
+        return category;
+    }
+
     iCircleComponent::iCircleComponent(float64 radius, const iaVector2d &offset)
         : _radius(radius), _offset(offset)
     {
