@@ -66,6 +66,7 @@ Changelog                           {#changelog}
 - #529 line text edit supports selection, word navigation, scrolling, clipboard and undo/redo
 - #529 line text edit supports maximum length, password masking, input filters and unicode typing
 - #532 added checkable menu items and used one for the materials panel in mica view menu
+- #534 fix sky box clipping by camera near and far clip planes
 
 0.46.0
 ------
