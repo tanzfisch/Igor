@@ -142,6 +142,12 @@ namespace igor
                 scene->destroyEntity(block->_entityID);
             }
             block->_entityID = iEntityID::getInvalid();
+
+            if (destroyEntities && scene != nullptr && block->_collisionEntityID.isValid())
+            {
+                scene->destroyEntity(block->_collisionEntityID);
+            }
+            block->_collisionEntityID = iEntityID::getInvalid();
         }
 
         _voxelBlocksToDelete.clear();
@@ -248,6 +254,9 @@ namespace igor
             component->_layerTextures[i] = _layerTextures[i];
         }
         component->_physicsMaterialID = _physicsMaterialID;
+        component->_collisionEnabled = _collisionEnabled;
+        component->_collisionRadius = _collisionRadius;
+        component->_collisionAnchors = _collisionAnchors;
         component->_isoLevel = _isoLevel;
         component->_voxelSizeExponent = _voxelSizeExponent;
         component->_voxelBlockDiscoveryDistance = _voxelBlockDiscoveryDistance;
@@ -427,6 +436,61 @@ namespace igor
         }
     }
 
+    void iVoxelTerrainComponent::setCollisionEnabled(bool enabled)
+    {
+        _collisionEnabled = enabled;
+    }
+
+    bool iVoxelTerrainComponent::isCollisionEnabled() const
+    {
+        return _collisionEnabled;
+    }
+
+    void iVoxelTerrainComponent::setCollisionRadius(uint32 radius)
+    {
+        _collisionRadius = std::max<uint32>(1, radius);
+    }
+
+    uint32 iVoxelTerrainComponent::getCollisionRadius() const
+    {
+        return _collisionRadius;
+    }
+
+    void iVoxelTerrainComponent::addCollisionAnchor(const iEntityID &entityID)
+    {
+        if (!entityID.isValid() || std::find(_collisionAnchors.begin(), _collisionAnchors.end(), entityID) != _collisionAnchors.end())
+        {
+            return;
+        }
+
+        _collisionAnchors.push_back(entityID);
+        increaseVersion();
+    }
+
+    void iVoxelTerrainComponent::removeCollisionAnchor(const iEntityID &entityID)
+    {
+        auto iter = std::find(_collisionAnchors.begin(), _collisionAnchors.end(), entityID);
+        if (iter != _collisionAnchors.end())
+        {
+            _collisionAnchors.erase(iter);
+            increaseVersion();
+        }
+    }
+
+    void iVoxelTerrainComponent::clearCollisionAnchors()
+    {
+        if (!_collisionAnchors.empty())
+        {
+            _collisionAnchors.clear();
+            increaseVersion();
+        }
+    }
+
+    const std::vector<iEntityID> &iVoxelTerrainComponent::getCollisionAnchors() const
+    {
+        return _collisionAnchors;
+    }
+
     void iVoxelTerrainComponent::setPhysicsMaterialID(uint64 materialID)
     {
         _physicsMaterialID = materialID;
@@ -580,7 +644,7 @@ namespace igor
 
         for (const auto &pair : _voxelBlocksMap)
         {
-            if (pair.second != nullptr && pair.second->_entityID == entityID)
+            if (pair.second != nullptr && (pair.second->_entityID == entityID || pair.second->_collisionEntityID == entityID))
             {
                 return true;
             }

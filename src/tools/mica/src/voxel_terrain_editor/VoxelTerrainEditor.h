@@ -219,6 +219,14 @@ private:
     iUserControlVectorPtr _discoveryDistance = nullptr;
     iWidgetLineTextEditPtr _physicsMaterialID = nullptr;
 
+    /*! if true physics colliders are created for the terrain blocks
+    */
+    iWidgetCheckBoxPtr _collisionEnabled = nullptr;
+
+    /*! radius around the observer and the collision anchors in finest-detail blocks
+    */
+    iWidgetNumberChooserPtr _collisionRadius = nullptr;
+
     /*! init UI layout and widgets
      */
     void init();

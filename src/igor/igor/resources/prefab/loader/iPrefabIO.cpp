@@ -560,6 +560,24 @@ namespace igor
             component->setPhysicsMaterialID(componentJson["physicsMaterialID"].get<uint64>());
         }
 
+        if (componentJson.contains("collisionEnabled"))
+        {
+            component->setCollisionEnabled(componentJson["collisionEnabled"].get<bool>());
+        }
+
+        if (componentJson.contains("collisionRadius"))
+        {
+            component->setCollisionRadius(componentJson["collisionRadius"].get<uint32>());
+        }
+
+        if (componentJson.contains("collisionAnchors") && componentJson["collisionAnchors"].is_array())
+        {
+            for (const auto &anchor : componentJson["collisionAnchors"])
+            {
+                component->addCollisionAnchor(anchor.get<iaUUID>());
+            }
+        }
+
         if (componentJson.contains("observer"))
         {
             component->setObserver(componentJson["observer"].get<iaUUID>());
@@ -759,6 +777,18 @@ namespace igor
         componentJson["isoLevel"] = component->getIsoLevel();
         componentJson["voxelSizeExponent"] = component->getVoxelSizeExponent();
         componentJson["physicsMaterialID"] = component->getPhysicsMaterialID();
+        componentJson["collisionEnabled"] = component->isCollisionEnabled();
+        componentJson["collisionRadius"] = component->getCollisionRadius();
+
+        if (!component->getCollisionAnchors().empty())
+        {
+            json anchors = json::array();
+            for (const auto &anchor : component->getCollisionAnchors())
+            {
+                anchors.push_back(anchor);
+            }
+            componentJson["collisionAnchors"] = anchors;
+        }
 
         if (component->getObserver().isValid())
         {

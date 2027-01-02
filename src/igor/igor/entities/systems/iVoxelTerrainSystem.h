@@ -32,6 +32,8 @@
 #include <igor/entities/iEntitySystem.h>
 #include <igor/entities/components/iVoxelTerrainComponent.h>
 
+#include <vector>
+
 namespace igor
 {
     /*! voxel terrain system
@@ -99,6 +101,18 @@ namespace igor
         /*! number of mesh tasks that may still be started in the current frame
         */
         int32 _meshTaskBudget = 0;
+
+        /*! number of collision tasks that may still be started in the current frame
+        */
+        int32 _collisionTaskBudget = 0;
+
+        /*! terrain-local voxel positions of the observer and the collision anchors of the terrain being updated
+        */
+        std::vector<iaVector3d> _collisionCenters;
+
+        /*! terrain-local voxel positions the lowest-LOD blocks are discovered around (observer and collision anchors)
+        */
+        std::vector<iaVector3I> _discoveryCenters;
         /*! view of entities with voxel terrain component
         */
         iEntityViewPtr _view = nullptr;
@@ -196,6 +210,30 @@ namespace igor
         /*! computes 6-bit neighbour LOD transition mask for contouring cubes
         */
         uint8 calcLODTransition(iVoxelTerrainComponentPtr terrain, iVoxelBlock *voxelBlock);
+
+        /*! collects the collision centers and updates the colliders of all LOD 0 blocks
+        */
+        void updateCollisions(iEntityScenePtr scene, iEntityPtr terrainEntity, iVoxelTerrainComponentPtr terrain);
+
+        /*! \returns true if the block is within the collision radius of any collision center
+        */
+        bool isInCollisionRange(iVoxelTerrainComponentPtr terrain, const iVoxelBlock *voxelBlock) const;
+
+        /*! updates the collider of one LOD 0 block
+        */
+        void updateBlockCollision(iEntityScenePtr scene, iEntityPtr terrainEntity, iVoxelTerrainComponentPtr terrain, iVoxelBlock *voxelBlock);
+
+        /*! installs a finished collider, replacing the previous collider without a gap
+        */
+        void finalizeBlockCollision(iEntityScenePtr scene, iEntityPtr terrainEntity, iVoxelTerrainComponentPtr terrain, iVoxelBlock *voxelBlock);
+
+        /*! removes the collider of a block and discards its pending collision task result
+        */
+        void removeBlockCollision(iEntityScenePtr scene, iVoxelBlock *voxelBlock);
+
+        /*! releases the result of a finished collision task without installing it
+        */
+        void discardCollisionTaskResult(iVoxelBlock *voxelBlock);
     };
 
 } // namespace igor

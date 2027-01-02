@@ -368,6 +368,25 @@ namespace igor
         destroyCollisionConfig(getCollisionConfig(collisionConfigID));
     }
 
+    void iPhysics::releaseCollisionConfig(uint64 collisionConfigID)
+    {
+        if (!isCollisionConfig(collisionConfigID))
+        {
+            return;
+        }
+
+        iPhysicsCollisionConfig *config = getCollisionConfig(collisionConfigID);
+        const uint64 collisionID = config->isFinalized() ? config->getCollisionID() : iPhysicsCollision::INVALID_PHYSICSCOLLISION_ID;
+
+        destroyCollisionConfig(collisionConfigID);
+        delete config;
+
+        if (collisionID != iPhysicsCollision::INVALID_PHYSICSCOLLISION_ID)
+        {
+            releaseSharedCollision(collisionID);
+        }
+    }
+
     void iPhysics::destroyCollisionConfig(iPhysicsCollisionConfig *physicsCollisionConfig)
     {
         con_assert(physicsCollisionConfig != nullptr, "zero pointer");

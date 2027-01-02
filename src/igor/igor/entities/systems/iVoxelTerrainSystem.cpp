@@ -8,6 +8,7 @@
 #include <igor/entities/components/iMeshRenderComponent.h>
 #include <igor/entities/components/iPhysicsBodyComponent.h>
 #include <igor/physics/iPhysics.h>
+#include <igor/physics/iPhysicsBody.h>
 #include <igor/entities/components/iOctreeComponent.h>
 #include <igor/entities/components/iSphereComponent.h>
 #include <igor/entities/components/iTransformComponent.h>
@@ -15,6 +16,7 @@
 #include <igor/entities/iEntitySystemModule.h>
 #include <igor/entities/traversal/iEntityTransformTraverser.h>
 #include <igor/generation/iContouringCubes.h>
+#include <igor/terrain/tasks/iTaskGenerateVoxelCollision.h>
 #include <igor/terrain/tasks/iTaskGenerateVoxelMesh.h>
 #include <igor/terrain/tasks/iTaskGenerateVoxels.h>
 #include <igor/threading/iTaskManager.h>
@@ -47,6 +49,7 @@ namespace igor
     };
     
     static const int32 MESH_TASKS_PER_FRAME = 4;
+    static const int32 COLLISION_TASKS_PER_FRAME = 4;
 
     static uint32 calcVoxelTaskPriority(uint32 lowestLOD, uint32 lod, int64 distance)
     {
@@ -110,6 +113,7 @@ namespace igor
         }
 
         _meshTaskBudget = MESH_TASKS_PER_FRAME;
+        _collisionTaskBudget = COLLISION_TASKS_PER_FRAME;
 
         for (auto entity : _view->getEntities())
         {
@@ -135,6 +139,7 @@ namespace igor
         }
 
         _meshTaskBudget = MESH_TASKS_PER_FRAME;
+        _collisionTaskBudget = COLLISION_TASKS_PER_FRAME;
 
         for (auto entity : scene->getEntities())
         {
@@ -185,6 +190,10 @@ namespace igor
             observer = scene->getActiveCamera();
         }
 
+        _discoveryCenters.clear();
+        _collisionCenters.clear();
+        iaVector3d observerLocalVoxelPosition;
+
         if (observer != nullptr)
         {
             {
@@ -216,10 +225,66 @@ namespace igor
                                                      static_cast<int64>(std::floor(localPos._y)),
                                                      static_cast<int64>(std::floor(localPos._z)));
 
+                observerLocalVoxelPosition = localPos;
+                _discoveryCenters.push_back(observerPosition);
+
+                for (const auto &anchorID : terrain->_collisionAnchors)
+                {
+                    if (!terrain->_collisionEnabled)
+                    {
+                        break;
+                    }
+
+                    iEntityPtr anchor = scene->getEntity(anchorID);
+                    if (anchor == nullptr || !anchor->isActive())
+                    {
+                        continue;
+                    }
+
+                    iaVector3d anchorWorldPos;
+                    auto anchorTransform = anchor->getComponent<iTransformComponent>();
+                    if (anchorTransform != nullptr)
+                    {
+                        anchorWorldPos = anchorTransform->getWorldPosition();
+                    }
+
+                    iaVector3d anchorLocalPos = anchorWorldPos;
+                    if (terrainTransform != nullptr)
+                    {
+                        iaMatrixd invWorld = terrainTransform->getWorldMatrix();
+                        if (invWorld.invert())
+                        {
+                            anchorLocalPos = invWorld * anchorWorldPos;
+                        }
+                        else
+                        {
+                            anchorLocalPos = anchorWorldPos - terrainTransform->getWorldPosition();
+                        }
+                    }
+
+                    anchorLocalPos *= std::ldexp(1.0, -terrain->_voxelSizeExponent);
+                    _discoveryCenters.push_back(iaVector3I(static_cast<int64>(std::floor(anchorLocalPos._x)),
+                                                          static_cast<int64>(std::floor(anchorLocalPos._y)),
+                                                          static_cast<int64>(std::floor(anchorLocalPos._z))));
+                }
+
+                _collisionCenters.clear();
+                if (terrain->_collisionEnabled && iPhysics::isInstantiated())
+                {
+                    _collisionCenters.push_back(observerLocalVoxelPosition);
+                    for (size_t i = 1; i < _discoveryCenters.size(); ++i)
+                    {
+                        const iaVector3I &center = _discoveryCenters[i];
+                        _collisionCenters.push_back(iaVector3d(static_cast<float64>(center._x), static_cast<float64>(center._y), static_cast<float64>(center._z)));
+                    }
+                }
+
                 discoverBlocks(terrain, observerPosition);
                 updateBlocks(scene, terrainEntity, terrain, observerPosition);
             }
         }
+
+        updateCollisions(scene, terrainEntity, terrain);
 
         applyVoxelOperations(terrain);
     }
@@ -289,6 +354,14 @@ namespace igor
 
     void iVoxelTerrainSystem::updateBlocks(iEntityScenePtr scene, iEntityPtr terrainEntity, iVoxelTerrainComponentPtr terrain, const iaVector3I &observerPosition)
     {
+        for (auto &lodBlocks : terrain->_voxelBlocks)
+        {
+            for (auto &pair : lodBlocks)
+            {
+                pair.second->_collisionNeeded = terrain->_collisionEnabled && isInCollisionRange(terrain, pair.second);
+            }
+        }
+
         auto &voxelBlocks = terrain->_voxelBlocks[terrain->_lowestLOD];
 
         for (auto &pair : voxelBlocks)
@@ -349,6 +422,18 @@ namespace igor
             voxelBlock->_voxelGenerationTaskID = iTask::INVALID_TASK_ID;
         }
 
+        if (voxelBlock->_collisionTaskID != iTask::INVALID_TASK_ID)
+        {
+            if (iTaskManager::isInstantiated() &&
+                iTaskManager::getInstance().getTask(voxelBlock->_collisionTaskID) != nullptr)
+            {
+                return false;
+            }
+
+            voxelBlock->_collisionTaskID = iTask::INVALID_TASK_ID;
+            discardCollisionTaskResult(voxelBlock);
+        }
+
         return true;
     }
 
@@ -371,6 +456,8 @@ namespace igor
             scene->destroyEntity(voxelBlock->_entityID);
             voxelBlock->_entityID = iEntityID::getInvalid();
         }
+
+        removeBlockCollision(scene, voxelBlock);
 
         auto blockIter = terrain->_voxelBlocksMap.find(voxelBlock->_id);
         if (blockIter != terrain->_voxelBlocksMap.end())
@@ -423,55 +510,64 @@ namespace igor
         const int64 lodFactor = static_cast<int64>(1LL << terrain->_lowestLOD);
         const int64 worldBlockSize = iVoxelBlock::VOXEL_BLOCK_SIZE * lodFactor;
 
-        if (terrain->_dirtyDiscovery || observerPosition.distance2(terrain->_lastDiscoveryPosition) > worldBlockSize * worldBlockSize)
+        bool centersMoved = terrain->_dirtyDiscovery || _discoveryCenters.size() != terrain->_lastDiscoveryCenters.size();
+        for (size_t i = 0; !centersMoved && i < _discoveryCenters.size(); ++i)
+        {
+            centersMoved = _discoveryCenters[i].distance2(terrain->_lastDiscoveryCenters[i]) > worldBlockSize * worldBlockSize;
+        }
+
+        if (centersMoved)
         {
             terrain->_dirtyDiscovery = false;
             terrain->_lastDiscoveryPosition = observerPosition;
-
-            iaVector3I center = observerPosition;
-            center = floorDiv(center, worldBlockSize);
-
-            iaVector3I start(center);
-            start._x -= terrain->_voxelBlockDiscoveryDistance._x;
-            start._y -= terrain->_voxelBlockDiscoveryDistance._y;
-            start._z -= terrain->_voxelBlockDiscoveryDistance._z;
-
-            iaVector3I stop(center);
-            stop._x += terrain->_voxelBlockDiscoveryDistance._x;
-            stop._y += terrain->_voxelBlockDiscoveryDistance._y;
-            stop._z += terrain->_voxelBlockDiscoveryDistance._z;
-
-            start._x = std::max(start._x, lowerDiscoveryBoundary(terrain->_maxDiscoveryBoundaries._x, terrain->_minDiscoveryBoundaries._x));
-            start._y = std::max(start._y, lowerDiscoveryBoundary(terrain->_maxDiscoveryBoundaries._y, terrain->_minDiscoveryBoundaries._y));
-            start._z = std::max(start._z, lowerDiscoveryBoundary(terrain->_maxDiscoveryBoundaries._z, terrain->_minDiscoveryBoundaries._z));
-
-            stop._x = std::min(stop._x, terrain->_maxDiscoveryBoundaries._x);
-            stop._y = std::min(stop._y, terrain->_maxDiscoveryBoundaries._y);
-            stop._z = std::min(stop._z, terrain->_maxDiscoveryBoundaries._z);            
+            terrain->_lastDiscoveryCenters = _discoveryCenters;
 
             auto voxelBlocksToDelete = terrain->_voxelBlocks[terrain->_lowestLOD];
             auto &voxelBlocks = terrain->_voxelBlocks[terrain->_lowestLOD];
             iaVector3I voxelBlockPosition;
 
-            for (int64 voxelBlockX = start._x; voxelBlockX < stop._x; ++voxelBlockX)
+            for (const auto &discoveryCenter : _discoveryCenters)
             {
-                for (int64 voxelBlockY = start._y; voxelBlockY < stop._y; ++voxelBlockY)
-                {
-                    for (int64 voxelBlockZ = start._z; voxelBlockZ < stop._z; ++voxelBlockZ)
-                    {
-                        voxelBlockPosition.set(voxelBlockX, voxelBlockY, voxelBlockZ);
+                iaVector3I center = floorDiv(discoveryCenter, worldBlockSize);
 
-                        auto blockIter = voxelBlocks.find(voxelBlockPosition);
-                        if (blockIter == voxelBlocks.end())
+                iaVector3I start(center);
+                start._x -= terrain->_voxelBlockDiscoveryDistance._x;
+                start._y -= terrain->_voxelBlockDiscoveryDistance._y;
+                start._z -= terrain->_voxelBlockDiscoveryDistance._z;
+
+                iaVector3I stop(center);
+                stop._x += terrain->_voxelBlockDiscoveryDistance._x;
+                stop._y += terrain->_voxelBlockDiscoveryDistance._y;
+                stop._z += terrain->_voxelBlockDiscoveryDistance._z;
+
+                start._x = std::max(start._x, lowerDiscoveryBoundary(terrain->_maxDiscoveryBoundaries._x, terrain->_minDiscoveryBoundaries._x));
+                start._y = std::max(start._y, lowerDiscoveryBoundary(terrain->_maxDiscoveryBoundaries._y, terrain->_minDiscoveryBoundaries._y));
+                start._z = std::max(start._z, lowerDiscoveryBoundary(terrain->_maxDiscoveryBoundaries._z, terrain->_minDiscoveryBoundaries._z));
+
+                stop._x = std::min(stop._x, terrain->_maxDiscoveryBoundaries._x);
+                stop._y = std::min(stop._y, terrain->_maxDiscoveryBoundaries._y);
+                stop._z = std::min(stop._z, terrain->_maxDiscoveryBoundaries._z);
+
+                for (int64 voxelBlockX = start._x; voxelBlockX < stop._x; ++voxelBlockX)
+                {
+                    for (int64 voxelBlockY = start._y; voxelBlockY < stop._y; ++voxelBlockY)
+                    {
+                        for (int64 voxelBlockZ = start._z; voxelBlockZ < stop._z; ++voxelBlockZ)
                         {
-                            createVoxelBlock(terrain, terrain->_lowestLOD, voxelBlockPosition, 0);
-                        }
-                        else
-                        {
-                            auto blockToDeleteIter = voxelBlocksToDelete.find(voxelBlockPosition);
-                            if (blockToDeleteIter != voxelBlocksToDelete.end())
+                            voxelBlockPosition.set(voxelBlockX, voxelBlockY, voxelBlockZ);
+
+                            auto blockIter = voxelBlocks.find(voxelBlockPosition);
+                            if (blockIter == voxelBlocks.end())
                             {
-                                voxelBlocksToDelete.erase(blockToDeleteIter);
+                                createVoxelBlock(terrain, terrain->_lowestLOD, voxelBlockPosition, 0);
+                            }
+                            else
+                            {
+                                auto blockToDeleteIter = voxelBlocksToDelete.find(voxelBlockPosition);
+                                if (blockToDeleteIter != voxelBlocksToDelete.end())
+                                {
+                                    voxelBlocksToDelete.erase(blockToDeleteIter);
+                                }
                             }
                         }
                     }
@@ -494,6 +590,11 @@ namespace igor
         if (cancelQueuedVoxelTask(currentBlock->_meshGenerationTaskID))
         {
             currentBlock->_meshTaskData.reset();
+        }
+        if (cancelQueuedVoxelTask(currentBlock->_collisionTaskID))
+        {
+            currentBlock->_collisionTaskData.reset();
+            currentBlock->_pendingCollisionMesh = nullptr;
         }
 
         auto foundBlock = terrain->_voxelBlocks[currentBlock->_lod].find(currentBlock->_positionInLOD);
@@ -641,7 +742,8 @@ namespace igor
                 auto childIter = terrain->_voxelBlocksMap.find(voxelBlock->_children[i]);
                 if (childIter != terrain->_voxelBlocksMap.end())
                 {
-                    setInRange(terrain, childIter->second.get(), childrenInRange);
+                    iVoxelBlock *child = childIter->second.get();
+                    setInRange(terrain, child, childrenInRange);
                 }
             }
         }
@@ -654,7 +756,7 @@ namespace igor
         switch (voxelBlock->_state)
         {
         case iVoxelBlockState::Initial:
-            if (voxelBlock->_inRange || voxelBlock->_lod == terrain->_lowestLOD)
+            if (voxelBlock->_inRange || voxelBlock->_collisionNeeded || voxelBlock->_lod == terrain->_lowestLOD)
             {
                 voxelBlock->_state = iVoxelBlockState::Setup;
             }
@@ -1289,6 +1391,7 @@ namespace igor
         iMeshPtr mesh = voxelBlock->_meshTaskData->_mesh;
         voxelBlock->_meshGenerationTaskID = iTask::INVALID_TASK_ID;
         voxelBlock->_meshTaskData.reset();
+        voxelBlock->_mesh = mesh;
 
         if (mesh != nullptr)
         {
@@ -1344,15 +1447,6 @@ namespace igor
                 auto meshRender = blockEntity->addComponent(new iMeshRenderComponent());
                 meshRender->addMesh(mesh, terrain->_material);
 
-                if (voxelBlock->_lod == 0 && iPhysics::isInstantiated())
-                {
-                    auto physBody = blockEntity->addComponent(new iPhysicsBodyComponent());
-                    physBody->setMass(0.0);
-                    physBody->setMaterial(static_cast<int64>(terrain->_physicsMaterialID));
-                    physBody->addMesh(mesh, static_cast<int64>(terrain->_physicsMaterialID));
-                    physBody->finalizeCollision(false);
-                }
-
                 blockEntity->setActive(false);
                 voxelBlock->_entityID = blockEntity->getID();
             }
@@ -1393,6 +1487,212 @@ namespace igor
         }
 
         voxelBlock->_state = iVoxelBlockState::Ready;
+    }
+
+
+    static float64 distanceToInterval(float64 value, float64 min, float64 max)
+    {
+        if (value < min)
+        {
+            return min - value;
+        }
+        if (value > max)
+        {
+            return value - max;
+        }
+        return 0.0;
+    }
+
+    bool iVoxelTerrainSystem::isInCollisionRange(iVoxelTerrainComponentPtr terrain, const iVoxelBlock *voxelBlock) const
+    {
+        if (_collisionCenters.empty())
+        {
+            return false;
+        }
+
+        const float64 blockSize = static_cast<float64>(voxelBlock->_size);
+        const float64 radius = static_cast<float64>(terrain->_collisionRadius) * static_cast<float64>(iVoxelBlock::VOXEL_BLOCK_SIZE);
+        const iaVector3d min(static_cast<float64>(voxelBlock->_positionInLOD._x) * blockSize,
+                             static_cast<float64>(voxelBlock->_positionInLOD._y) * blockSize,
+                             static_cast<float64>(voxelBlock->_positionInLOD._z) * blockSize);
+        const iaVector3d max = min + iaVector3d(blockSize, blockSize, blockSize);
+
+        for (const auto &center : _collisionCenters)
+        {
+            const float64 dx = distanceToInterval(center._x, min._x, max._x);
+            const float64 dy = distanceToInterval(center._y, min._y, max._y);
+            const float64 dz = distanceToInterval(center._z, min._z, max._z);
+            if (std::max(dx, std::max(dy, dz)) <= radius)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    void iVoxelTerrainSystem::discardCollisionTaskResult(iVoxelBlock *voxelBlock)
+    {
+        if (voxelBlock->_collisionTaskData != nullptr && voxelBlock->_collisionTaskData->_collisionConfigID != 0 &&
+            iPhysics::isInstantiated())
+        {
+            iPhysics::getInstance().releaseCollisionConfig(voxelBlock->_collisionTaskData->_collisionConfigID);
+            voxelBlock->_collisionTaskData->_collisionConfigID = 0;
+        }
+
+        voxelBlock->_collisionTaskData.reset();
+        voxelBlock->_pendingCollisionMesh = nullptr;
+    }
+
+    void iVoxelTerrainSystem::removeBlockCollision(iEntityScenePtr scene, iVoxelBlock *voxelBlock)
+    {
+        if (voxelBlock->_collisionEntityID.isValid() && scene != nullptr)
+        {
+            scene->destroyEntity(voxelBlock->_collisionEntityID);
+        }
+        voxelBlock->_collisionEntityID = iEntityID::getInvalid();
+        voxelBlock->_collisionMesh = nullptr;
+
+        if (voxelBlock->_collisionTaskID != iTask::INVALID_TASK_ID && cancelQueuedVoxelTask(voxelBlock->_collisionTaskID))
+        {
+            voxelBlock->_collisionTaskData.reset();
+            voxelBlock->_pendingCollisionMesh = nullptr;
+        }
+    }
+
+    void iVoxelTerrainSystem::finalizeBlockCollision(iEntityScenePtr scene, iEntityPtr terrainEntity, iVoxelTerrainComponentPtr terrain, iVoxelBlock *voxelBlock)
+    {
+        if (!voxelBlock->_collisionTaskData->_finished.load(std::memory_order_acquire))
+        {
+            return;
+        }
+
+        if (iTaskManager::getInstance().getTask(voxelBlock->_collisionTaskID) != nullptr)
+        {
+            return;
+        }
+
+        voxelBlock->_collisionTaskID = iTask::INVALID_TASK_ID;
+        iMeshPtr mesh = voxelBlock->_pendingCollisionMesh;
+        const uint64 configID = voxelBlock->_collisionTaskData->_collisionConfigID;
+        voxelBlock->_collisionTaskData->_collisionConfigID = 0;
+        voxelBlock->_collisionTaskData.reset();
+        voxelBlock->_pendingCollisionMesh = nullptr;
+
+        const bool wanted = terrain->_collisionEnabled && voxelBlock->_collisionNeeded && voxelBlock->_mesh == mesh && mesh != nullptr;
+        if (!wanted || configID == 0)
+        {
+            if (configID != 0 && iPhysics::isInstantiated())
+            {
+                iPhysics::getInstance().releaseCollisionConfig(configID);
+            }
+            return;
+        }
+
+        const float64 voxelSize = std::ldexp(1.0, terrain->_voxelSizeExponent);
+        const float64 blockSize = static_cast<float64>(voxelBlock->_size) * voxelSize;
+        const iaVector3d position(static_cast<float64>(voxelBlock->_positionInLOD._x) * blockSize,
+                                  static_cast<float64>(voxelBlock->_positionInLOD._y) * blockSize,
+                                  static_cast<float64>(voxelBlock->_positionInLOD._z) * blockSize);
+
+        iaString blockName("voxel_block_collision_");
+        blockName += iaString::toString(voxelBlock->_positionInLOD._x);
+        blockName += "_";
+        blockName += iaString::toString(voxelBlock->_positionInLOD._y);
+        blockName += "_";
+        blockName += iaString::toString(voxelBlock->_positionInLOD._z);
+
+        iEntityPtr collisionEntity = scene->createEntity(blockName);
+        collisionEntity->setParent(terrainEntity);
+        collisionEntity->addComponent(new iTransformComponent(position, iaQuaterniond(), iaVector3d(voxelSize, voxelSize, voxelSize)));
+
+        auto physBody = collisionEntity->addComponent(new iPhysicsBodyComponent());
+        physBody->setMass(0.0);
+        physBody->setMaterial(static_cast<int64>(terrain->_physicsMaterialID));
+        physBody->addMesh(mesh, static_cast<int64>(terrain->_physicsMaterialID));
+        physBody->finalizeCollision(false);
+
+        if (voxelBlock->_collisionEntityID.isValid())
+        {
+            scene->destroyEntity(voxelBlock->_collisionEntityID);
+        }
+        voxelBlock->_collisionEntityID = collisionEntity->getID();
+        voxelBlock->_collisionMesh = mesh;
+
+        iPhysics::getInstance().releaseCollisionConfig(configID);
+    }
+
+    void iVoxelTerrainSystem::updateBlockCollision(iEntityScenePtr scene, iEntityPtr terrainEntity, iVoxelTerrainComponentPtr terrain, iVoxelBlock *voxelBlock)
+    {
+        if (voxelBlock->_collisionTaskID != iTask::INVALID_TASK_ID)
+        {
+            finalizeBlockCollision(scene, terrainEntity, terrain, voxelBlock);
+        }
+
+        if (voxelBlock->_collisionEntityID.isValid())
+        {
+            iEntityPtr collisionEntity = scene->getEntity(voxelBlock->_collisionEntityID);
+            if (collisionEntity != nullptr)
+            {
+                auto body = collisionEntity->getComponent<iPhysicsBodyComponent>();
+                auto transform = collisionEntity->getComponent<iTransformComponent>();
+                if (body != nullptr && transform != nullptr && body->isInitialized() && iPhysics::getInstance().isBody(body->getBodyID()))
+                {
+                    iPhysicsBody *physicsBody = iPhysics::getInstance().getBody(body->getBodyID());
+                    iaMatrixd bodyMatrix;
+                    physicsBody->getMatrix(bodyMatrix);
+                    if (bodyMatrix != transform->getWorldMatrix())
+                    {
+                        physicsBody->setMatrix(transform->getWorldMatrix());
+                    }
+                }
+            }
+        }
+
+        const bool wanted = terrain->_collisionEnabled && voxelBlock->_collisionNeeded && voxelBlock->_mesh != nullptr &&
+                            voxelBlock->_mesh->hasRawData() && iPhysics::isInstantiated();
+
+        if (!wanted)
+        {
+            if (voxelBlock->_collisionEntityID.isValid())
+            {
+                scene->destroyEntity(voxelBlock->_collisionEntityID);
+                voxelBlock->_collisionEntityID = iEntityID::getInvalid();
+                voxelBlock->_collisionMesh = nullptr;
+            }
+            return;
+        }
+
+        if (voxelBlock->_collisionMesh == voxelBlock->_mesh && voxelBlock->_collisionEntityID.isValid())
+        {
+            return;
+        }
+
+        if (voxelBlock->_collisionTaskID != iTask::INVALID_TASK_ID || _collisionTaskBudget <= 0 || !iTaskManager::isInstantiated())
+        {
+            return;
+        }
+
+        _collisionTaskBudget--;
+        auto taskData = std::make_shared<iVoxelCollisionTaskData>();
+        taskData->_mesh = voxelBlock->_mesh;
+        taskData->_materialID = static_cast<int64>(terrain->_physicsMaterialID);
+        voxelBlock->_collisionTaskData = taskData;
+        voxelBlock->_pendingCollisionMesh = voxelBlock->_mesh;
+        voxelBlock->_collisionTaskID = iTaskManager::getInstance().addTask(new iTaskGenerateVoxelCollision(taskData, 0));
+    }
+
+    void iVoxelTerrainSystem::updateCollisions(iEntityScenePtr scene, iEntityPtr terrainEntity, iVoxelTerrainComponentPtr terrain)
+    {
+        if (terrain->_voxelBlocks.empty())
+        {
+            return;
+        }
+
+        for (auto &pair : terrain->_voxelBlocks[0])
+        {
+            updateBlockCollision(scene, terrainEntity, terrain, pair.second);
+        }
     }
 
 } // namespace igor

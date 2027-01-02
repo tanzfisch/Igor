@@ -32,6 +32,7 @@
 #include <igor/entities/iEntity.h>
 #include <igor/terrain/data/iVoxelData.h>
 #include <igor/threading/iTaskManager.h>
+#include <igor/resources/mesh/iMesh.h>
 #include <igor/threading/tasks/iTask.h>
 
 #include <iaux/math/iaVector3.h>
@@ -56,6 +57,7 @@ namespace igor
 
     struct iVoxelBlockInfo;
     struct iVoxelMeshTaskData;
+    struct iVoxelCollisionTaskData;
     class iVoxelOperation;
 
     /*! voxel block (or tile) of a specific LOD
@@ -112,6 +114,10 @@ namespace igor
         */
         bool _childrenShown = false;
 
+        /*! if true this block is within the collision radius of the observer or a collision anchor
+        */
+        bool _collisionNeeded = false;
+
         /*! if true props placement has been triggered for this LOD 0 block
         */
         bool _propsPlaced = false;
@@ -133,6 +139,30 @@ namespace igor
         /*! id of child entity representing this block in the entity scene
         */
         iEntityID _entityID = iEntityID::getInvalid();
+
+        /*! latest mesh generated for this block (may be null if the block produced no geometry)
+        */
+        iMeshPtr _mesh;
+
+        /*! id of child entity holding the physics collider of this block
+        */
+        iEntityID _collisionEntityID = iEntityID::getInvalid();
+
+        /*! mesh the current collider was built from
+        */
+        iMeshPtr _collisionMesh;
+
+        /*! mesh the pending collision task is building a collider for
+        */
+        iMeshPtr _pendingCollisionMesh;
+
+        /*! id of collision generation task
+        */
+        iTaskID _collisionTaskID = iTask::INVALID_TASK_ID;
+
+        /*! shared payload with active collision generation task
+        */
+        std::shared_ptr<iVoxelCollisionTaskData> _collisionTaskData;
 
         /*! every time the tile changes this counter goes up
         */

@@ -477,6 +477,8 @@ namespace
             {"LOD Ring Radius", "Radius of each level of detail ring, in blocks. Raising it keeps higher detail farther from the viewer."},
             {"Discovery Distance", "Number of lowest-LOD blocks streamed around the observer along X, Y and Z, at least 1 per axis. Y can be small for mostly flat worlds. The cost grows with X × Y × Z."},
             {"Physics Material", "Physics material id used for terrain collision."},
+            {"Collision", "Create physics colliders for the finest terrain blocks around the observer and the collision anchors."},
+            {"Collision Radius", "Radius around the observer and the collision anchors in which terrain colliders exist, in finest-detail blocks of 32 voxels. Raising it covers more terrain but builds more colliders."},
         };
         return tips;
     }
@@ -890,6 +892,16 @@ void VoxelTerrainEditor::init()
 
     _physicsMaterialID = addLineEdit(lodLayout, "Physics Material");
 
+    _collisionEnabled = new iWidgetCheckBox(addRow(lodLayout, "Collision"));
+    _collisionEnabled->setHorizontalAlignment(iHorizontalAlignment::Left);
+
+    _collisionRadius = new iWidgetNumberChooser(addRow(lodLayout, "Collision Radius"));
+    _collisionRadius->setMinMaxNumber(1.0f, 64.0f);
+    _collisionRadius->setAfterPoint(0);
+    _collisionRadius->setStepping(1.0f, 1.0f);
+    _collisionRadius->setSteppingWheel(1.0f, 1.0f);
+    _collisionRadius->setHorizontalAlignment(iHorizontalAlignment::Stretch);
+
     iWidgetBoxLayoutPtr buttonsLayout = new iWidgetBoxLayout(iWidgetBoxLayoutType::Horizontal, mainLayout);
     buttonsLayout->setSpacing(5);
     buttonsLayout->setHorizontalAlignment(iHorizontalAlignment::Right);
@@ -1157,6 +1169,8 @@ void VoxelTerrainEditor::readFromComponent()
     _discoveryDistance->setValue(1, static_cast<float64>(discovery._y));
     _discoveryDistance->setValue(2, static_cast<float64>(discovery._z));
     _physicsMaterialID->setText(iaString::toString(component->getPhysicsMaterialID()));
+    _collisionEnabled->setChecked(component->isCollisionEnabled());
+    _collisionRadius->setValue(static_cast<float32>(component->getCollisionRadius()));
 }
 
 void VoxelTerrainEditor::writeToComponent()
@@ -1221,6 +1235,9 @@ void VoxelTerrainEditor::writeToComponent()
 
     const uint64 physicsMatID = parseUInt64(_physicsMaterialID->getText(), component->getPhysicsMaterialID());
     component->setPhysicsMaterialID(physicsMatID);
+
+    component->setCollisionEnabled(_collisionEnabled->isChecked());
+    component->setCollisionRadius(static_cast<uint32>(std::clamp<int32>(static_cast<int32>(std::lround(_collisionRadius->getValue())), 1, 64)));
 
     component->reset();
 }

@@ -214,6 +214,49 @@ namespace igor
         */
         const iResourceID &getLayerTexture(uint32 layer) const;
 
+        /*! enables or disables physics colliders for the terrain blocks
+
+        \param enabled true to create colliders for the terrain blocks
+        */
+        void setCollisionEnabled(bool enabled);
+
+        /*! \returns true if physics colliders are created for the terrain blocks
+        */
+        bool isCollisionEnabled() const;
+
+        /*! sets the radius around the observer and the collision anchors in which terrain block colliders exist
+
+        \param radius radius in LOD 0 blocks, minimum 1
+        */
+        void setCollisionRadius(uint32 radius);
+
+        /*! \returns radius around the observer and the collision anchors in LOD 0 blocks
+        */
+        uint32 getCollisionRadius() const;
+
+        /*! adds an entity that requests terrain block colliders around it in addition to the observer
+
+        Collision anchors are useful for dynamic bodies or points of interest away from the observer.
+        Anchors outside the terrain blocks streamed around the observer have no effect.
+
+        \param entityID the anchor entity id
+        */
+        void addCollisionAnchor(const iEntityID &entityID);
+
+        /*! removes a collision anchor
+
+        \param entityID the anchor entity id
+        */
+        void removeCollisionAnchor(const iEntityID &entityID);
+
+        /*! removes all collision anchors
+        */
+        void clearCollisionAnchors();
+
+        /*! \returns the collision anchor entity ids
+        */
+        const std::vector<iEntityID> &getCollisionAnchors() const;
+
         /*! sets physics material ID
 
         \param materialID the physics material ID to use
@@ -438,6 +481,18 @@ namespace igor
         */
         int64 _lodRingRadius = 1;
 
+        /*! if true physics colliders are created for the terrain blocks
+        */
+        bool _collisionEnabled = true;
+
+        /*! radius around the observer and the collision anchors in LOD 0 blocks in which terrain block colliders exist
+        */
+        uint32 _collisionRadius = 4;
+
+        /*! entities that request terrain block colliders around them in addition to the observer
+        */
+        std::vector<iEntityID> _collisionAnchors;
+
         /*! physics material ID
         */
         uint64 _physicsMaterialID = 0;
@@ -513,6 +568,10 @@ namespace igor
         /*! observer position at last discovery
         */
         iaVector3I _lastDiscoveryPosition;
+
+        /*! discovery centers (observer and collision anchors) at last discovery
+        */
+        std::vector<iaVector3I> _lastDiscoveryCenters;
 
         /*! dirty flag indicating rediscovery is needed
         */
