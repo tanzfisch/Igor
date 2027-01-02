@@ -2120,3 +2120,174 @@ IAUX_TEST(VoxelTerrainTests, CreatedProjectUsesDefaultOctreeSize)
         iTimer::destroyInstance();
     }
 }
+
+IAUX_TEST(VoxelTerrainTests, MinDiscoveryBoundariesDefaultsAndValidation)
+{
+    iVoxelTerrainComponent terrain;
+    IAUX_EXPECT_EQUAL(terrain.getMinDiscoveryBoundaries()._x, 0);
+    IAUX_EXPECT_EQUAL(terrain.getMinDiscoveryBoundaries()._y, 0);
+    IAUX_EXPECT_EQUAL(terrain.getMinDiscoveryBoundaries()._z, 0);
+
+    terrain.setMaxDiscoveryBoundaries(iaVector3I(6, 3, 8));
+    terrain.setMinDiscoveryBoundaries(iaVector3I(-2, -4, 1));
+    IAUX_EXPECT_EQUAL(terrain.getMinDiscoveryBoundaries()._x, -2);
+    IAUX_EXPECT_EQUAL(terrain.getMinDiscoveryBoundaries()._y, -4);
+    IAUX_EXPECT_EQUAL(terrain.getMinDiscoveryBoundaries()._z, 1);
+
+    terrain.setMinDiscoveryBoundaries(iaVector3I(-2, 3, 1));
+    IAUX_EXPECT_EQUAL(terrain.getMinDiscoveryBoundaries()._y, -4);
+
+    terrain.setMinDiscoveryBoundaries(iaVector3I(-2, -iVoxelTerrainComponent::INFINITE_DISCOVERY_BOUNDARY - 1, 1));
+    IAUX_EXPECT_EQUAL(terrain.getMinDiscoveryBoundaries()._y, -4);
+
+    terrain.setMaxDiscoveryBoundaries(iaVector3I(6, -4, 8));
+    IAUX_EXPECT_EQUAL(terrain.getMaxDiscoveryBoundaries()._y, 3);
+}
+
+IAUX_TEST(VoxelTerrainTests, WorldBoundsWithMinDiscoveryBoundaries)
+{
+    const bool createdTimer = !iTimer::isInstantiated();
+    if (createdTimer)
+    {
+        iTimer::createInstance();
+    }
+
+    const bool createdModule = !iEntitySystemModule::isInstantiated();
+    if (createdModule)
+    {
+        iEntitySystemModule::createInstance();
+    }
+
+    iEntityScenePtr scene = iEntitySystemModule::getInstance().createScene("vt_min_bounds_test");
+
+    iEntityPtr terrainEntity = scene->createEntity("terrain");
+    terrainEntity->addComponent(new iTransformComponent(iaVector3d(10.0, 20.0, 30.0)));
+    auto terrain = terrainEntity->addComponent(new iVoxelTerrainComponent(
+        iVoxelTerrainGenerateDelegate(),
+        iVoxelTerrainPlacePropsDelegate(),
+        5,
+        1,
+        iaVector3I(4, 2, 4)));
+    terrain->setVoxelSizeExponent(0);
+    terrain->setMinDiscoveryBoundaries(iaVector3I(0, -2, 0));
+
+    iaSphered sphere;
+    IAUX_EXPECT_TRUE(terrain->getWorldBounds(sphere));
+    const iaVector3d expectedSize(4.0 * 512.0, 4.0 * 512.0, 4.0 * 512.0);
+    const iaVector3d expectedCenter = iaVector3d(10.0, 20.0 - 2.0 * 512.0, 30.0) + expectedSize * 0.5;
+    IAUX_EXPECT_NEAR(sphere._center._x, expectedCenter._x, 1e-6);
+    IAUX_EXPECT_NEAR(sphere._center._y, expectedCenter._y, 1e-6);
+    IAUX_EXPECT_NEAR(sphere._center._z, expectedCenter._z, 1e-6);
+    IAUX_EXPECT_NEAR(sphere._radius, expectedSize.length() * 0.5, 1e-6);
+
+    iEntitySystemModule::getInstance().destroyScene(scene->getID());
+
+    if (createdModule)
+    {
+        iEntitySystemModule::destroyInstance();
+    }
+
+    if (createdTimer)
+    {
+        iTimer::destroyInstance();
+    }
+}
+
+IAUX_TEST(VoxelTerrainTests, PrefabSerializationMinDiscoveryBoundariesRoundTrip)
+{
+    const bool createdTimer = !iTimer::isInstantiated();
+    if (createdTimer)
+    {
+        iTimer::createInstance();
+    }
+
+    const bool createdModule = !iEntitySystemModule::isInstantiated();
+    if (createdModule)
+    {
+        iEntitySystemModule::createInstance();
+    }
+
+    const bool createdConfig = !iConfig::isInstantiated();
+    if (createdConfig)
+    {
+        iConfig::createInstance();
+    }
+
+    const bool createdResourceManager = !iResourceManager::isInstantiated();
+    if (createdResourceManager)
+    {
+        iResourceManager::createInstance();
+    }
+
+    iPrefabPtr srcPrefab = iResourceManager::getInstance().createResource<iPrefab>();
+    iEntityScenePtr srcScene = iEntitySystemModule::getInstance().getScene(srcPrefab->getSceneID());
+
+    iEntityPtr terrainEntity = srcScene->createEntity("terrain");
+    auto srcTerrain = terrainEntity->addComponent(new iVoxelTerrainComponent());
+    srcTerrain->setMaxDiscoveryBoundaries(iaVector3I(8, 3, 12));
+    srcTerrain->setMinDiscoveryBoundaries(iaVector3I(-3, -5, -1));
+
+    iEntityPtr copiedEntity = srcScene->createEntity(terrainEntity, false);
+    IAUX_EXPECT_TRUE(copiedEntity != nullptr);
+    if (copiedEntity != nullptr)
+    {
+        auto copiedTerrain = copiedEntity->getComponent<iVoxelTerrainComponent>();
+        IAUX_EXPECT_TRUE(copiedTerrain != nullptr);
+        if (copiedTerrain != nullptr)
+        {
+            IAUX_EXPECT_EQUAL(copiedTerrain->getMinDiscoveryBoundaries()._x, -3);
+            IAUX_EXPECT_EQUAL(copiedTerrain->getMinDiscoveryBoundaries()._y, -5);
+            IAUX_EXPECT_EQUAL(copiedTerrain->getMinDiscoveryBoundaries()._z, -1);
+        }
+    }
+
+    const iEntityID terrainEntityID = terrainEntity->getID();
+    const char *tempPath = "/tmp/igor_test_voxel_terrain_min_discovery_roundtrip.prefab";
+    IAUX_EXPECT_TRUE(iPrefabIO::write(tempPath, srcPrefab));
+
+    iEntitySystemModule::getInstance().destroyScene(srcScene->getID());
+    srcPrefab.reset();
+
+    iPrefabPtr dstPrefab = iResourceManager::getInstance().createResource<iPrefab>();
+    IAUX_EXPECT_TRUE(iPrefabIO::read(tempPath, dstPrefab));
+    std::remove(tempPath);
+
+    iEntityScenePtr dstScene = iEntitySystemModule::getInstance().getScene(dstPrefab->getSceneID());
+    iEntityPtr loadedEntity = dstScene->getEntity(terrainEntityID);
+    IAUX_EXPECT_TRUE(loadedEntity != nullptr);
+    if (loadedEntity != nullptr)
+    {
+        auto dstTerrain = loadedEntity->getComponent<iVoxelTerrainComponent>();
+        IAUX_EXPECT_TRUE(dstTerrain != nullptr);
+        if (dstTerrain != nullptr)
+        {
+            IAUX_EXPECT_EQUAL(dstTerrain->getMinDiscoveryBoundaries()._x, -3);
+            IAUX_EXPECT_EQUAL(dstTerrain->getMinDiscoveryBoundaries()._y, -5);
+            IAUX_EXPECT_EQUAL(dstTerrain->getMinDiscoveryBoundaries()._z, -1);
+            IAUX_EXPECT_EQUAL(dstTerrain->getMaxDiscoveryBoundaries()._y, 3);
+        }
+    }
+
+    iEntitySystemModule::getInstance().destroyScene(dstScene->getID());
+    dstPrefab.reset();
+
+    if (createdResourceManager)
+    {
+        iResourceManager::destroyInstance();
+    }
+
+    if (createdConfig)
+    {
+        iConfig::destroyInstance();
+    }
+
+    if (createdModule)
+    {
+        iEntitySystemModule::destroyInstance();
+    }
+
+    if (createdTimer)
+    {
+        iTimer::destroyInstance();
+    }
+}

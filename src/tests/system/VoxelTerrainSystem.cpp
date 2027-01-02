@@ -2747,3 +2747,45 @@ IAUX_TEST(VoxelTerrainSwitchTests, SizeSwitchFramesStayBoundedAtDiscoveryDistanc
     iEntitySystemModule::getInstance().destroyScene(overlayScene->getID());
     fixture.stop();
 }
+
+IAUX_TEST(VoxelTerrainDiscoveryTests, FiniteTerrainWithNegativeMinBoundaryDiscoversBlocksBelowZero)
+{
+    SystemTestFixture fixture;
+    fixture.start("vt_min_boundary_test");
+    iEntityScenePtr scene = fixture._scene;
+
+    iEntityPtr observer = scene->createEntity("observer");
+    observer->addComponent(new iTransformComponent(iaVector3d(16.0, -16.0, 16.0)));
+
+    TestVoxelGenerator gen;
+    iEntityPtr terrainEntity = scene->createEntity("terrain");
+    terrainEntity->addComponent(new iTransformComponent(iaVector3d(0.0, 0.0, 0.0)));
+    auto terrainComp = terrainEntity->addComponent(new iVoxelTerrainComponent(
+        iVoxelTerrainGenerateDelegate(&gen, &TestVoxelGenerator::generateFlatPlane),
+        iVoxelTerrainPlacePropsDelegate(),
+        2,
+        1,
+        iaVector3I(4, 3, 4)));
+    terrainComp->setObserver(observer->getID());
+    terrainComp->setDiscoveryDistance(iaVector3I(10, 10, 10));
+
+    fixture.createSystem<iTransformSystem>();
+    fixture.createSystem<iVoxelTerrainSystem>();
+    scene->addSystem(iTransformSystem::getTypeName());
+    scene->addSystem(iVoxelTerrainSystem::getTypeName());
+
+    runDiscoveryFrames(fixture, terrainComp, 4 * 3 * 4);
+    const DiscoveryExtent before = measureDiscoveryExtent(terrainComp, iaVector3I(0, 0, 0), iaVector3I(4, 3, 4));
+    IAUX_EXPECT_EQUAL(before._roots, size_t(4 * 3 * 4));
+    IAUX_EXPECT_EQUAL(before._violations, size_t(0));
+
+    terrainComp->setMinDiscoveryBoundaries(iaVector3I(0, -3, 0));
+    runDiscoveryFrames(fixture, terrainComp, 4 * 6 * 4);
+    const DiscoveryExtent extended = measureDiscoveryExtent(terrainComp, iaVector3I(0, -3, 0), iaVector3I(4, 3, 4));
+    IAUX_EXPECT_EQUAL(extended._roots, size_t(4 * 6 * 4));
+    IAUX_EXPECT_EQUAL(extended._violations, size_t(0));
+    IAUX_EXPECT_EQUAL(extended._minY, -3);
+    IAUX_EXPECT_EQUAL(extended._maxY, 2);
+
+    fixture.stop();
+}

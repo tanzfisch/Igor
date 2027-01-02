@@ -63,6 +63,10 @@ private:
      */
     iUserControlVectorPtr _size = nullptr;
 
+    /*! lower discovery boundaries in lowest-LOD blocks (X, Y, Z)
+     */
+    iUserControlVectorPtr _min = nullptr;
+
     /*! per-axis discovery distance around the observer in lowest-LOD blocks (X, Y, Z)
      */
     iUserControlVectorPtr _discoveryDistance = nullptr;
