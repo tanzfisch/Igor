@@ -37,6 +37,7 @@ Changelog                           {#changelog}
 - #498 fixed mica crash when loading a project while another is loaded
 - #500 water height sampling accounts for horizontal chop displacement
 - #502 fixed water vertex swimming when the camera moves
+- #511 fixed water component setChoppiness not updating simulation
 
 0.46.0
 ------
