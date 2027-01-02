@@ -30,6 +30,7 @@
 #define IGOR_SKYBOX_SYSTEM_H
 
 #include <igor/entities/iEntitySystem.h>
+#include <igor/resources/texture/iTexture.h>
 
 namespace igor
 {
@@ -59,6 +60,10 @@ namespace igor
         /*! \returns processing stage this system wants to run in
          */
         iEntitySystemStage getStage() const override;
+
+        /*! \returns texture of the topmost active skybox that has a loaded texture, or nullptr if there is none
+         */
+        iTexturePtr getActiveTexture() const;
 
     private:
         /*! view of skybox entities

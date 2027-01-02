@@ -9,6 +9,10 @@
 #include <igor/entities/components/iTransformComponent.h>
 #include <igor/entities/components/iWaterComponent.h>
 #include <igor/entities/systems/iWaterSystem.h>
+#include <igor/entities/components/iSkyBoxComponent.h>
+#include <igor/entities/systems/iSkyBoxSystem.h>
+#include <igor/resources/texture/iPixmap.h>
+#include <igor/resources/texture/iTextureFactory.h>
 #include <igor/resources/prefab/iPrefab.h>
 #include <igor/resources/prefab/loader/iPrefabIO.h>
 #include <igor/resources/iResourceManager.h>
@@ -26,8 +30,12 @@
 #include <iaux/system/iaPath.h>
 #include <fstream>
 #include <limits>
+#include <array>
+#include <type_traits>
 #include <complex>
 #include <vector>
+#include <array>
+#include <type_traits>
 
 using namespace igor;
 
@@ -481,6 +489,14 @@ namespace
     };
 
     template struct WaterTestAccess<WaterTestMaterialTag, &igor::iWaterComponent::_material>;
+
+    struct WaterTestFlushQueuesTag
+    {
+        typedef void (igor::iEntityScene::*type)();
+        friend type getWaterTestAccess(WaterTestFlushQueuesTag);
+    };
+
+    template struct WaterTestAccess<WaterTestFlushQueuesTag, &igor::iEntityScene::flushQueues>;
 
     struct WaterTestTextureIDTag
     {
@@ -2354,3 +2370,481 @@ IAUX_TEST(WaterOceanTests, UnderwaterViewPixelChecks)
 }
 
 #endif
+
+#ifdef WATER_TEST_EGL
+IAUX_TEST(WaterOceanTests, WaterlineWithoutFoamFadesWithoutPaleHairline)
+{
+    WaterShadingFixture f;
+    if (!f.gpu._available)
+    {
+        iaConsole::getInstance() << "offscreen OpenGL context is not available" << endl;
+        return;
+    }
+    IAUX_EXPECT_TRUE(f.waterShaderLoaded);
+
+    f.water.setColorAbsorptionDistance(42.0);
+    f.water.setOpacityAbsorptionDistance(14.0);
+    f.water.setShoreFoamWidth(0.0);
+    f.water.setRefractionStrength(0.018);
+    f.water.setDepthVerticalBlend(1.0);
+    f.water.setFresnelBias(0.018);
+    f.water.setFresnelPower(10.0);
+    f.renderer->setLightSpecular(0, iaColor3f(1.0f, 1.0f, 1.0f));
+
+    f.water.setShallowColor(iaColor3f(0.2f, 0.2f, 0.2f));
+    f.water.setDeepColor(iaColor3f(0.2f, 0.2f, 0.2f));
+    const iaColor4f floorColor(0.60f, 0.60f, 0.60f, 1.0f);
+    for (const float64 angle : {90.0, 30.0, 15.0, 5.0})
+    {
+        f.setCamera(angle > 80.0 ? 20.0 : 3.0, angle, 0.0);
+        f.drawFloor(0.01, floorColor);
+        const auto before = f.read();
+        const int32 ci = (31 * WaterShadingFixture::SIZE + 31) * 4;
+        std::vector<uint8> previous(before.begin() + ci, before.begin() + ci + 4);
+        for (const float64 depth : {0.001, 0.003, 0.006, 0.01, 0.02, 0.035, 0.05, 0.07, 0.09})
+        {
+            const auto pixel = f.center(depth, floorColor);
+            for (int32 c = 0; c < 3; ++c)
+            {
+                if (depth <= 0.02)
+                {
+                    IAUX_EXPECT_TRUE(int32(pixel[c]) <= int32(before[ci + c]) + 6);
+                }
+                IAUX_EXPECT_TRUE(int32(pixel[c]) <= int32(before[ci + c]) + 60);
+                IAUX_EXPECT_TRUE(std::abs(int32(pixel[c]) - int32(previous[c])) <= 20);
+            }
+            previous = pixel;
+        }
+    }
+}
+#endif
+
+#ifdef WATER_TEST_EGL
+namespace
+{
+    iTexturePtr waterTestSkyTexture(bool directional, const std::array<uint8, 3> &color)
+    {
+        const uint32 width = 16;
+        const uint32 height = 12;
+        std::vector<uint8> pixels(width * height * 4, 255);
+        for (uint32 y = 0; y < height; ++y)
+        {
+            for (uint32 x = 0; x < width; ++x)
+            {
+                const uint32 i = (y * width + x) * 4;
+                std::array<uint8, 3> value = color;
+                if (directional)
+                {
+                    const uint32 face = x / 4;
+                    if (y < 4)
+                    {
+                        value = {255, 255, 0};
+                    }
+                    else if (y >= 8)
+                    {
+                        value = {80, 80, 80};
+                    }
+                    else if (face == 0)
+                    {
+                        value = {0, 0, 255};
+                    }
+                    else if (face == 1)
+                    {
+                        value = {255, 0, 0};
+                    }
+                    else if (face == 2)
+                    {
+                        value = {0, 255, 0};
+                    }
+                    else
+                    {
+                        value = {255, 0, 255};
+                    }
+                }
+                pixels[i] = value[0];
+                pixels[i + 1] = value[1];
+                pixels[i + 2] = value[2];
+            }
+        }
+        iParameters params({{IGOR_RESOURCE_PARAM_ID, iaUUID()},
+                            {IGOR_RESOURCE_PARAM_TYPE, IGOR_RESOURCE_TEXTURE},
+                            {IGOR_RESOURCE_PARAM_CACHE_MODE, iResourceCacheMode::Free},
+                            {IGOR_RESOURCE_PARAM_TEXTURE_BUILD_MODE, iTextureBuildMode::Normal},
+                            {IGOR_RESOURCE_PARAM_PIXMAP, iPixmap::createPixmap(width, height, iColorFormat::RGBA, pixels.data())}});
+        return iResourceManager::getInstance().loadResource<iTexture>(params);
+    }
+
+    int32 waterTestDifference(const std::vector<uint8> &a, const std::vector<uint8> &b)
+    {
+        int32 result = 0;
+        for (int32 c = 0; c < 3; ++c)
+        {
+            result = std::max(result, std::abs(int32(a[c]) - int32(b[c])));
+        }
+        return result;
+    }
+}
+
+IAUX_TEST(WaterOceanTests, WaterEdgeFadeDistanceControlsWaterline)
+{
+    WaterShadingFixture f;
+    if (!f.gpu._available)
+    {
+        iaConsole::getInstance() << "offscreen OpenGL context is not available" << endl;
+        return;
+    }
+    IAUX_EXPECT_TRUE(f.waterShaderLoaded);
+
+    const iaColor4f floorColor(0.20f, 0.16f, 0.10f, 1.0f);
+    const std::vector<uint8> floor = {51, 41, 26, 255};
+    f.setCamera(3.0, 15.0, 0.0);
+    f.water.setFresnelBias(1.0);
+    f.water.setSkyReflectionColor(iaColor3f(0.9f, 0.9f, 0.9f));
+
+    f.water.setEdgeFadeDistance(2.0);
+    const auto wide = f.center(0.2, floorColor);
+    f.water.setEdgeFadeDistance(0.08);
+    const auto normal = f.center(0.2, floorColor);
+    f.water.setEdgeFadeDistance(0.0);
+    const auto disabledContact = f.center(0.04, floorColor);
+    f.water.setEdgeFadeDistance(0.08);
+    const auto fadedContact = f.center(0.01, floorColor);
+    const auto faded = f.center(0.04, floorColor);
+
+    IAUX_EXPECT_TRUE(waterTestDifference(wide, floor) + 20 < waterTestDifference(normal, floor));
+    IAUX_EXPECT_TRUE(waterTestDifference(fadedContact, floor) <= 8);
+    IAUX_EXPECT_TRUE(waterTestDifference(disabledContact, floor) > 30);
+    IAUX_EXPECT_TRUE(waterTestDifference(faded, floor) + 20 < waterTestDifference(disabledContact, floor));
+
+    f.water.setEdgeFadeDistance(0.04);
+    const auto narrow = f.center(0.5, floorColor);
+    f.water.setEdgeFadeDistance(0.08);
+    const auto deep = f.center(0.5, floorColor);
+    IAUX_EXPECT_TRUE(waterTestDifference(narrow, deep) <= 1);
+}
+
+IAUX_TEST(WaterOceanTests, SeafloorTintDistanceIndependentOfColorAbsorption)
+{
+    WaterShadingFixture f;
+    if (!f.gpu._available)
+    {
+        iaConsole::getInstance() << "offscreen OpenGL context is not available" << endl;
+        return;
+    }
+    IAUX_EXPECT_TRUE(f.waterShaderLoaded);
+
+    const iaColor4f sand(0.90f, 0.60f, 0.20f, 1.0f);
+    const iaColor4f black(0.0f, 0.0f, 0.0f, 1.0f);
+    f.setCamera(20.0, 90.0, 0.0);
+    f.water.setOpacityAbsorptionDistance(100.0);
+
+    auto floorContribution = [&]() -> std::vector<int32>
+    {
+        const auto a = f.center(1.5, sand);
+        const auto b = f.center(1.5, black);
+        return {int32(a[0]) - int32(b[0]), int32(a[1]) - int32(b[1]), int32(a[2]) - int32(b[2])};
+    };
+    auto close = [](const std::vector<int32> &a, const std::vector<int32> &b) -> bool
+    {
+        for (int32 c = 0; c < 3; ++c)
+        {
+            if (std::abs(a[c] - b[c]) > 3)
+            {
+                return false;
+            }
+        }
+        return true;
+    };
+
+    f.water.setSeafloorTintDistance(0.6);
+    f.water.setColorAbsorptionDistance(12.0);
+    const auto shortAbsorption = floorContribution();
+    const auto shortBlack = f.center(1.5, black);
+    f.water.setColorAbsorptionDistance(42.0);
+    const auto longAbsorption = floorContribution();
+    const auto longBlack = f.center(1.5, black);
+    IAUX_EXPECT_TRUE(close(shortAbsorption, longAbsorption));
+    IAUX_EXPECT_TRUE(int32(shortAbsorption[1]) > int32(shortAbsorption[0]) + 30);
+
+    f.water.setOpacityAbsorptionDistance(100.0);
+    f.water.setColorAbsorptionDistance(42.0);
+    f.water.setSeafloorTintDistance(30.0);
+    const auto weakTint = floorContribution();
+    const auto weakBlack = f.center(1.5, black);
+    IAUX_EXPECT_TRUE(weakTint[0] > weakTint[1] + 30);
+    IAUX_EXPECT_TRUE(waterTestDifference(weakBlack, longBlack) <= 2);
+
+    f.water.setColorAbsorptionDistance(12.0);
+    const auto weakShort = floorContribution();
+    IAUX_EXPECT_TRUE(close(weakTint, weakShort));
+
+    f.water.setColorAbsorptionDistance(12.0);
+    f.water.setOpacityAbsorptionDistance(2.0);
+    f.water.setSeafloorTintDistance(0.6);
+    const auto bodyShort = f.center(12.0, black);
+    f.water.setSeafloorTintDistance(30.0);
+    const auto bodyShortOther = f.center(12.0, black);
+    IAUX_EXPECT_TRUE(waterTestDifference(bodyShort, bodyShortOther) <= 2);
+    f.water.setColorAbsorptionDistance(42.0);
+    const auto bodyLong = f.center(12.0, black);
+    IAUX_EXPECT_TRUE(waterTestDifference(bodyShort, bodyLong) > 8);
+}
+#endif
+
+#ifdef WATER_TEST_EGL
+IAUX_TEST(WaterOceanTests, SkyReflectionColorChangesReflectedSky)
+{
+    WaterShadingFixture f;
+    if (!f.gpu._available)
+    {
+        iaConsole::getInstance() << "offscreen OpenGL context is not available" << endl;
+        return;
+    }
+    IAUX_EXPECT_TRUE(f.waterShaderLoaded);
+
+    const iaColor4f black(0.0f, 0.0f, 0.0f, 1.0f);
+    f.setCamera(3.0, 10.0, 0.0);
+    f.water.setFresnelBias(1.0);
+
+    f.renderer->setLightDiffuse(0, iaColor3f(0.4f, 0.4f, 0.4f));
+    const auto defaults = f.center(100.0, black);
+    const float64 expected[3] = {0.4 * 0.8 + 0.2, 0.4 * 0.8 + 0.35, 0.4 * 0.8 + 0.55};
+    const iaColor3f oldColor = f.water.getSkyReflectionColor();
+
+    f.water.setSkyReflectionColor(iaColor3f(0.8f, 0.1f, 0.0f));
+    const auto red = f.center(100.0, black);
+    f.water.setSkyReflectionColor(iaColor3f(0.0f, 0.1f, 0.2f));
+    const auto blue = f.center(100.0, black);
+    IAUX_EXPECT_TRUE(int32(red[0]) > int32(blue[0]) + 120);
+    IAUX_EXPECT_TRUE(int32(red[2]) < int32(blue[2]));
+
+    for (int32 c = 0; c < 3; ++c)
+    {
+        const float64 deltaRed = float64(red[c]);
+        const float64 redValue[3] = {0.8, 0.1, 0.0};
+        const float64 blueValue[3] = {0.0, 0.1, 0.2};
+        const float64 predicted = blue[c] + (redValue[c] - blueValue[c]) * 0.75 * 255.0;
+        IAUX_EXPECT_NEAR(deltaRed, predicted, 4.0);
+        const float64 predictedDefault = blue[c] + (expected[c] - blueValue[c]) * 0.75 * 255.0;
+        IAUX_EXPECT_NEAR(defaults[c], predictedDefault, 4.0);
+    }
+
+    f.water.resetSkyReflectionColor();
+    IAUX_EXPECT_TRUE(waterTestDifference(f.center(100.0, black), defaults) <= 1);
+    IAUX_EXPECT_TRUE(f.water.getSkyReflectionColor() == oldColor);
+}
+
+IAUX_TEST(WaterOceanTests, SkyBoxTextureReflectedByWaterWithColorFallback)
+{
+    WaterShadingFixture f;
+    if (!f.gpu._available)
+    {
+        iaConsole::getInstance() << "offscreen OpenGL context is not available" << endl;
+        return;
+    }
+    IAUX_EXPECT_TRUE(f.waterShaderLoaded);
+
+    iEntityScenePtr scene = iEntitySystemModule::getInstance().createScene("water_skybox_reflection_test");
+    if (scene->getSystem<iSkyBoxSystem>() == nullptr)
+    {
+        scene->addSystem(iSkyBoxSystem::getTypeName());
+    }
+    iEntityPtr ocean = scene->createEntity("ocean");
+    ocean->setParent(scene->getRootEntity());
+    auto water = ocean->addComponent(new iWaterComponent());
+    water->*getWaterTestAccess(WaterTestMaterialTag()) = f.water.*getWaterTestAccess(WaterTestMaterialTag());
+    water->setResolution(32);
+    water->setDiscRadius(300.0);
+    water->setRadialRings(16);
+    water->setAngularSegments(32);
+    water->setAmplitudeScale(0.0);
+    water->setShoreFoamWidth(0.0);
+    water->setRefractionStrength(0.0);
+    water->setFresnelBias(1.0);
+    water->setSkyReflectionColor(iaColor3f(0.1f, 0.2f, 0.3f));
+
+    iEntityPtr skyEntity = scene->createEntity("sky");
+    skyEntity->setParent(scene->getRootEntity());
+    auto sky = skyEntity->addComponent(new iSkyBoxComponent());
+    (scene->*getWaterTestAccess(WaterTestFlushQueuesTag()))();
+
+    const iaColor4f black(0.0f, 0.0f, 0.0f, 1.0f);
+    auto render = [&]() -> std::vector<uint8>
+    {
+        f.drawFloor(100.0, black);
+        water->render(1.0, 0.0);
+        std::vector<uint8> pixel(4, 0);
+        f.renderer->readPixels(31, 31, 1, 1, iColorFormat::RGBA, pixel.data());
+        return pixel;
+    };
+
+    f.setCamera(3.0, 10.0, 0.0);
+    const auto fallback = render();
+
+    iTexturePtr green = waterTestSkyTexture(false, {0, 255, 0});
+    IAUX_EXPECT_TRUE(green != nullptr);
+    sky->setTexture(green);
+    const auto skyGreen = render();
+    IAUX_EXPECT_TRUE(int32(skyGreen[1]) > int32(fallback[1]) + 100);
+    IAUX_EXPECT_TRUE(int32(skyGreen[1]) > int32(skyGreen[0]) + 100);
+
+    skyEntity->setActive(false);
+    (scene->*getWaterTestAccess(WaterTestFlushQueuesTag()))();
+    IAUX_EXPECT_TRUE(waterTestDifference(render(), fallback) <= 1);
+    skyEntity->setActive(true);
+    (scene->*getWaterTestAccess(WaterTestFlushQueuesTag()))();
+    IAUX_EXPECT_TRUE(waterTestDifference(render(), skyGreen) <= 1);
+
+    sky->setTexture(nullptr);
+    IAUX_EXPECT_TRUE(waterTestDifference(render(), fallback) <= 1);
+
+    iTexturePtr directional = waterTestSkyTexture(true, {0, 0, 0});
+    sky->setTexture(directional);
+    const auto front = render();
+    IAUX_EXPECT_TRUE(int32(front[0]) > int32(front[1]) + 100 && int32(front[0]) > int32(front[2]) + 100);
+
+    iaMatrixd camera;
+    camera._right.set(-1.0, 0.0, 0.0);
+    const float64 angle = 10.0 * 3.14159265358979323846 / 180.0;
+    camera._top.set(0.0, std::cos(angle), std::sin(angle));
+    camera._depth.set(0.0, std::sin(angle), -std::cos(angle));
+    camera._pos.set(0.0, 3.0, -3.0 / std::tan(angle));
+    f.renderer->setViewMatrixFromCam(camera);
+    const auto back = render();
+    IAUX_EXPECT_TRUE(int32(back[0]) > int32(back[1]) + 100 && int32(back[2]) > int32(back[1]) + 100);
+
+    f.setCamera(20.0, 90.0, 0.0);
+    const auto top = render();
+    IAUX_EXPECT_TRUE(int32(top[0]) > int32(top[2]) + 100 && int32(top[1]) > int32(top[2]) + 100);
+
+    water->*getWaterTestAccess(WaterTestMaterialTag()) = nullptr;
+    iEntitySystemModule::getInstance().destroyScene(scene);
+}
+#endif
+
+IAUX_TEST(WaterOceanTests, WaterTintControlsValidationAndCopy)
+{
+    iWaterTestGuard guard;
+    iEntityScenePtr scene = iEntitySystemModule::getInstance().createScene("water_tint_controls_test");
+    iEntityPtr entity = scene->createEntity("ocean");
+    auto water = entity->addComponent(new iWaterComponent());
+    IAUX_EXPECT_NEAR(water->getEdgeFadeDistance(), 0.08, 1e-9);
+    IAUX_EXPECT_NEAR(water->getSeafloorTintDistance(), 0.6, 1e-9);
+    IAUX_EXPECT_TRUE(water->getSkyReflectionColor() == iaColor3f(0.2f, 0.35f, 0.55f));
+
+    static_assert(std::is_same<decltype(water->getEdgeFadeDistance()), float64>::value, "edge fade distance is double precision");
+    static_assert(std::is_same<decltype(water->getSeafloorTintDistance()), float64>::value, "seafloor tint distance is double precision");
+
+    const uint16 version = water->getVersion();
+    const float64 nan = std::numeric_limits<float64>::quiet_NaN();
+    const float64 inf = std::numeric_limits<float64>::infinity();
+    water->setEdgeFadeDistance(nan);
+    water->setSeafloorTintDistance(inf);
+    water->setSkyReflectionColor(iaColor3f(std::numeric_limits<float32>::quiet_NaN(), 0.0f, 0.0f));
+    IAUX_EXPECT_EQUAL(water->getVersion(), version);
+
+    water->setEdgeFadeDistance(-1.0);
+    water->setSeafloorTintDistance(-1.0);
+    IAUX_EXPECT_NEAR(water->getEdgeFadeDistance(), 0.0, 1e-9);
+    IAUX_EXPECT_NEAR(water->getSeafloorTintDistance(), 0.01, 1e-9);
+
+    water->setEdgeFadeDistance(0.123456789);
+    water->setSeafloorTintDistance(2.123456789);
+    water->setSkyReflectionColor(iaColor3f(0.1f, 0.3f, 0.7f));
+    water->setColorAbsorptionDistance(42.0);
+    IAUX_EXPECT_NEAR(water->getSeafloorTintDistance(), 2.123456789, 1e-12);
+
+    iEntityPtr copied = scene->createEntity(entity, false);
+    auto copiedWater = copied->getComponent<iWaterComponent>();
+    IAUX_EXPECT_TRUE(copiedWater != nullptr && copiedWater != water);
+    if (copiedWater != nullptr)
+    {
+        IAUX_EXPECT_NEAR(copiedWater->getEdgeFadeDistance(), 0.123456789, 1e-12);
+        IAUX_EXPECT_NEAR(copiedWater->getSeafloorTintDistance(), 2.123456789, 1e-12);
+        IAUX_EXPECT_TRUE(copiedWater->getSkyReflectionColor() == iaColor3f(0.1f, 0.3f, 0.7f));
+    }
+    iEntitySystemModule::getInstance().destroyScene(scene);
+}
+
+IAUX_TEST(WaterOceanTests, WaterTintControlsPrefabRoundTripAndDefaults)
+{
+    iWaterTestGuard guard;
+    iEntityScenePtr scene = iEntitySystemModule::getInstance().createScene("prefab_water_tint_controls_test");
+    iEntityPtr entity = scene->createEntity("ocean");
+    auto water = entity->addComponent(new iWaterComponent());
+    water->setEdgeFadeDistance(0.35);
+    water->setSeafloorTintDistance(2.4);
+    water->setSkyReflectionColor(iaColor3f(0.12f, 0.34f, 0.56f));
+    const iEntityID entityID = entity->getID();
+
+    const iaString tmpPath("/tmp/igor_test_water_tint_controls.prefab");
+    iParameters saveParams({{IGOR_RESOURCE_PARAM_TYPE, IGOR_RESOURCE_PREFAB},
+                            {IGOR_RESOURCE_PARAM_GENERATE, true},
+                            {IGOR_RESOURCE_PARAM_ENTITY_SCENE_ID, scene->getID()}});
+    iPrefabPtr savePrefab = iResourceManager::getInstance().loadResource<iPrefab>(saveParams);
+    IAUX_EXPECT_TRUE(iPrefabIO::write(tmpPath, savePrefab));
+    iEntitySystemModule::getInstance().destroyScene(scene);
+
+    json data = iJsonUtil::parse(tmpPath);
+    bool foundAll = false;
+    for (auto &entityJson : data["entityScene"]["entities"])
+    {
+        for (auto &componentJson : entityJson["components"])
+        {
+            if (componentJson.contains("edgeFadeDistance") &&
+                componentJson.contains("seafloorTintDistance") &&
+                componentJson.contains("skyReflectionColor"))
+            {
+                foundAll = true;
+            }
+        }
+    }
+    IAUX_EXPECT_TRUE(foundAll);
+
+    iParameters loadParams({{IGOR_RESOURCE_PARAM_TYPE, IGOR_RESOURCE_PREFAB},
+                            {IGOR_RESOURCE_PARAM_GENERATE, true}});
+    auto check = [&](const iaString &path, bool legacy)
+    {
+        iPrefabPtr prefab = iResourceManager::getInstance().loadResource<iPrefab>(loadParams);
+        IAUX_EXPECT_TRUE(iPrefabIO::read(path, prefab));
+        iEntityScenePtr loadedScene = iEntitySystemModule::getInstance().getScene(prefab->getSceneID());
+        IAUX_EXPECT_TRUE(loadedScene != nullptr);
+        if (loadedScene != nullptr)
+        {
+            iEntityPtr loadedEntity = loadedScene->getEntity(entityID);
+            IAUX_EXPECT_TRUE(loadedEntity != nullptr);
+            if (loadedEntity != nullptr)
+            {
+                auto loadedWater = loadedEntity->getComponent<iWaterComponent>();
+                IAUX_EXPECT_TRUE(loadedWater != nullptr);
+                if (loadedWater != nullptr)
+                {
+                    IAUX_EXPECT_NEAR(loadedWater->getEdgeFadeDistance(), (legacy ? 0.08 : 0.35), 1e-9);
+                    IAUX_EXPECT_NEAR(loadedWater->getSeafloorTintDistance(), (legacy ? 0.6 : 2.4), 1e-9);
+                    const iaColor3f expected = legacy ? iaColor3f(0.2f, 0.35f, 0.55f) : iaColor3f(0.12f, 0.34f, 0.56f);
+                    IAUX_EXPECT_TRUE(loadedWater->getSkyReflectionColor() == expected);
+                }
+            }
+            iEntitySystemModule::getInstance().destroyScene(loadedScene);
+        }
+    };
+    check(tmpPath, false);
+
+    for (auto &entityJson : data["entityScene"]["entities"])
+    {
+        for (auto &componentJson : entityJson["components"])
+        {
+            componentJson.erase("edgeFadeDistance");
+            componentJson.erase("seafloorTintDistance");
+            componentJson.erase("skyReflectionColor");
+        }
+    }
+    const iaString legacyPath("/tmp/igor_test_water_tint_controls_legacy.prefab");
+    {
+        std::ofstream out("/tmp/igor_test_water_tint_controls_legacy.prefab");
+        out << data.dump(2);
+    }
+    check(legacyPath, true);
+    std::filesystem::remove("/tmp/igor_test_water_tint_controls.prefab");
+    std::filesystem::remove("/tmp/igor_test_water_tint_controls_legacy.prefab");
+}

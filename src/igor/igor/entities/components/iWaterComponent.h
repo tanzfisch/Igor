@@ -320,6 +320,60 @@ namespace igor
          */
         float64 getUnderwaterFogDistance() const;
 
+        /*! sets vertical water depth in meters over which the water surface fades in from the seafloor
+
+        at the waterline the original seafloor is visible. within this distance the color fades
+        into the tinted water, including sky reflection, specular highlights and foam.
+        0 disables the edge fade, values below 0 are clamped to 0, non-finite values are ignored
+
+        \param distance edge fade distance in meters (default 0.08)
+        */
+        void setEdgeFadeDistance(float64 distance);
+
+        /*! \returns edge fade distance in meters of vertical water depth
+         */
+        float64 getEdgeFadeDistance() const;
+
+        /*! sets distance in meters over which the seafloor takes on the hue of the shallow water color
+
+        at this depth the seafloor has received about 63 percent of the shallow water tint.
+        this is independent of the color absorption distance, which only drives the transition
+        from shallow to deep water color.
+        values below 0.01 are clamped to 0.01, non-finite values are ignored
+
+        \param distance seafloor tint distance in meters (default 0.6)
+        */
+        void setSeafloorTintDistance(float64 distance);
+
+        /*! \returns seafloor tint distance in meters
+         */
+        float64 getSeafloorTintDistance() const;
+
+        /*! sets the sky color reflected by the water surface when the scene has no active skybox texture
+
+        before a color is set, the default reflection combines the directional light with the blue sky
+        color (0.2, 0.35, 0.55). setting a color replaces that default reflection.
+        an active skybox texture in the scene takes precedence over this color.
+        values outside 0..1 are clamped, non-finite values are ignored
+
+        \param color sky reflection color
+        */
+        void setSkyReflectionColor(const iaColor3f &color);
+
+        /*! \returns sky reflection color
+
+        returns (0.2, 0.35, 0.55) while the default light-dependent reflection is used
+        */
+        const iaColor3f &getSkyReflectionColor() const;
+
+        /*! \returns true if a sky reflection color was set, false for the default light-dependent reflection
+         */
+        bool hasCustomSkyReflectionColor() const;
+
+        /*! restores the default sky reflection combined from the directional light and blue sky color
+         */
+        void resetSkyReflectionColor();
+
         /*! samples ocean surface elevation at given world XZ coordinates
 
         accounts for the horizontal chop displacement of the rendered surface
@@ -421,6 +475,22 @@ namespace igor
         /*! underwater fog distance in meters
          */
         float64 _underwaterFogDistance = 40.0;
+
+        /*! vertical water depth in meters over which the water surface fades in from the seafloor
+         */
+        float64 _edgeFadeDistance = 0.08;
+
+        /*! distance in meters over which the seafloor takes on the shallow water hue
+         */
+        float64 _seafloorTintDistance = 0.6;
+
+        /*! sky color reflected when the scene has no active skybox texture
+         */
+        iaColor3f _skyReflectionColor = iaColor3f(0.2f, 0.35f, 0.55f);
+
+        /*! true if a custom sky reflection color replaces the default light-dependent reflection
+         */
+        bool _customSkyReflectionColor = false;
 
         /*! true when spectrum needs rebuild
          */

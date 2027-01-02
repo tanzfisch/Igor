@@ -58,6 +58,9 @@ Changelog                           {#changelog}
 - #504 underwater fog distance setting in mica and prefabs
 - #518 mica asset browser shows built-in igor assets in a separate read-only tree
 - #520 restored material preview spheres in mica properties and asset browser
+- #528 tunable water edge fade without pale waterline
+- #528 seafloor tint distance independent of water color absorption
+- #528 water sky reflection color and skybox reflections
 
 0.46.0
 ------

@@ -1178,6 +1178,9 @@ namespace igor
         if (componentJson.contains("fresnelBias")) component->setFresnelBias(componentJson["fresnelBias"].get<float64>());
         if (componentJson.contains("fresnelPower")) component->setFresnelPower(componentJson["fresnelPower"].get<float64>());
         if (componentJson.contains("underwaterFogDistance")) component->setUnderwaterFogDistance(componentJson["underwaterFogDistance"].get<float64>());
+        if (componentJson.contains("edgeFadeDistance")) component->setEdgeFadeDistance(componentJson["edgeFadeDistance"].get<float64>());
+        if (componentJson.contains("seafloorTintDistance")) component->setSeafloorTintDistance(componentJson["seafloorTintDistance"].get<float64>());
+        if (componentJson.contains("skyReflectionColor")) component->setSkyReflectionColor(componentJson["skyReflectionColor"].get<iaColor3f>());
         entity->addComponent(component);
     }
 
@@ -1206,6 +1209,12 @@ namespace igor
         componentJson["fresnelBias"] = component->getFresnelBias();
         componentJson["fresnelPower"] = component->getFresnelPower();
         componentJson["underwaterFogDistance"] = component->getUnderwaterFogDistance();
+        componentJson["edgeFadeDistance"] = component->getEdgeFadeDistance();
+        componentJson["seafloorTintDistance"] = component->getSeafloorTintDistance();
+        if (component->hasCustomSkyReflectionColor())
+        {
+            componentJson["skyReflectionColor"] = component->getSkyReflectionColor();
+        }
     }
 
     void iPrefabIO::connectEntity(iEntityScenePtr scene, const json &entityJson)
