@@ -101,6 +101,12 @@ void UserControlComponentWater::onInit()
     _angularSegments->setTooltip(segsTip);
     _angularSegments->setHorizontalAlignment(iHorizontalAlignment::Stretch);
     _angularSegments->getChangeEvent().add(iChangeDelegate(this, &UserControlComponentWater::onValueChanged));
+
+    const iaString exponentTip("Distribution of the ocean disc rings (minimum 1, default 2.5). 1 spaces rings evenly; higher values put more rings close to the camera.");
+    _radialExponent = new iWidgetLineTextEdit(addRow("Ring Exponent", exponentTip));
+    _radialExponent->setTooltip(exponentTip);
+    _radialExponent->setHorizontalAlignment(iHorizontalAlignment::Stretch);
+    _radialExponent->getChangeEvent().add(iChangeDelegate(this, &UserControlComponentWater::onValueChanged));
 }
 
 void UserControlComponentWater::onValueChanged(iWidgetPtr source)
@@ -135,6 +141,7 @@ void UserControlComponentWater::onUpdateUI()
     _discRadius->setText(iaString::toString(comp->getDiscRadius(), 1));
     _radialRings->setText(iaString::toString(comp->getRadialRings()));
     _angularSegments->setText(iaString::toString(comp->getAngularSegments()));
+    _radialExponent->setText(iaString::toString(comp->getRadialExponent(), 2));
     _ignoreUpdate = false;
 }
 
@@ -162,6 +169,10 @@ void UserControlComponentWater::onUpdateComponent()
     comp->setDiscRadius(std::max(10.0, iaString::toFloat(_discRadius->getText())));
     comp->setRadialRings(static_cast<uint32>(std::clamp<int64>(iaString::toInt(_radialRings->getText()), 4, 256)));
     comp->setAngularSegments(static_cast<uint32>(std::clamp<int64>(iaString::toInt(_angularSegments->getText()), 8, 256)));
+    if (!(_radialExponent->getText() == iaString::toString(comp->getRadialExponent(), 2)))
+    {
+        comp->setRadialExponent(std::max(1.0, iaString::toFloat(_radialExponent->getText())));
+    }
 }
 
 void UserControlComponentWater::onDestroyComponent(iEntityPtr entity)

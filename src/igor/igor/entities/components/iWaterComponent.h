@@ -177,6 +177,20 @@ namespace igor
          */
         uint32 getAngularSegments() const;
 
+        /*! sets radial distribution exponent of the camera-following LOD disc
+
+        rings are placed at r_i = radius * (i / rings)^exponent; 1 gives linear spacing,
+        higher values concentrate rings near the camera. Values below 1 are clamped to 1,
+        non-finite values are ignored
+
+        \param exponent radial distribution exponent (default 2.5)
+        */
+        void setRadialExponent(float64 exponent);
+
+        /*! \returns radial distribution exponent of the LOD disc
+         */
+        float64 getRadialExponent() const;
+
         /*! sets deep water color
 
         \param color deep water RGB color
@@ -242,6 +256,10 @@ namespace igor
         /*! radial disc angular segment count
          */
         uint32 _angularSegments = 64;
+
+        /*! radial disc ring distribution exponent
+         */
+        float64 _radialExponent = 2.5;
 
         /*! deep water color
          */
