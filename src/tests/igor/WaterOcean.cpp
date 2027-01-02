@@ -198,9 +198,9 @@ IAUX_TEST(WaterOceanTests, WaterComponentAndPrefabRoundTrip)
     iEntitySystemModule::getInstance().destroyScene(scene);
 
     iParameters loadParams({{IGOR_RESOURCE_PARAM_TYPE, IGOR_RESOURCE_PREFAB},
-                            {IGOR_RESOURCE_PARAM_GENERATE, true}});
+                            {IGOR_RESOURCE_PARAM_SOURCE, tmpPath}});
     iPrefabPtr loadPrefab = iResourceManager::getInstance().loadResource<iPrefab>(loadParams);
-    IAUX_EXPECT_TRUE(iPrefabIO::read(tmpPath, loadPrefab));
+    IAUX_EXPECT_TRUE(loadPrefab != nullptr && loadPrefab->isValid());
 
     iEntityScenePtr loadedScene = iEntitySystemModule::getInstance().getScene(loadPrefab->getSceneID());
     IAUX_EXPECT_TRUE(loadedScene != nullptr);
@@ -628,8 +628,10 @@ IAUX_TEST(WaterOceanTests, WaterDepthParametersPrefabRoundTripAndDefaults)
         out << data.dump(2);
     }
 
-    iPrefabPtr legacyPrefab = iResourceManager::getInstance().loadResource<iPrefab>(loadParams);
-    IAUX_EXPECT_TRUE(iPrefabIO::read(legacyPath, legacyPrefab));
+    iParameters legacyParams({{IGOR_RESOURCE_PARAM_TYPE, IGOR_RESOURCE_PREFAB},
+                              {IGOR_RESOURCE_PARAM_SOURCE, legacyPath}});
+    iPrefabPtr legacyPrefab = iResourceManager::getInstance().loadResource<iPrefab>(legacyParams);
+    IAUX_EXPECT_TRUE(legacyPrefab != nullptr && legacyPrefab->isValid());
     iEntityScenePtr legacyScene = iEntitySystemModule::getInstance().getScene(legacyPrefab->getSceneID());
     IAUX_EXPECT_TRUE(legacyScene != nullptr);
     if (legacyScene != nullptr)
@@ -1675,7 +1677,7 @@ namespace
         iWaterComponent water;
         bool waterShaderLoaded = false;
 
-        WaterShadingFixture()
+        explicit WaterShadingFixture(bool fileBackedShaders = false)
         {
             if (!gpu._available)
             {
@@ -1736,7 +1738,13 @@ namespace
             program->compile();
             iParameters shaderParams({{IGOR_RESOURCE_PARAM_TYPE, IGOR_RESOURCE_SHADER},
                                       {IGOR_RESOURCE_PARAM_GENERATE, true}});
-            floorShader = iResourceManager::getInstance().loadResource<iShader>(shaderParams);
+            iParameters floorShaderParams = shaderParams;
+            if (fileBackedShaders)
+            {
+                floorShaderParams.setParameter(IGOR_RESOURCE_PARAM_SOURCE, iaString((dataDir / "data" / "shaders" / "default.shader").string().c_str()));
+                shaderParams.setParameter(IGOR_RESOURCE_PARAM_SOURCE, iaString((dataDir / "data" / "shaders" / "ocean_water.shader").string().c_str()));
+            }
+            floorShader = iResourceManager::getInstance().loadResource<iShader>(floorShaderParams);
             floorShader->setShaderProgram(program);
             floorShader->setRenderState(iRenderState::DepthTest, iRenderStateValue::On);
             floorShader->setRenderState(iRenderState::DepthMask, iRenderStateValue::On);
@@ -2014,4 +2022,335 @@ IAUX_TEST(WaterOceanTests, WaterDepthBlendAndFresnelChangeShading)
     f.renderer->drawMesh(f.flatFloor, nullptr);
     IAUX_EXPECT_TRUE(!f.renderer->hasValidSceneCopy());
 }
+#endif
+
+IAUX_TEST(WaterOceanTests, UnderwaterFogDistanceValidationAndCopy)
+{
+    iWaterTestGuard guard;
+    iEntityScenePtr scene = iEntitySystemModule::getInstance().createScene("water_underwater_params_test");
+    iEntityPtr entity = scene->createEntity("ocean");
+    auto water = entity->addComponent(new iWaterComponent());
+    IAUX_EXPECT_NEAR(water->getUnderwaterFogDistance(), 40.0, 1e-9);
+
+    const uint16 version = water->getVersion();
+    const float64 nan = std::numeric_limits<float64>::quiet_NaN();
+    const float64 inf = std::numeric_limits<float64>::infinity();
+    water->setUnderwaterFogDistance(nan);
+    water->setUnderwaterFogDistance(inf);
+    IAUX_EXPECT_EQUAL(water->getVersion(), version);
+
+    water->setUnderwaterFogDistance(-1.0);
+    IAUX_EXPECT_NEAR(water->getUnderwaterFogDistance(), 0.01, 1e-9);
+
+    water->setUnderwaterFogDistance(25.0);
+    iEntityPtr copied = scene->createEntity(entity, false);
+    auto copiedWater = copied->getComponent<iWaterComponent>();
+    IAUX_EXPECT_TRUE(copiedWater != nullptr && copiedWater != water);
+    if (copiedWater != nullptr)
+    {
+        IAUX_EXPECT_NEAR(copiedWater->getUnderwaterFogDistance(), 25.0, 1e-9);
+    }
+    iEntitySystemModule::getInstance().destroyScene(scene);
+}
+
+IAUX_TEST(WaterOceanTests, UnderwaterFogDistancePrefabRoundTripAndDefaults)
+{
+    iWaterTestGuard guard;
+    iEntityScenePtr scene = iEntitySystemModule::getInstance().createScene("prefab_water_underwater_test");
+    iEntityPtr entity = scene->createEntity("ocean");
+    auto water = entity->addComponent(new iWaterComponent());
+    water->setUnderwaterFogDistance(25.0);
+    const iEntityID entityID = entity->getID();
+
+    const iaString tmpPath("/tmp/igor_test_water_underwater.prefab");
+    {
+        std::ofstream out("/tmp/igor_test_water_underwater.prefab");
+        out << iaString::toStdString(iPrefabIO::serializeScene(scene));
+    }
+    iEntitySystemModule::getInstance().destroyScene(scene);
+
+    json data = iJsonUtil::parse(tmpPath);
+    bool found = false;
+    for (auto &entityJson : data["entityScene"]["entities"])
+    {
+        for (auto &componentJson : entityJson["components"])
+        {
+            if (componentJson.contains("underwaterFogDistance"))
+            {
+                found = true;
+            }
+        }
+    }
+    IAUX_EXPECT_TRUE(found);
+
+    iParameters loadParams({{IGOR_RESOURCE_PARAM_TYPE, IGOR_RESOURCE_PREFAB},
+                            {IGOR_RESOURCE_PARAM_GENERATE, true}});
+    iPrefabPtr loadPrefab = iResourceManager::getInstance().loadResource<iPrefab>(loadParams);
+    IAUX_EXPECT_TRUE(iPrefabIO::read(tmpPath, loadPrefab));
+    iEntityScenePtr loadedScene = iEntitySystemModule::getInstance().getScene(loadPrefab->getSceneID());
+    IAUX_EXPECT_TRUE(loadedScene != nullptr);
+    if (loadedScene != nullptr)
+    {
+        iEntityPtr loadedEntity = loadedScene->getEntity(entityID);
+        IAUX_EXPECT_TRUE(loadedEntity != nullptr);
+        if (loadedEntity != nullptr)
+        {
+            auto loadedWater = loadedEntity->getComponent<iWaterComponent>();
+            IAUX_EXPECT_TRUE(loadedWater != nullptr);
+            if (loadedWater != nullptr)
+            {
+                IAUX_EXPECT_NEAR(loadedWater->getUnderwaterFogDistance(), 25.0, 1e-9);
+            }
+        }
+        iEntitySystemModule::getInstance().destroyScene(loadedScene);
+    }
+
+    for (auto &entityJson : data["entityScene"]["entities"])
+    {
+        for (auto &componentJson : entityJson["components"])
+        {
+            componentJson.erase("underwaterFogDistance");
+        }
+    }
+    const iaString legacyPath("/tmp/igor_test_water_underwater_legacy.prefab");
+    {
+        std::ofstream out("/tmp/igor_test_water_underwater_legacy.prefab");
+        out << data.dump(2);
+    }
+
+    iPrefabPtr legacyPrefab = iResourceManager::getInstance().loadResource<iPrefab>(loadParams);
+    IAUX_EXPECT_TRUE(iPrefabIO::read(legacyPath, legacyPrefab));
+    iEntityScenePtr legacyScene = iEntitySystemModule::getInstance().getScene(legacyPrefab->getSceneID());
+    IAUX_EXPECT_TRUE(legacyScene != nullptr);
+    if (legacyScene != nullptr)
+    {
+        iEntityPtr legacyEntity = legacyScene->getEntity(entityID);
+        IAUX_EXPECT_TRUE(legacyEntity != nullptr);
+        if (legacyEntity != nullptr)
+        {
+            auto legacyWater = legacyEntity->getComponent<iWaterComponent>();
+            IAUX_EXPECT_TRUE(legacyWater != nullptr);
+            if (legacyWater != nullptr)
+            {
+                IAUX_EXPECT_NEAR(legacyWater->getUnderwaterFogDistance(), 40.0, 1e-9);
+            }
+        }
+        iEntitySystemModule::getInstance().destroyScene(legacyScene);
+    }
+
+    std::filesystem::remove("/tmp/igor_test_water_underwater.prefab");
+    std::filesystem::remove("/tmp/igor_test_water_underwater_legacy.prefab");
+}
+
+#ifdef WATER_TEST_EGL
+namespace
+{
+    struct UnderwaterFixture
+    {
+        static constexpr int32 SIZE = 64;
+        WaterShadingFixture base;
+        iMeshPtr wall;
+
+        UnderwaterFixture()
+            : base(true)
+        {
+            if (!base.gpu._available)
+            {
+                return;
+            }
+            iMeshBuilder builder;
+            builder.setJoinVertices(false);
+            const float32 s = 400.0f;
+            const uint32 v0 = builder.addVertex(iaVector3f(-s, -s, 0.0f));
+            const uint32 v1 = builder.addVertex(iaVector3f(s, -s, 0.0f));
+            const uint32 v2 = builder.addVertex(iaVector3f(s, s, 0.0f));
+            const uint32 v3 = builder.addVertex(iaVector3f(-s, s, 0.0f));
+            builder.addTriangle(v0, v1, v2);
+            builder.addTriangle(v0, v2, v3);
+            wall = builder.createMesh();
+        }
+
+        void setCamera(const iaVector3d &position, const iaVector3d &depth, const iaVector3d &top)
+        {
+            iaMatrixd camera;
+            camera._depth = depth;
+            camera._top = top;
+            camera._right = top % depth;
+            camera._pos = position;
+            base.renderer->setViewMatrixFromCam(camera);
+        }
+
+        void lookDown(float64 cameraY)
+        {
+            setCamera(iaVector3d(0.0, cameraY, 0.0), iaVector3d(0.0, 1.0, 0.0), iaVector3d(0.0, 0.0, -1.0));
+        }
+
+        void lookUp(float64 cameraY)
+        {
+            setCamera(iaVector3d(0.0, cameraY, 0.0), iaVector3d(0.0, -1.0, 0.0), iaVector3d(0.0, 0.0, 1.0));
+        }
+
+        void lookForward(float64 cameraY)
+        {
+            setCamera(iaVector3d(0.0, cameraY, 0.0), iaVector3d(0.0, 0.0, 1.0), iaVector3d(0.0, 1.0, 0.0));
+        }
+
+        void clear(const iaColor4f &color)
+        {
+            base.renderer->clearColorBuffer(color);
+            base.renderer->clearDepthBuffer(1.0f);
+        }
+
+        void drawWall(float64 z, const iaColor4f &color)
+        {
+            iaMatrixd model;
+            model.translate(0.0, 0.0, z);
+            base.renderer->setModelMatrix(model);
+            base.renderer->setColor(color);
+            base.renderer->setShader(base.floorShader);
+            base.renderer->drawMesh(wall, nullptr);
+        }
+
+        void drawFloor(float64 y, const iaColor4f &color)
+        {
+            iaMatrixd model;
+            model.translate(0.0, y, 0.0);
+            base.renderer->setModelMatrix(model);
+            base.renderer->setColor(color);
+            base.renderer->setShader(base.floorShader);
+            base.renderer->drawMesh(base.flatFloor, nullptr);
+        }
+
+        std::vector<uint8> pixel(int32 x = 31, int32 y = 31)
+        {
+            std::vector<uint8> result(4, 0);
+            base.renderer->readPixels(x, y, 1, 1, iColorFormat::RGBA, result.data());
+            return result;
+        }
+    };
+
+    static int32 channelSum(const std::vector<uint8> &pixel)
+    {
+        return int32(pixel[0]) + int32(pixel[1]) + int32(pixel[2]);
+    }
+}
+
+IAUX_TEST(WaterOceanTests, UnderwaterViewPixelChecks)
+{
+    UnderwaterFixture f;
+    if (!f.base.gpu._available)
+    {
+        iaConsole::getInstance() << "offscreen OpenGL context is not available" << endl;
+        return;
+    }
+    const iaColor4f white(1.0f, 1.0f, 1.0f, 1.0f);
+    iWaterComponent &water = f.base.water;
+
+    f.lookDown(0.5);
+    f.clear(white);
+    f.drawFloor(-10.0, white);
+    const std::vector<uint8> floorOnly = f.pixel();
+    water.render(1.0, 0.0);
+    const std::vector<uint8> above = f.pixel();
+
+    f.lookDown(-0.5);
+    f.clear(white);
+    f.drawFloor(-10.0, white);
+    water.render(1.0, 0.0);
+    const std::vector<uint8> below = f.pixel();
+    IAUX_EXPECT_TRUE(channelSum(below) < channelSum(floorOnly) - 60);
+    IAUX_EXPECT_TRUE(below[2] > below[0] + 20);
+
+    f.lookDown(0.5);
+    f.clear(white);
+    f.drawFloor(-10.0, white);
+    water.render(1.0, 0.0);
+    const std::vector<uint8> aboveAgain = f.pixel();
+    IAUX_EXPECT_TRUE(aboveAgain == above);
+
+    water.setAmplitudeScale(3.0);
+    water.render(1.0, 0.0);
+    const float64 waveHeight = water.sampleHeight(0.0, 0.0);
+    IAUX_EXPECT_TRUE(std::abs(waveHeight) > 0.05);
+    const float64 cameraY = waveHeight * 0.5;
+    f.lookDown(cameraY);
+    f.clear(white);
+    f.drawFloor(-10.0, white);
+    water.render(1.0, 0.0);
+    const std::vector<uint8> displaced = f.pixel();
+    if (waveHeight > 0.0)
+    {
+        IAUX_EXPECT_TRUE(cameraY > 0.0);
+        IAUX_EXPECT_TRUE(channelSum(displaced) < channelSum(floorOnly) - 60);
+    }
+    else
+    {
+        IAUX_EXPECT_TRUE(cameraY < 0.0);
+        IAUX_EXPECT_TRUE(std::abs(channelSum(displaced) - channelSum(floorOnly)) < 12);
+    }
+    water.setAmplitudeScale(0.0);
+
+    f.lookForward(-3.0);
+
+    f.clear(white);
+    f.drawWall(-5.0, white);
+    water.render(1.0, 0.0);
+    const std::vector<uint8> nearPixel = f.pixel();
+
+    f.clear(white);
+    f.drawWall(-60.0, white);
+    water.render(1.0, 0.0);
+    const std::vector<uint8> farPixel = f.pixel();
+
+    IAUX_EXPECT_TRUE(channelSum(farPixel) < channelSum(nearPixel) - 40);
+    IAUX_EXPECT_TRUE(nearPixel[0] < 250);
+
+    water.setUnderwaterFogDistance(400.0);
+    f.clear(white);
+    f.drawWall(-60.0, white);
+    water.render(1.0, 0.0);
+    const std::vector<uint8> farClearPixel = f.pixel();
+    IAUX_EXPECT_TRUE(channelSum(farClearPixel) > channelSum(farPixel) + 40);
+    water.setUnderwaterFogDistance(40.0);
+
+    const iaColor4f sky(0.9f, 0.2f, 0.9f, 1.0f);
+    water.setShoreFoamWidth(3.0);
+    f.lookUp(-3.0);
+
+    f.clear(sky);
+    const std::vector<uint8> skyOnly = f.pixel();
+    water.render(1.0, 0.0);
+    const std::vector<uint8> underside = f.pixel();
+
+    IAUX_EXPECT_TRUE(std::abs(int32(underside[0]) - int32(skyOnly[0])) + std::abs(int32(underside[1]) - int32(skyOnly[1])) > 40);
+    IAUX_EXPECT_TRUE(!(underside[0] > 200 && underside[1] > 200 && underside[2] > 200));
+    IAUX_EXPECT_TRUE(underside[2] > underside[1]);
+
+    bool anyWhite = false;
+    const std::vector<uint8> image = f.base.read();
+    for (size_t i = 0; i < image.size(); i += 4)
+    {
+        if (image[i] > 200 && image[i + 1] > 200 && image[i + 2] > 200)
+        {
+            anyWhite = true;
+        }
+    }
+    IAUX_EXPECT_FALSE(anyWhite);
+    water.setShoreFoamWidth(0.0);
+
+    const iaColor4f sand(0.76f, 0.70f, 0.50f, 1.0f);
+    water.setShoreFoamWidth(1.5);
+    f.base.setCamera(6.0, 35.0, 0.0);
+
+    f.base.drawFloor(2.0, sand);
+    water.render(1.0, 0.0);
+    const std::vector<uint8> reference = f.base.read();
+
+    water.setUnderwaterFogDistance(2.0);
+    f.base.drawFloor(2.0, sand);
+    water.render(1.0, 0.0);
+    const std::vector<uint8> changed = f.base.read();
+    IAUX_EXPECT_TRUE(reference == changed);
+}
+
 #endif

@@ -113,6 +113,10 @@ private:
      */
     iWidgetLineTextEditPtr _fresnelPower = nullptr;
 
+    /*! text field for underwater fog distance
+     */
+    iWidgetLineTextEditPtr _underwaterFogDistance = nullptr;
+
     void onValueChanged(iWidgetPtr source);
     void onDestroyComponent(iEntityPtr entity) override;
 };

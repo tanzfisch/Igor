@@ -54,6 +54,8 @@ Changelog                           {#changelog}
 - #510 physics shape cast queries for spheres, capsules and boxes
 - #508 shared colliders for physics bodies with identical shapes
 - #508 compound sub collisions are released after the compound is built
+- #504 underwater view with underwater fog and water surface seen from below
+- #504 underwater fog distance setting in mica and prefabs
 - #518 mica asset browser shows built-in igor assets in a separate read-only tree
 - #520 restored material preview spheres in mica properties and asset browser
 

@@ -167,6 +167,12 @@ void UserControlComponentWater::onInit()
     _fresnelPower->setTooltip(fresnelPowerTip);
     _fresnelPower->setHorizontalAlignment(iHorizontalAlignment::Stretch);
     _fresnelPower->getChangeEvent().add(iChangeDelegate(this, &UserControlComponentWater::onValueChanged));
+
+    const iaString underwaterFogDistanceTip("Distance in meters at which underwater fog hides most of the scene when the camera is below the water surface.");
+    _underwaterFogDistance = new iWidgetLineTextEdit(addRow("Underwater Fog", underwaterFogDistanceTip));
+    _underwaterFogDistance->setTooltip(underwaterFogDistanceTip);
+    _underwaterFogDistance->setHorizontalAlignment(iHorizontalAlignment::Stretch);
+    _underwaterFogDistance->getChangeEvent().add(iChangeDelegate(this, &UserControlComponentWater::onValueChanged));
 }
 
 void UserControlComponentWater::onValueChanged(iWidgetPtr source)
@@ -212,6 +218,7 @@ void UserControlComponentWater::onUpdateUI()
     _depthVerticalBlend->setText(iaString::toString(comp->getDepthVerticalBlend(), 2));
     _fresnelBias->setText(iaString::toString(comp->getFresnelBias(), 2));
     _fresnelPower->setText(iaString::toString(comp->getFresnelPower(), 2));
+    _underwaterFogDistance->setText(iaString::toString(comp->getUnderwaterFogDistance(), 2));
     _ignoreUpdate = false;
 }
 
@@ -256,6 +263,7 @@ void UserControlComponentWater::onUpdateComponent()
     comp->setDepthVerticalBlend(std::clamp(iaString::toFloat(_depthVerticalBlend->getText()), 0.0, 1.0));
     comp->setFresnelBias(std::clamp(iaString::toFloat(_fresnelBias->getText()), 0.0, 1.0));
     comp->setFresnelPower(std::max(0.01, iaString::toFloat(_fresnelPower->getText())));
+    comp->setUnderwaterFogDistance(std::max(0.01, iaString::toFloat(_underwaterFogDistance->getText())));
 }
 
 void UserControlComponentWater::onDestroyComponent(iEntityPtr entity)
