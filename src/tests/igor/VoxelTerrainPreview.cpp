@@ -1490,6 +1490,7 @@ IAUX_TEST(VoxelTerrainEditorTests, DestroyingEditorRemovesSelectionListener)
 #include "../../tools/mica/src/properties_editor/entities/components/UserControlEmitterSelection.cpp"
 #include "../../tools/mica/src/properties_editor/entities/components/UserControlComponentParticleSystem.cpp"
 #include "../../tools/mica/src/properties_editor/entities/components/UserControlComponentPhysicsBody.cpp"
+#include "../../tools/mica/src/properties_editor/entities/components/UserControlComponentCharacterController.cpp"
 #include "../../tools/mica/src/properties_editor/entities/components/UserControlComponentPrefab.cpp"
 #include "../../tools/mica/src/properties_editor/entities/components/UserControlComponentQuadtree.cpp"
 #include "../../tools/mica/src/properties_editor/entities/components/UserControlComponentScript.cpp"

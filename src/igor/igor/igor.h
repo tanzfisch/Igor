@@ -124,6 +124,7 @@
 #include <igor/entities/components/iParticleEmitterComponent.h>
 #include <igor/entities/components/iParticleSystemComponent.h>
 #include <igor/entities/components/iPhysicsBodyComponent.h>
+#include <igor/entities/components/iCharacterControllerComponent.h>
 #include <igor/entities/components/iWaterComponent.h>
 #include <igor/entities/systems/iSkyBoxSystem.h>
 #include <igor/entities/systems/iLODSystem.h>

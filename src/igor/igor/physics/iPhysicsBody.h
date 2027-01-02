@@ -160,6 +160,19 @@ namespace igor
         const iaVector3d &getOmega() const;
 
 
+        /*! sets whether this body is kinematic
+
+        kinematic bodies are driven from outside and are not moved by the simulation,
+        but they push dynamic bodies and are hit by queries
+
+        \param kinematic true to make the body kinematic
+        */
+        void setKinematic(bool kinematic);
+
+        /*! \returns true if this body is kinematic
+         */
+        bool isKinematic() const;
+
         /*! binds this physics body to an entity
 
         \param sceneID entity scene ID
@@ -253,6 +266,10 @@ namespace igor
         /*! handle to newton body
         */
         void *_newtonBody = nullptr;
+
+        /*! true if this body is kinematic
+         */
+        bool _kinematic = false;
 
         /*! bound transform node
         */
