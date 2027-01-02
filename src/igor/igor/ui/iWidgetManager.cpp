@@ -382,7 +382,7 @@ namespace igor
     void iWidgetManager::draw()
     {
         con_assert(_currentTheme != nullptr, "no theme defined");
-        iWidget::s_scale = getSystemScale(); // TODO don't do this every frame
+        iWidget::s_scale = getSystemScale();
 
         std::vector<iDialogPtr> dialogs;
         getActiveDialogs(dialogs, false);
@@ -688,6 +688,16 @@ namespace igor
 
     float32 iWidgetManager::getSystemScale() const
     {
+        if (!_systemScaleRead)
+        {
+            _systemScale = readSystemScale();
+            _systemScaleRead = true;
+        }
+        return _systemScale;
+    }
+
+    float32 iWidgetManager::readSystemScale() const
+    {
 #ifdef IGOR_LINUX
         Display *display = XOpenDisplay(nullptr);
         if (!display)
@@ -699,7 +709,7 @@ namespace igor
         char *res_man_str = XResourceManagerString(display);
         if (!res_man_str)
         {
-            con_err("XResourceManagerString is null");
+            con_debug("XResourceManagerString is null, using default scale");
             XCloseDisplay(display);
             return 1.0f;
         }
