@@ -14,12 +14,15 @@
 #include <igor/resources/iResourceManager.h>
 #include <igor/system/iTimer.h>
 #include <igor/renderer/iRenderer.h>
+#include <igor/utils/iJsonUtil.h>
 
 #include <cmath>
 #include <cstring>
 #include <filesystem>
 #include <iostream>
 #include <iaux/system/iaPath.h>
+#include <fstream>
+#include <limits>
 #include <complex>
 #include <vector>
 
@@ -211,6 +214,242 @@ IAUX_TEST(WaterOceanTests, WaterComponentAndPrefabRoundTrip)
     IAUX_EXPECT_NEAR(loadedWater->getDiscRadius(), 1500.0, 1e-6);
 
     iEntitySystemModule::getInstance().destroyScene(loadedScene);
+}
+
+namespace
+{
+    std::vector<float64> waterVertexRadii(iMeshPtr mesh)
+    {
+        std::vector<float64> result;
+        if (mesh == nullptr || !mesh->hasRawData())
+        {
+            return result;
+        }
+
+        void *indexData = nullptr;
+        void *vertexData = nullptr;
+        uint32 indexDataSize = 0;
+        uint32 vertexDataSize = 0;
+        mesh->getRawData(indexData, indexDataSize, vertexData, vertexDataSize);
+        const uint32 stride = mesh->getLayout().getStride();
+        const uint8 *vertices = static_cast<const uint8 *>(vertexData);
+        for (uint32 offset = 0; stride != 0 && offset + stride <= vertexDataSize; offset += stride)
+        {
+            float32 position[3];
+            std::memcpy(position, vertices + offset, sizeof(position));
+            result.push_back(std::hypot(static_cast<float64>(position[0]), static_cast<float64>(position[2])));
+        }
+        return result;
+    }
+
+    bool waterDiscHasRadii(iMeshPtr mesh, float64 radius, uint32 rings, uint32 segments, float64 exponent)
+    {
+        const std::vector<float64> radii = waterVertexRadii(mesh);
+        if (radii.size() != static_cast<size_t>(1 + rings * segments) || radii[0] != 0.0)
+        {
+            return false;
+        }
+
+        for (uint32 r = 1; r <= rings; ++r)
+        {
+            const float64 expected = radius * std::pow(static_cast<float64>(r) / static_cast<float64>(rings), exponent);
+            for (uint32 s = 0; s < segments; ++s)
+            {
+                if (!(std::abs(radii[1 + (r - 1) * segments + s] - expected) <= 1e-3))
+                {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+}
+
+IAUX_TEST(WaterOceanTests, RadialExponentDefault)
+{
+    iWaterComponent water;
+    IAUX_EXPECT_EQUAL(water.getRadialExponent(), 2.5);
+
+    IAUX_EXPECT_TRUE(waterDiscHasRadii(iOceanSimulation::buildRadialDiscMesh(500.0, 16, 32), 500.0, 16, 32, 2.5));
+    IAUX_EXPECT_TRUE(waterDiscHasRadii(iOceanSimulation::buildRadialDiscMesh(500.0, 16, 32, 2.5), 500.0, 16, 32, 2.5));
+}
+
+IAUX_TEST(WaterOceanTests, RadialExponentValidation)
+{
+    iWaterComponent water;
+    const uint16 initialVersion = water.getVersion();
+
+    water.setRadialExponent(1.0);
+    IAUX_EXPECT_EQUAL(water.getRadialExponent(), 1.0);
+    IAUX_EXPECT_TRUE(water.getVersion() != initialVersion);
+
+    water.setRadialExponent(4.25);
+    IAUX_EXPECT_EQUAL(water.getRadialExponent(), 4.25);
+
+    for (const float64 value : {0.5, 0.0, -3.0})
+    {
+        water.setRadialExponent(value);
+        IAUX_EXPECT_EQUAL(water.getRadialExponent(), 1.0);
+    }
+
+    water.setRadialExponent(3.0);
+    const uint16 version = water.getVersion();
+    water.setRadialExponent(std::numeric_limits<float64>::quiet_NaN());
+    water.setRadialExponent(std::numeric_limits<float64>::infinity());
+    water.setRadialExponent(-std::numeric_limits<float64>::infinity());
+    water.setRadialExponent(3.0);
+    IAUX_EXPECT_EQUAL(water.getRadialExponent(), 3.0);
+    IAUX_EXPECT_EQUAL(water.getVersion(), version);
+
+    IAUX_EXPECT_TRUE(waterDiscHasRadii(iOceanSimulation::buildRadialDiscMesh(500.0, 8, 16, 0.0), 500.0, 8, 16, 1.0));
+    IAUX_EXPECT_TRUE(waterDiscHasRadii(iOceanSimulation::buildRadialDiscMesh(500.0, 8, 16, std::numeric_limits<float64>::quiet_NaN()), 500.0, 8, 16, 2.5));
+    IAUX_EXPECT_TRUE(waterDiscHasRadii(iOceanSimulation::buildRadialDiscMesh(500.0, 8, 16, std::numeric_limits<float64>::infinity()), 500.0, 8, 16, 2.5));
+}
+
+IAUX_TEST(WaterOceanTests, RingRadiiFollowRadialExponent)
+{
+    for (const float64 exponent : {1.0, 2.5, 3.75, 6.0})
+    {
+        IAUX_EXPECT_TRUE(waterDiscHasRadii(iOceanSimulation::buildRadialDiscMesh(500.0, 16, 32, exponent), 500.0, 16, 32, exponent));
+    }
+
+    const auto linear = waterVertexRadii(iOceanSimulation::buildRadialDiscMesh(500.0, 16, 32, 1.0));
+    const auto dense = waterVertexRadii(iOceanSimulation::buildRadialDiscMesh(500.0, 16, 32, 4.0));
+    IAUX_EXPECT_TRUE(linear.size() > 8 && dense.size() > 8);
+    if (linear.size() > 8 && dense.size() > 8)
+    {
+        IAUX_EXPECT_TRUE(dense[1 + 7 * 32] < linear[1 + 7 * 32]);
+        IAUX_EXPECT_NEAR(dense.back(), 500.0, 1e-3);
+    }
+}
+
+IAUX_TEST(WaterOceanTests, RadialExponentCopy)
+{
+    iWaterTestGuard guard;
+    iEntityScenePtr scene = iEntitySystemModule::getInstance().createScene("copy_water_test");
+    iEntityPtr entity = scene->createEntity("ocean");
+    auto water = entity->addComponent(new iWaterComponent());
+    water->setRadialExponent(4.5);
+
+    iEntityPtr copied = scene->createEntity(entity, false);
+    auto copiedWater = copied->getComponent<iWaterComponent>();
+    IAUX_EXPECT_TRUE(copiedWater != nullptr && copiedWater != water);
+    if (copiedWater != nullptr)
+    {
+        IAUX_EXPECT_EQUAL(copiedWater->getRadialExponent(), 4.5);
+    }
+
+    iEntitySystemModule::getInstance().destroyScene(scene);
+}
+
+IAUX_TEST(WaterOceanTests, RadialExponentPrefabRoundTrip)
+{
+    iWaterTestGuard guard;
+    iEntityScenePtr scene = iEntitySystemModule::getInstance().createScene("prefab_water_exponent_test");
+    iEntityPtr entity = scene->createEntity("ocean");
+    auto water = entity->addComponent(new iWaterComponent());
+    water->setRadialExponent(4.125);
+    const iEntityID entityID = entity->getID();
+
+    const iaString tmpPath("/tmp/igor_test_water_exponent.prefab");
+    iParameters saveParams({{IGOR_RESOURCE_PARAM_TYPE, IGOR_RESOURCE_PREFAB},
+                            {IGOR_RESOURCE_PARAM_GENERATE, true},
+                            {IGOR_RESOURCE_PARAM_ENTITY_SCENE_ID, scene->getID()}});
+    iPrefabPtr savePrefab = iResourceManager::getInstance().loadResource<iPrefab>(saveParams);
+    IAUX_EXPECT_TRUE(iPrefabIO::write(tmpPath, savePrefab));
+    iEntitySystemModule::getInstance().destroyScene(scene);
+
+    json data = iJsonUtil::parse(tmpPath);
+    bool found = false;
+    for (const auto &entityJson : data["entityScene"]["entities"])
+    {
+        for (const auto &componentJson : entityJson["components"])
+        {
+            if (componentJson.contains("radialExponent"))
+            {
+                found = true;
+                IAUX_EXPECT_EQUAL(componentJson["radialExponent"].get<float64>(), 4.125);
+            }
+        }
+    }
+    IAUX_EXPECT_TRUE(found);
+
+    iParameters loadParams({{IGOR_RESOURCE_PARAM_TYPE, IGOR_RESOURCE_PREFAB},
+                            {IGOR_RESOURCE_PARAM_GENERATE, true}});
+    iPrefabPtr loadPrefab = iResourceManager::getInstance().loadResource<iPrefab>(loadParams);
+    IAUX_EXPECT_TRUE(iPrefabIO::read(tmpPath, loadPrefab));
+    iEntityScenePtr loadedScene = iEntitySystemModule::getInstance().getScene(loadPrefab->getSceneID());
+    IAUX_EXPECT_TRUE(loadedScene != nullptr);
+    if (loadedScene != nullptr)
+    {
+        auto loadedWater = loadedScene->getEntity(entityID)->getComponent<iWaterComponent>();
+        IAUX_EXPECT_TRUE(loadedWater != nullptr);
+        if (loadedWater != nullptr)
+        {
+            IAUX_EXPECT_EQUAL(loadedWater->getRadialExponent(), 4.125);
+        }
+        iEntitySystemModule::getInstance().destroyScene(loadedScene);
+    }
+
+    for (auto &entityJson : data["entityScene"]["entities"])
+    {
+        for (auto &componentJson : entityJson["components"])
+        {
+            componentJson.erase("radialExponent");
+        }
+    }
+    {
+        std::ofstream output("/tmp/igor_test_water_exponent.prefab");
+        output << data.dump();
+    }
+
+    iPrefabPtr legacyPrefab = iResourceManager::getInstance().loadResource<iPrefab>(loadParams);
+    IAUX_EXPECT_TRUE(iPrefabIO::read(tmpPath, legacyPrefab));
+    iEntityScenePtr legacyScene = iEntitySystemModule::getInstance().getScene(legacyPrefab->getSceneID());
+    IAUX_EXPECT_TRUE(legacyScene != nullptr);
+    if (legacyScene != nullptr)
+    {
+        auto legacyWater = legacyScene->getEntity(entityID)->getComponent<iWaterComponent>();
+        IAUX_EXPECT_TRUE(legacyWater != nullptr);
+        if (legacyWater != nullptr)
+        {
+            IAUX_EXPECT_EQUAL(legacyWater->getRadialExponent(), 2.5);
+        }
+
+        iEntitySystemModule::getInstance().destroyScene(legacyScene);
+    }
+
+    for (auto &entityJson : data["entityScene"]["entities"])
+    {
+        for (auto &componentJson : entityJson["components"])
+        {
+            if (componentJson["componentType"] == "water")
+            {
+                componentJson["radialExponent"] = -1.0;
+            }
+        }
+    }
+    {
+        std::ofstream output("/tmp/igor_test_water_exponent.prefab");
+        output << data.dump();
+    }
+
+    iPrefabPtr invalidPrefab = iResourceManager::getInstance().loadResource<iPrefab>(loadParams);
+    IAUX_EXPECT_TRUE(iPrefabIO::read(tmpPath, invalidPrefab));
+    iEntityScenePtr invalidScene = iEntitySystemModule::getInstance().getScene(invalidPrefab->getSceneID());
+    IAUX_EXPECT_TRUE(invalidScene != nullptr);
+    if (invalidScene != nullptr)
+    {
+        auto invalidWater = invalidScene->getEntity(entityID) != nullptr ? invalidScene->getEntity(entityID)->getComponent<iWaterComponent>() : nullptr;
+        IAUX_EXPECT_TRUE(invalidWater != nullptr);
+        if (invalidWater != nullptr)
+        {
+            IAUX_EXPECT_EQUAL(invalidWater->getRadialExponent(), 1.0);
+        }
+        iEntitySystemModule::getInstance().destroyScene(invalidScene);
+    }
+
+    std::filesystem::remove("/tmp/igor_test_water_exponent.prefab");
 }
 
 #if defined(__linux__) && __has_include(<EGL/egl.h>)

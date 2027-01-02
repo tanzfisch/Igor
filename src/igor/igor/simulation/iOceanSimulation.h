@@ -181,9 +181,11 @@ namespace igor
         \param radius outer disc radius in meters
         \param rings number of concentric rings
         \param segments number of angular segments per ring
+        \param radialExponent exponent of ring distribution r_i = radius * (i / rings)^radialExponent;
+        values below 1 are clamped to 1, non-finite values use the default 2.5
         \returns generated disc mesh
         */
-        static iMeshPtr buildRadialDiscMesh(float64 radius = 1000.0, uint32 rings = 48, uint32 segments = 64);
+        static iMeshPtr buildRadialDiscMesh(float64 radius = 1000.0, uint32 rings = 48, uint32 segments = 64, float64 radialExponent = 2.5);
 
     private:
         /*! active ocean parameters

@@ -1165,6 +1165,7 @@ namespace igor
         if (componentJson.contains("discRadius")) component->setDiscRadius(componentJson["discRadius"].get<float64>());
         if (componentJson.contains("radialRings")) component->setRadialRings(componentJson["radialRings"].get<uint32>());
         if (componentJson.contains("angularSegments")) component->setAngularSegments(componentJson["angularSegments"].get<uint32>());
+        if (componentJson.contains("radialExponent")) component->setRadialExponent(componentJson["radialExponent"].get<float64>());
         if (componentJson.contains("deepColor")) component->setDeepColor(componentJson["deepColor"].get<iaColor3f>());
         if (componentJson.contains("shallowColor")) component->setShallowColor(componentJson["shallowColor"].get<iaColor3f>());
         if (componentJson.contains("foamColor")) component->setFoamColor(componentJson["foamColor"].get<iaColor3f>());
@@ -1184,6 +1185,7 @@ namespace igor
         componentJson["discRadius"] = component->getDiscRadius();
         componentJson["radialRings"] = component->getRadialRings();
         componentJson["angularSegments"] = component->getAngularSegments();
+        componentJson["radialExponent"] = component->getRadialExponent();
         componentJson["deepColor"] = component->getDeepColor();
         componentJson["shallowColor"] = component->getShallowColor();
         componentJson["foamColor"] = component->getFoamColor();

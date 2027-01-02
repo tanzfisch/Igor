@@ -9,6 +9,9 @@
 #include <igor/resources/shader/iShader.h>
 #include <igor/resources/texture/iTextureFactory.h>
 
+#include <algorithm>
+#include <cmath>
+
 namespace igor
 {
     iEntityComponentPtr iWaterComponent::createInstance()
@@ -41,6 +44,7 @@ namespace igor
         copy->_discRadius = _discRadius;
         copy->_radialRings = _radialRings;
         copy->_angularSegments = _angularSegments;
+        copy->_radialExponent = _radialExponent;
         copy->_deepColor = _deepColor;
         copy->_shallowColor = _shallowColor;
         copy->_foamColor = _foamColor;
@@ -178,6 +182,27 @@ namespace igor
         return _angularSegments;
     }
 
+    void iWaterComponent::setRadialExponent(float64 exponent)
+    {
+        if (!std::isfinite(exponent))
+        {
+            return;
+        }
+
+        exponent = std::max(1.0, exponent);
+        if (exponent != _radialExponent)
+        {
+            _radialExponent = exponent;
+            _meshDirty = true;
+            increaseVersion();
+        }
+    }
+
+    float64 iWaterComponent::getRadialExponent() const
+    {
+        return _radialExponent;
+    }
+
     void iWaterComponent::setDeepColor(const iaColor3f &color)
     {
         _deepColor = color;
@@ -249,7 +274,7 @@ namespace igor
 
         if (_meshDirty || _discMesh == nullptr)
         {
-            _discMesh = iOceanSimulation::buildRadialDiscMesh(_discRadius, _radialRings, _angularSegments);
+            _discMesh = iOceanSimulation::buildRadialDiscMesh(_discRadius, _radialRings, _angularSegments, _radialExponent);
             _meshDirty = false;
         }
 

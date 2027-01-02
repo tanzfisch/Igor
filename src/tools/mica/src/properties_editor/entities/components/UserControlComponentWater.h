@@ -69,6 +69,10 @@ private:
     iWidgetLineTextEditPtr _radialRings = nullptr;
     iWidgetLineTextEditPtr _angularSegments = nullptr;
 
+    /*! text field for the radial distribution exponent
+     */
+    iWidgetLineTextEditPtr _radialExponent = nullptr;
+
     void onValueChanged(iWidgetPtr source);
     void onDestroyComponent(iEntityPtr entity) override;
 };
