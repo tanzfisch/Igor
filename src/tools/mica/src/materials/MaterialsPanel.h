@@ -30,8 +30,11 @@
 #define MICA_MATERIALS_PANEL_H
 
 #include "../asset_browser/AssetBrowser.h"
+#include <igor/ui/dialogs/iDialogMessageBox.h>
 
 #include <chrono>
+
+IGOR_EVENT_DEFINITION(MaterialDeleted, const iResourceID &)
 
 /*! selectable material entry with a preview thumbnail
  */
@@ -126,6 +129,10 @@ public:
      */
     ResourceSelectionChangedEvent &getResourceSelectionChangedEvent();
 
+    /*! eturns event emitted after a project material was deleted
+     */
+    MaterialDeletedEvent &getMaterialDeletedEvent();
+
     /*! saves the position of the panel relative to its anchor
      */
     void saveLayout();
@@ -188,6 +195,34 @@ private:
      */
     iDialogMenu _contextMenu;
 
+    /*! material targeted by the context menu
+     */
+    iResourceID _contextMaterial;
+
+    /*! material awaiting confirmation of deletion
+     */
+    iResourceID _deleteMaterial;
+
+    /*! filename of the material awaiting confirmation of deletion
+     */
+    iaString _deleteFilename;
+
+    /*! project that was open when deletion was requested
+     */
+    iaString _deleteProject;
+
+    /*! material deleted event
+     */
+    MaterialDeletedEvent _materialDeleted;
+
+    /*! confirmation dialog for deleting a project material
+     */
+    iDialogMessageBox _deleteDialog;
+
+    /*! dialog showing errors when deleting a material
+     */
+    iDialogMessageBox _deleteErrorDialog;
+
     /*! creates one scrollable section
 
     \param title the section title
@@ -218,6 +253,20 @@ private:
     \param source the widget that opened the menu
      */
     void onContextMenu(iWidgetPtr source);
+
+    /*! asks for confirmation before deleting the material targeted by the context menu
+
+    \param source the menu entry
+     */
+    void onDeleteMaterial(iWidgetPtr source);
+
+    /*! deletes the target material from disk and unregisters it if the user confirmed
+
+    existing references in scenes, prefabs and scripts are left unchanged
+
+    \param dialog the confirmation dialog
+     */
+    void onDeleteMaterialClosed(iDialogPtr dialog);
 
     /*! clears the lists when a project is unloaded
      */

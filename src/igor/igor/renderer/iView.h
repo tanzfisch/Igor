@@ -281,6 +281,16 @@ namespace igor
          */
         bool isOctreeVisible() const;
 
+        /*! defines if physics colliders are shown or not
+
+        \param colliders if true physics colliders of rigid bodies, terrain blocks and character controllers are shown
+        */
+        void setPhysicsCollidersVisible(bool colliders = true);
+
+        /*! \returns true if physics colliders are shown
+         */
+        bool isPhysicsCollidersVisible() const;
+
         /*! defines if the sky boxes of the scene are shown in this view
 
         \param skyBox if true sky boxes are shown

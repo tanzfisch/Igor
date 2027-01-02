@@ -68,6 +68,8 @@ void UILayer::onInit()
     _materialsPanel = new MaterialsPanel();
     _materialsPanel->setDockAnchor(_outliner);
     _materialsPanel->getResourceSelectionChangedEvent().add(ResourceSelectionChangedDelegate(_propertiesDialog, &PropertiesEditor::setSelectionResource));
+    _materialsPanel->getMaterialDeletedEvent().add(MaterialDeletedDelegate(_propertiesDialog, &PropertiesEditor::onResourceDeleted));
+    _materialsPanel->getMaterialDeletedEvent().add(MaterialDeletedDelegate(_assetBrowser, &AssetBrowser::onResourceDeleted));
     _mainDialog->getToggleMaterialsEvent().add(ToggleMaterialsDelegate(this, &UILayer::onToggleMaterials));
 
     splitter0->setOrientation(iSplitterOrientation::Vertical);

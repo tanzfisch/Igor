@@ -21,6 +21,9 @@
 #include <igor/ui/dialogs/iDialog.h>
 #include <igor/ui/layouts/iWidgetDockingLayout.h>
 #include <igor/ui/widgets/iWidgetSplitter.h>
+#include <igor/ui/actions/context/iFilesystemActionContext.h>
+#include <igor/ui/dialogs/iDialogMessageBox.h>
+#include <filesystem>
 #include <igor/igor.h>
 #include <igor/resources/project/iProject.h>
 
@@ -456,6 +459,91 @@ namespace
         }
     };
 
+#define MATERIALS_PANEL_ACCESS(Tag, Type, Member)        \
+    struct Tag                                           \
+    {                                                    \
+        typedef Type type;                               \
+        friend type getMaterialsPanelAccess(Tag);        \
+    };                                                   \
+    template <typename T, typename T::type M>            \
+    struct Tag##Access                                   \
+    {                                                    \
+        friend typename T::type getMaterialsPanelAccess(T) \
+        {                                                \
+            return M;                                    \
+        }                                                \
+    };                                                   \
+    template struct Tag##Access<Tag, Member>;
+
+    typedef void (MaterialsPanel::*MaterialsPanelContextHandler)(iWidgetPtr);
+    typedef void (MaterialsPanel::*MaterialsPanelRefreshHandler)(bool);
+
+    MATERIALS_PANEL_ACCESS(MaterialsContextAccess, MaterialsPanelContextHandler, &MaterialsPanel::onContextMenu)
+    MATERIALS_PANEL_ACCESS(MaterialsMenuAccess, iDialogMenu MaterialsPanel::*, &MaterialsPanel::_contextMenu)
+    MATERIALS_PANEL_ACCESS(MaterialsProjectListAccess, iWidgetBoxLayoutPtr MaterialsPanel::*, &MaterialsPanel::_projectList)
+    MATERIALS_PANEL_ACCESS(MaterialsEngineListAccess, iWidgetBoxLayoutPtr MaterialsPanel::*, &MaterialsPanel::_engineList)
+    MATERIALS_PANEL_ACCESS(MaterialsRefreshAccess, MaterialsPanelRefreshHandler, &MaterialsPanel::refresh)
+#undef MATERIALS_PANEL_ACCESS
+
+    MaterialPanelItem *findMaterialItem(iWidgetPtr widget, const iResourceID &id)
+    {
+        auto item = dynamic_cast<MaterialPanelItem *>(widget);
+        if (item != nullptr && item->getResourceID() == id)
+        {
+            return item;
+        }
+        for (auto child : widget->getChildren())
+        {
+            auto found = findMaterialItem(child, id);
+            if (found != nullptr)
+            {
+                return found;
+            }
+        }
+        return nullptr;
+    }
+
+    iWidgetButtonPtr findMaterialsButton(iWidgetPtr widget, const iaString &text)
+    {
+        auto button = dynamic_cast<iWidgetButtonPtr>(widget);
+        if (button != nullptr && button->getText() == text)
+        {
+            return button;
+        }
+        for (auto child : widget->getChildren())
+        {
+            auto found = findMaterialsButton(child, text);
+            if (found != nullptr)
+            {
+                return found;
+            }
+        }
+        return nullptr;
+    }
+
+    iWidgetButtonPtr findConfirmationButton(const iaString &text)
+    {
+        iDialogPtr dialog = (iWidgetManager::getInstance().*getMaterialsThemeTestAccess(MaterialsThemeTestModal()))();
+        auto box = dynamic_cast<iDialogMessageBox *>(dialog);
+        if (box != nullptr && box->isOpen())
+        {
+            return findMaterialsButton(box, text);
+        }
+        return nullptr;
+    }
+
+    struct MaterialsSelectionRecorder
+    {
+        iResourceID _last;
+        int32 _count = 0;
+
+        void onChanged(const iResourceID &id)
+        {
+            _last = id;
+            ++_count;
+        }
+    };
+
     void destroyLayout(MicaLayout &layout)
     {
         delete layout._dialog;
@@ -512,4 +600,190 @@ IAUX_TEST(MaterialsPanelTests, InitiallyDockedMaterialsAndOutlinerKeepSizesWhenW
     (panel->*getMaterialsDockingTestAccess(MaterialsDockingTestUndock()))();
     delete panel;
     destroyLayout(layout);
+}
+
+IAUX_TEST(MaterialsPanelTests, DeleteMaterialRemovesOnlyConfirmedProjectMaterial)
+{
+    MaterialsThemeScope theme;
+    auto &resources = iResourceManager::getInstance();
+    auto &project = iProject::getInstance();
+
+    std::filesystem::path data = std::filesystem::canonical("/proc/self/exe").parent_path();
+    while (data != data.parent_path() && !std::filesystem::exists(data / "data" / "igor_resource_dictionary.json"))
+    {
+        data = data.parent_path();
+    }
+    data /= "data";
+    resources.setLoadMode(iResourceManagerLoadMode::Synchronized);
+    resources.addSearchPath(iaString(data.string().c_str()));
+    resources.clearResourceDictionary();
+
+    const std::filesystem::path folder = std::filesystem::temp_directory_path() / "igor_materials_panel_delete";
+    std::filesystem::remove_all(folder);
+    const auto example = std::filesystem::path(__FILE__).parent_path().parent_path().parent_path().parent_path() / "examples" / "01_scripting";
+    std::filesystem::copy(example, folder, std::filesystem::copy_options::recursive);
+    const iaString projectFile((folder / "project_config.project").string().c_str());
+    project.load(projectFile, iProject::iMode::Edit);
+
+    iActionContextPtr context = std::make_shared<iFilesystemActionContext>(project.getProjectPath() + IGOR_PATHSEPARATOR + "materials");
+    auto create = [&]() {
+        const auto before = resources.getDictionaryResourceIDs();
+        iActionManager::getInstance().getAction("igor:create_material")->execute(*context);
+        for (const auto &id : resources.getDictionaryResourceIDs())
+        {
+            if (std::find(before.begin(), before.end(), id) == before.end())
+            {
+                return id;
+            }
+        }
+        return iResourceID::getInvalid();
+    };
+    const iResourceID savedID = create();
+    const iResourceID otherID = create();
+    project.save();
+    const iResourceID unsavedID = create();
+    const iaString otherFilename = resources.getFilename(otherID);
+    const std::filesystem::path otherFile = folder / otherFilename.getData();
+    const std::filesystem::path unsavedFile = folder / resources.getFilename(unsavedID).getData();
+    IAUX_EXPECT_TRUE(savedID.isValid() && otherID.isValid() && unsavedID.isValid());
+
+    MaterialsPanel *panel = new MaterialsPanel();
+    MaterialsSelectionRecorder recorder;
+    panel->getResourceSelectionChangedEvent().add(ResourceSelectionChangedDelegate(&recorder, &MaterialsSelectionRecorder::onChanged));
+    auto refresh = [&]() {
+        (panel->*getMaterialsPanelAccess(MaterialsRefreshAccess()))(true);
+    };
+    refresh();
+
+    auto &menu = panel->*getMaterialsPanelAccess(MaterialsMenuAccess());
+    auto projectList = panel->*getMaterialsPanelAccess(MaterialsProjectListAccess());
+    auto engineList = panel->*getMaterialsPanelAccess(MaterialsEngineListAccess());
+    auto openMenu = [&](iWidgetPtr source) -> iWidgetButtonPtr {
+        if (source == nullptr)
+        {
+            return nullptr;
+        }
+        source->getContextMenuEvent()(source);
+        return findMaterialsButton(&menu, "Delete material");
+    };
+    auto update = [&]() {
+        iWidgetManager::getInstance().onUpdate();
+    };
+
+    projectList->getContextMenuEvent()(projectList);
+    IAUX_EXPECT_TRUE(findMaterialsButton(&menu, "Create material") != nullptr);
+    IAUX_EXPECT_TRUE(findMaterialsButton(&menu, "Delete material") == nullptr);
+    menu.close();
+
+    MaterialPanelItem *engineItem = nullptr;
+    for (auto child : engineList->getChildren())
+    {
+        engineItem = dynamic_cast<MaterialPanelItem *>(child);
+        if (engineItem != nullptr)
+        {
+            break;
+        }
+    }
+    IAUX_EXPECT_TRUE(engineItem != nullptr);
+    if (engineItem != nullptr)
+    {
+        const iResourceID engineID = engineItem->getResourceID();
+        engineItem->getContextMenuEvent()(engineItem);
+        auto engineDelete = findMaterialsButton(&menu, "Delete material");
+        IAUX_EXPECT_TRUE(engineDelete == nullptr || !engineDelete->isEnabled());
+        menu.close();
+
+        (panel->*getMaterialsPanelAccess(MaterialsContextAccess()))(engineItem);
+        engineDelete = findMaterialsButton(&menu, "Delete material");
+        IAUX_EXPECT_TRUE(engineDelete == nullptr || !engineDelete->isEnabled());
+        menu.close();
+        IAUX_EXPECT_TRUE(resources.isEngineResource(engineID));
+        IAUX_EXPECT_FALSE(resources.getFilename(engineID).isEmpty());
+    }
+
+    auto item = findMaterialItem(projectList, savedID);
+    IAUX_EXPECT_TRUE(item != nullptr);
+    auto other = findMaterialItem(projectList, otherID);
+    if (other != nullptr)
+    {
+        other->getParent()->setSelection({other});
+    }
+    if (item != nullptr)
+    {
+        projectList->clearSelection();
+        projectList->setSelection({item});
+    }
+    IAUX_EXPECT_TRUE(recorder._last == savedID);
+
+    auto deleteButton = openMenu(item);
+    IAUX_EXPECT_TRUE(deleteButton != nullptr);
+    if (deleteButton != nullptr)
+    {
+        deleteButton->getClickEvent()(deleteButton);
+        update();
+        auto no = findConfirmationButton("No");
+        IAUX_EXPECT_TRUE(no != nullptr);
+        if (no != nullptr)
+        {
+            no->getClickEvent()(no);
+            update();
+        }
+        IAUX_EXPECT_TRUE(std::filesystem::exists(folder / "materials" / "material.mat"));
+        IAUX_EXPECT_TRUE(resources.getResourceID("materials/material.mat") == savedID);
+
+        deleteButton = openMenu(findMaterialItem(projectList, savedID));
+        IAUX_EXPECT_TRUE(deleteButton != nullptr);
+        if (deleteButton != nullptr)
+        {
+            deleteButton->getClickEvent()(deleteButton);
+            update();
+            auto yes = findConfirmationButton("Yes");
+            IAUX_EXPECT_TRUE(yes != nullptr);
+            if (yes != nullptr)
+            {
+                yes->getClickEvent()(yes);
+                update();
+            }
+        }
+    }
+
+    IAUX_EXPECT_FALSE(std::filesystem::exists(folder / "materials" / "material.mat"));
+    IAUX_EXPECT_TRUE(resources.getFilename(savedID).isEmpty());
+    IAUX_EXPECT_TRUE(findMaterialItem(projectList, savedID) == nullptr);
+    IAUX_EXPECT_FALSE(recorder._last.isValid());
+    IAUX_EXPECT_TRUE(recorder._count >= 2);
+    IAUX_EXPECT_TRUE(project.isModified());
+    IAUX_EXPECT_TRUE(std::filesystem::exists(otherFile));
+
+    deleteButton = openMenu(findMaterialItem(projectList, unsavedID));
+    IAUX_EXPECT_TRUE(deleteButton != nullptr);
+    if (deleteButton != nullptr)
+    {
+        deleteButton->getClickEvent()(deleteButton);
+        update();
+        auto yes = findConfirmationButton("Yes");
+        IAUX_EXPECT_TRUE(yes != nullptr);
+        if (yes != nullptr)
+        {
+            yes->getClickEvent()(yes);
+            update();
+        }
+    }
+    IAUX_EXPECT_TRUE(resources.getFilename(unsavedID).isEmpty());
+
+    project.save();
+    IAUX_EXPECT_FALSE(std::filesystem::exists(folder / "materials" / "material.mat"));
+    IAUX_EXPECT_FALSE(std::filesystem::exists(unsavedFile));
+
+    panel->getResourceSelectionChangedEvent().remove(ResourceSelectionChangedDelegate(&recorder, &MaterialsSelectionRecorder::onChanged));
+    delete panel;
+    (iWidgetManager::getInstance().*getMaterialsDockingTestAccess(MaterialsDockingTestFlushDeleteQueue()))();
+
+    project.unload();
+    project.load(projectFile, iProject::iMode::Edit);
+    IAUX_EXPECT_TRUE(resources.getFilename(savedID).isEmpty());
+    IAUX_EXPECT_TRUE(resources.getFilename(unsavedID).isEmpty());
+    IAUX_EXPECT_TRUE(resources.getResourceID(otherFilename) == otherID);
+    project.unload();
+    std::filesystem::remove_all(folder);
 }

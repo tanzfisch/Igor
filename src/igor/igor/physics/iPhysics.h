@@ -58,6 +58,19 @@ namespace igor
 
     typedef iaDelegate<unsigned, iPhysicsBody *, iPhysicsCollision *, const void *> iRayPreFilterDelegate;
 
+    /*! line segment of a physics collider debug wireframe in world space
+     */
+    struct iPhysicsDebugLine
+    {
+        /*! start of the line segment
+         */
+        iaVector3d _start;
+
+        /*! end of the line segment
+         */
+        iaVector3d _end;
+    };
+
     /*! convex cast return info
     */
     struct IGOR_API iConvexCastReturnInfo
@@ -298,6 +311,18 @@ namespace igor
         */
         bool isBody(uint64 bodyID);
 
+        /*! appends the world space edges of the collision shape of a body
+
+        used for debug drawing of physics colliders. primitives, compounds and mesh collisions (including voxel terrain
+        block colliders) are converted to polygons and each polygon edge becomes a line segment. existing entries in lines
+        are kept. waits for a running physics update to finish. must not be called from physics callbacks
+
+        \param bodyID body to extract the collider of
+        \param[out] lines receives the line segments
+        \returns true if the body exists
+        */
+        bool getCollisionDebugLines(iPhysicsBodyID bodyID, std::vector<iPhysicsDebugLine> &lines);
+
         /*! creates newton collision in shape of a box
 
         \param width width of box
@@ -309,6 +334,8 @@ namespace igor
         iPhysicsCollision *createBox(float64 width, float64 height, float64 depth, const iaMatrixd &offset);
 
         /*! creates a collision shape based on a mesh
+
+        keeps the mesh data in CPU memory and reloads it from the source model if it was already discarded
 
         \param mesh the mesh
         \param faceAttribute an integer attribute associated with the faces
@@ -585,6 +612,8 @@ namespace igor
         iPhysicsCollision *createBox(float64 width, float64 height, float64 depth, const iaMatrixd &offset, uint64 worldID);
 
         /*! creates a collision shape based on a mesh
+
+        keeps the mesh data in CPU memory and reloads it from the source model if it was already discarded
 
         \param mesh the mesh 
         \param faceAttribute an integer attribute associated with the faces

@@ -82,6 +82,16 @@ namespace igor
         return _renderEngine.isOctreeVisible();
     }
 
+    void iView::setPhysicsCollidersVisible(bool colliders)
+    {
+        _renderEngine.setPhysicsCollidersVisible(colliders);
+    }
+
+    bool iView::isPhysicsCollidersVisible() const
+    {
+        return _renderEngine.isPhysicsCollidersVisible();
+    }
+
     void iView::setSkyBoxVisible(bool skyBox)
     {
         _renderEngine.setSkyBoxVisible(skyBox);

@@ -223,6 +223,22 @@ namespace igor
         vertexDataSize = _vertexDataSize;
     }
 
+    bool iMesh::retainRawData()
+    {
+        if (!hasRawData() && _restoreRawData)
+        {
+            _restoreRawData(*this);
+        }
+
+        if (hasRawData())
+        {
+            _keepRawData = true;
+            return true;
+        }
+
+        return false;
+    }
+
     bool iMesh::hasRawData() const
     {
         return _indexData != nullptr && _vertexData != nullptr;

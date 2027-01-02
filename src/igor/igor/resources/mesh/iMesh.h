@@ -34,6 +34,7 @@
 
 #include <igor/renderer/buffers/iVertexArray.h>
 
+#include <functional>
 #include <map>
 
 namespace igor
@@ -50,6 +51,7 @@ namespace igor
     {
 
         friend class iMeshDeleter;
+        friend class iModelFactory;
 
     public:
         /*! \returns a newly created mesh
@@ -179,6 +181,13 @@ namespace igor
          */
         bool hasRawData() const;
 
+        /*! retains the raw vertex and index data in CPU memory
+
+        if the raw data was discarded when the mesh was uploaded to the GPU it is reloaded from the source model
+        \returns true if the raw data is available
+         */
+        bool retainRawData();
+
         /*! \returns buffer layout
          */
         const iBufferLayout &getLayout() const;
@@ -257,6 +266,10 @@ namespace igor
         /*! if true the mesh will hold on to a copy of vertex and index data
          */
         bool _keepRawData = false;
+
+        /*! restores raw data from the source model after it was discarded
+         */
+        std::function<bool(iMesh &)> _restoreRawData;
 
         /*! does nothing
          */

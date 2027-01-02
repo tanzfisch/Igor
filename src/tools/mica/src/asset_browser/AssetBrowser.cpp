@@ -718,6 +718,14 @@ void AssetBrowser::onUpdateFilesystem()
     onUpdateGridView();
 }
 
+void AssetBrowser::onResourceDeleted(const iResourceID &resourceID)
+{
+    if (!_showingEngineAssets)
+    {
+        onUpdateFilesystem();
+    }
+}
+
 void AssetBrowser::setProjectFolder(const iaString &projectFolder)
 {
     iFilesystem::getInstance().stopListenToChanges(_projectFolder);

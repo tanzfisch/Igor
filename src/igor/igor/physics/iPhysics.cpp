@@ -864,6 +864,58 @@ namespace igor
         return result;
     }
 
+    namespace
+    {
+        /*! appends the edges of one collision polygon as line segments
+
+        \param userData pointer to the std::vector<iPhysicsDebugLine> receiving the line segments
+        \param vertexCount number of vertices of the polygon
+        \param faceArray polygon vertices as consecutive x, y, z triples
+        \param faceId face attribute of the polygon
+        */
+        void appendCollisionPolygonEdges(void *const userData, int vertexCount, const dFloat *const faceArray, int faceId)
+        {
+            if (vertexCount < 2)
+            {
+                return;
+            }
+
+            auto &lines = *static_cast<std::vector<iPhysicsDebugLine> *>(userData);
+            for (int i = 0; i < vertexCount; ++i)
+            {
+                const int j = (i + 1) % vertexCount;
+                iPhysicsDebugLine line;
+                line._start.set(faceArray[i * 3 + 0], faceArray[i * 3 + 1], faceArray[i * 3 + 2]);
+                line._end.set(faceArray[j * 3 + 0], faceArray[j * 3 + 1], faceArray[j * 3 + 2]);
+                lines.push_back(line);
+            }
+        }
+    }
+
+    bool iPhysics::getCollisionDebugLines(iPhysicsBodyID bodyID, std::vector<iPhysicsDebugLine> &lines)
+    {
+        std::lock_guard<std::recursive_mutex> queryLock(_queryMutex);
+
+        iPhysicsBody *body = getBody(bodyID);
+        if (body == nullptr || body->getNewtonBody() == nullptr)
+        {
+            return false;
+        }
+
+        const NewtonBody *newtonBody = static_cast<const NewtonBody *>(body->getNewtonBody());
+        const NewtonWorld *world = NewtonBodyGetWorld(newtonBody);
+        if (world != nullptr)
+        {
+            NewtonWaitForUpdateToFinish(world);
+        }
+
+        iaMatrixd matrix;
+        NewtonBodyGetMatrix(newtonBody, matrix.getData());
+        NewtonCollisionForEachPolygonDo(NewtonBodyGetCollision(newtonBody), matrix.getData(), appendCollisionPolygonEdges, &lines);
+
+        return true;
+    }
+
     iPhysicsBody *iPhysics::getBody(uint64 bodyID)
     {
         iPhysicsBody *result = nullptr;
@@ -1455,6 +1507,7 @@ namespace igor
         const NewtonWorld *world = static_cast<const NewtonWorld *>(getWorld(worldID)->getNewtonWorld());
         con_assert(world != nullptr, "zero pointer");
 
+        mesh->retainRawData();
         con_assert(mesh->hasRawData() != 0, "empty mesh");
 
         NewtonWorldCriticalSectionLock(world, iaThread::getThisThreadID());
