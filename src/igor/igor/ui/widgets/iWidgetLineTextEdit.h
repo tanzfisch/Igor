@@ -31,8 +31,35 @@
 
 #include <igor/ui/widgets/iWidget.h>
 
+#include <iaux/system/iaTime.h>
+
+#include <functional>
+#include <string>
+#include <vector>
+
 namespace igor
 {
+
+    /*! input rules for a line text edit
+	*/
+    enum class iLineTextEditInputMode
+    {
+        /*! any printable text
+		*/
+        Text,
+
+        /*! signed integer with an optional leading minus
+		*/
+        Integer,
+
+        /*! unsigned integer consisting of digits only
+		*/
+        UnsignedInteger,
+
+        /*! signed decimal number with an optional leading minus and one decimal point
+		*/
+        Decimal
+    };
 
     /*! single line text edit widget
 	*/
@@ -132,6 +159,143 @@ namespace igor
 		*/
         void decCursorPos();
 
+        /*! sets the maximum number of characters the user can enter
+
+		existing text is kept unchanged
+		\param chars number of characters, 0 for unlimited
+		*/
+        void setMaxLength(int32 chars);
+
+        /*! \returns the maximum number of characters, 0 if unlimited
+		*/
+        int32 getMaxLength() const;
+
+        /*! enables or disables password masking
+
+		\param passwordMode true: displayed characters are replaced by the mask character
+		*/
+        void setPasswordMode(bool passwordMode);
+
+        /*! \returns true if password masking is enabled
+		*/
+        bool isPasswordMode() const;
+
+        /*! sets the character used to mask password text
+
+		\param maskChar the mask character
+		*/
+        void setMaskChar(wchar_t maskChar);
+
+        /*! \returns the mask character
+		*/
+        wchar_t getMaskChar() const;
+
+        /*! \returns the text as displayed, masked in password mode
+		*/
+        iaString getDisplayText() const;
+
+        /*! sets the input rules for typed and pasted text
+
+		\param mode the input mode
+		*/
+        void setInputMode(iLineTextEditInputMode mode);
+
+        /*! \returns the current input mode
+		*/
+        iLineTextEditInputMode getInputMode() const;
+
+        /*! sets a custom filter for typed and pasted characters
+
+		\param filter returns true to accept a character, or empty to accept every character
+		*/
+        void setInputFilter(const std::function<bool(wchar_t)> &filter);
+
+        /*! sets a validator for the whole text after an insertion
+
+		\param validator returns true to accept the resulting text, or empty to disable validation
+		*/
+        void setInputValidator(const std::function<bool(const iaString &)> &validator);
+
+        /*! sets characters that cannot be typed or pasted
+
+		\param characters the disallowed characters
+		*/
+        void setDisallowedCharacters(const iaString &characters);
+
+        /*! \returns the disallowed characters
+		*/
+        const iaString &getDisallowedCharacters() const;
+
+        /*! selects the whole text
+		*/
+        void selectAll();
+
+        /*! sets the selection
+
+		positions are clamped to the text and aligned to character boundaries
+		\param anchor the fixed end of the selection
+		\param cursor the moving end of the selection, which becomes the cursor
+		*/
+        void setSelection(uint64 anchor, uint64 cursor);
+
+        /*! clears the selection and keeps the cursor position
+		*/
+        void clearSelection();
+
+        /*! \returns true if any text is selected
+		*/
+        bool hasSelection() const;
+
+        /*! \returns start of the selected range
+		*/
+        uint64 getSelectionStart() const;
+
+        /*! \returns end of the selected range
+		*/
+        uint64 getSelectionEnd() const;
+
+        /*! \returns the selected text
+		*/
+        iaString getSelectedText() const;
+
+        /*! copies the selected text to the clipboard
+
+		password fields do not copy their content
+		*/
+        void copy();
+
+        /*! cuts the selected text to the clipboard
+		*/
+        void cut();
+
+        /*! pastes clipboard text at the cursor or replaces the selection
+		*/
+        void paste();
+
+        /*! undoes the last edit
+		*/
+        void undo();
+
+        /*! redoes the last undone edit
+		*/
+        void redo();
+
+        /*! \returns horizontal scroll offset in pixels
+		*/
+        int64 getScrollOffset() const;
+
+        /*! \returns horizontal position of the displayed text relative to the widget
+		*/
+        int32 getTextOffset();
+
+        /*! measures the displayed text up to a cursor position
+
+		\param pos cursor position
+		\returns width in pixels
+		*/
+        float32 getDisplayPosition(uint64 pos) const;
+
+
     protected:
         /*! the horizontal alignment
 		*/
@@ -184,9 +348,55 @@ namespace igor
         void handleChanges();
 
     private:
+        /*! kind of edit used to coalesce undo steps
+		*/
+        enum class EditKind
+        {
+            /*! no edit
+			*/
+            None,
+
+            /*! typed character
+			*/
+            Typing,
+
+            /*! deletion before the cursor
+			*/
+            Backspace,
+
+            /*! deletion after the cursor
+			*/
+            Delete,
+
+            /*! edit that is never coalesced
+			*/
+            Other
+        };
+
+        /*! state of the text edit for undo and redo
+		*/
+        struct EditState
+        {
+            /*! text
+			*/
+            iaString _text;
+
+            /*! cursor position
+			*/
+            uint64 _cursorPos = 0;
+
+            /*! selection anchor
+			*/
+            uint64 _anchor = 0;
+        };
+
         /*! position of cursor within the text in characters
 		*/
         uint64 _cursorPos = 0;
+
+        /*! selection anchor within the text
+		*/
+        uint64 _selectionAnchor = 0;
 
         /*! cursor position in pixel
 		*/
@@ -200,9 +410,69 @@ namespace igor
 		*/
         int32 _maxTextLenght = 20;
 
+        /*! if true text length is unlimited
+		*/
+        bool _unlimited = false;
+
         /*! if true text field is write protected
 		*/
         bool _writeProtected = false;
+
+        /*! if true the text is displayed masked
+		*/
+        bool _passwordMode = false;
+
+        /*! character used for password masking
+		*/
+        wchar_t _maskChar = L'*';
+
+        /*! input rules
+		*/
+        iLineTextEditInputMode _inputMode = iLineTextEditInputMode::Text;
+
+        /*! custom character filter
+		*/
+        std::function<bool(wchar_t)> _inputFilter;
+
+        /*! custom validator for the whole text
+		*/
+        std::function<bool(const iaString &)> _inputValidator;
+
+        /*! characters that cannot be entered
+		*/
+        iaString _disallowedCharacters;
+
+        /*! undo history
+		*/
+        std::vector<EditState> _undoStack;
+
+        /*! redo history
+		*/
+        std::vector<EditState> _redoStack;
+
+        /*! kind of the last edit
+		*/
+        EditKind _lastEdit = EditKind::None;
+
+        /*! pressed modifier keys received by this widget
+		*/
+        uint32 _modifiers = 0;
+
+        /*! if true the left mouse button is selecting text
+		*/
+        bool _dragging = false;
+
+        /*! number of consecutive clicks
+		*/
+        int32 _clickCount = 0;
+
+        /*! time of the last click
+		*/
+        iaTime _lastClickTime = iaTime(0);
+
+        /*! position of the last click
+		*/
+        iaVector2f _lastClickPos;
 
         /*! updates size based on it's content
 		*/
@@ -215,6 +485,128 @@ namespace igor
         /*! updates the cursor position and scroll offset
 		*/
         void updateMetrics();
+
+        /*! handles mouse button press
+
+		\param event mouse button event
+		\returns true if the event was consumed
+		*/
+        bool onMouseKeyDown(const iEventMouseKeyDown &event) override;
+
+        /*! handles mouse button release
+
+		\param event mouse button event
+		\returns true if the event was consumed
+		*/
+        bool onMouseKeyUp(const iEventMouseKeyUp &event) override;
+
+        /*! handles mouse double click
+
+		\param event double click event
+		\returns true if the event was consumed
+		*/
+        bool onMouseDoubleClick(const iEventMouseKeyDoubleClick &event) override;
+
+        /*! handles mouse movement
+
+		\param event mouse movement event
+		*/
+        void onMouseMove(const iEventMouseMove &event) override;
+
+        /*! clamps cursor and selection to the current text
+		*/
+        void clampPositions();
+
+        /*! updates a modifier key state
+
+		\param key the key
+		\param pressed true if pressed
+		\returns true if the key is a modifier
+		*/
+        bool updateModifier(iKeyCode key, bool pressed);
+
+        /*! \returns true if a shift key is held
+		*/
+        bool isShiftPressed() const;
+
+        /*! \returns true if a control key is held
+		*/
+        bool isControlPressed() const;
+
+        /*! moves the cursor
+
+		\param pos new cursor position
+		\param select true to extend the selection
+		*/
+        void moveCursor(uint64 pos, bool select);
+
+        /*! finds the previous word boundary
+
+		\param pos start position
+		\returns previous word boundary
+		*/
+        uint64 previousWord(uint64 pos) const;
+
+        /*! finds the next word boundary
+
+		\param pos start position
+		\returns next word boundary
+		*/
+        uint64 nextWord(uint64 pos) const;
+
+        /*! \returns the current edit state
+		*/
+        EditState getEditState() const;
+
+        /*! applies a text change and records it for undo
+
+		\param start start of the replaced range
+		\param end end of the replaced range
+		\param replacement replacement text
+		\param kind kind of edit
+		*/
+        void applyEdit(uint64 start, uint64 end, const iaString &replacement, EditKind kind);
+
+        /*! restores an edit state
+
+		\param state the state to restore
+		*/
+        void restoreState(const EditState &state);
+
+        /*! inserts user input at the cursor, replacing any selection
+
+		\param input typed or pasted text
+		\param kind kind of edit
+		*/
+        void insertInput(const iaString &input, EditKind kind);
+
+        /*! deletes the selection or characters next to the cursor
+
+		\param backward true to delete before the cursor
+		\param word true to delete a whole word
+		*/
+        void deleteInput(bool backward, bool word);
+
+        /*! checks the resulting text against the numeric input rules
+
+		\param text text to check
+		\returns true if the text is allowed
+		*/
+        bool matchesInputMode(const std::wstring &text) const;
+
+        /*! handles a left mouse click
+
+		\param position mouse position
+		\param doubleClick true if the system reported a double click
+		*/
+        void selectByClick(const iaVector2f &position, bool doubleClick);
+
+        /*! finds the cursor position at a mouse coordinate
+
+		\param x absolute horizontal mouse coordinate
+		\returns nearest cursor position
+		*/
+        uint64 positionFromX(float32 x);
     };
 
     /*! widget line text edit pointer definition
