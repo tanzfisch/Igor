@@ -489,7 +489,8 @@ namespace
     {
         iEntityScenePtr scene = iEntitySystemModule::getInstance().createScene(name, iEntitySceneID::getInvalid(), true);
         iEntityPtr camera = scene->createEntity("camera");
-        camera->addComponent(new iTransformComponent(iaVector3d(0.0, 0.0, 0.0)));
+        camera->setParent(scene->getRootEntity());
+        camera->addComponent(new iTransformComponent(iaVector3d(0.0, 0.0, 30.0)));
         camera->addComponent(new iCameraComponent());
         (scene->*getViewTestAccess(ViewTestFlushQueuesTag()))();
         return scene;
@@ -497,8 +498,12 @@ namespace
 
     void renderViewTestFrame(iView &view, iEntityScenePtr scene)
     {
-        (view.*getViewTestAccess(ViewTestUpdateWindowRectTag()))(iaRectanglei(0, 0, 64, 64));
         view.setScene(scene);
+        iEntitySystemModule::getInstance().activateScene(scene);
+        auto gameTime = getTestTimer(TestTimerTag());
+        iTimer::getInstance().*gameTime += iaTime::fromSeconds(1.0 / 30.0);
+        iEntitySystemModule::getInstance().onUpdate(true);
+        (view.*getViewTestAccess(ViewTestUpdateWindowRectTag()))(iaRectanglei(0, 0, 64, 64));
         (view.*getViewTestAccess(ViewTestOnRenderTag()))();
         glFinish();
     }
@@ -531,6 +536,7 @@ IAUX_TEST(EnvironmentLODAudioTests, SkyBoxSurvivesCameraClear)
 
     iEntityScenePtr scene = createViewTestScene("skybox_clear_test");
     iEntityPtr sky = scene->createEntity("sky");
+    sky->setParent(scene->getRootEntity());
     sky->addComponent(new iSkyBoxComponent(skyTexture, 100.0));
     (scene->*getViewTestAccess(ViewTestFlushQueuesTag()))();
 
@@ -545,3 +551,10 @@ IAUX_TEST(EnvironmentLODAudioTests, SkyBoxSurvivesCameraClear)
     iEntitySystemModule::getInstance().destroyScene(scene->getID());
 }
 #endif
+
+IAUX_TEST(EnvironmentLODAudioTests, LightSystemRunsBeforeMeshesAreDrawn)
+{
+    iLightSystem lightSystem;
+    IAUX_EXPECT_TRUE(lightSystem.getStage() == iEntitySystemStage::PreRender);
+    IAUX_EXPECT_TRUE(lightSystem.getStage() != iEntitySystemStage::Render);
+}

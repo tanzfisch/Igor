@@ -32,7 +32,7 @@ namespace igor
 
 	iEntitySystemStage iLightSystem::getStage() const
 	{
-		return iEntitySystemStage::Render;
+		return iEntitySystemStage::PreRender;
 	}
 
 	void iLightSystem::onUpdate(const iEntitySceneUpdateContext &context)
