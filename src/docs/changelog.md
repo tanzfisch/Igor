@@ -3,6 +3,7 @@ Changelog                           {#changelog}
 0.47.0
 ------
 
+- #537 show sky box toggle in mica only affects edit mode
 - #507 physics colliders for voxel terrain blocks around the observer and collision anchors
 - #507 terrain colliders are built on worker threads and swapped without gaps
 - #507 collision enabled and collision radius settings for voxel terrain in mica
