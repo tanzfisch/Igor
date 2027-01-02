@@ -77,6 +77,11 @@ namespace igor
         return _useFallback;
     }
 
+    uint64 iTexture::getRevision() const
+    {
+        return _revision;
+    }
+
     uint32 iTexture::calcMipMapLevels(int32 width, int32 height)
     {
         con_assert(width > 0 && height > 0, "invalid texture size " << width << "x" << height);
@@ -110,6 +115,7 @@ namespace igor
         const int32 glformatSized = iRendererUtils::convertType(format, true);
 
         _buildMode = buildMode;
+        _revision++;
         _wrapMode = wrapMode;
         _width = width;
         _height = height;

@@ -32,7 +32,7 @@
 #include <igor/ui/user_controls/iUserControl.h>
 
 #include <igor/ui/widgets/iWidgetLabel.h>
-#include <igor/ui/widgets/iWidgetPicture.h>
+#include <igor/ui/widgets/iWidgetMaterialPreview.h>
 #include <igor/resources/texture/iTexture.h>
 #include <igor/resources/material/iMaterial.h>
 
@@ -90,7 +90,7 @@ namespace igor
 
         /*! displays the selected shader
          */
-        iWidgetPicturePtr _picture;
+        iWidgetMaterialPreviewPtr _picture;
 
         /*! initialize gui elements
          */
