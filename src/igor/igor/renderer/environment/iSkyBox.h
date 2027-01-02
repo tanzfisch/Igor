@@ -60,7 +60,10 @@ namespace igor
         */
         float32 getBoxSize() const;
 
-        /*! draw the sky box
+        /*! draw the sky box centered at the camera position
+
+        the sky box is rendered behind the scene without depth testing or depth writing
+        and without being clipped by the near or far clip plane
         */
         void render();
 

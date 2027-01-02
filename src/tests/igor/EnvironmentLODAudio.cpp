@@ -304,7 +304,11 @@ IAUX_TEST(EnvironmentLODAudioTests, PrefabRoundTripNewComponents)
 #include <igor/resources/mesh/iMeshBuilder.h>
 #include <igor/resources/material/iMaterial.h>
 #include <igor/resources/shader/iShader.h>
+#include <igor/resources/config/iConfig.h>
 #include <filesystem>
+#include <cmath>
+#include <cstdlib>
+#include <vector>
 
 namespace
 {
@@ -549,6 +553,215 @@ IAUX_TEST(EnvironmentLODAudioTests, SkyBoxSurvivesCameraClear)
     IAUX_EXPECT_TRUE(pixel._b < 50);
 
     iEntitySystemModule::getInstance().destroyScene(scene->getID());
+}
+#endif
+
+#ifdef VIEW_TEST_EGL
+namespace
+{
+    struct SkyBoxClipCase
+    {
+        float32 _near;
+        float32 _far;
+        float64 _boxSize;
+    };
+
+    iaMatrixd skyBoxClipCamera(float64 yaw, float64 pitch)
+    {
+        iaMatrixd matrix;
+        matrix._right = iaVector3d(std::cos(yaw), 0.0, std::sin(yaw));
+        matrix._top = iaVector3d(-std::sin(yaw) * std::sin(pitch), std::cos(pitch), std::cos(yaw) * std::sin(pitch));
+        matrix._depth = iaVector3d(-std::sin(yaw) * std::cos(pitch), -std::sin(pitch), std::cos(yaw) * std::cos(pitch));
+        matrix._pos = iaVector3d(12.0, -7.0, 30.0);
+        return matrix;
+    }
+
+    void checkSkyBoxClipping(bool &_ok)
+    {
+        if (!iConfig::isInstantiated())
+        {
+            iConfig::createInstance();
+        }
+        iTestEnvGuard guard;
+        ViewTestGPU gpu;
+        if (!gpu._available)
+        {
+            iaConsole::getInstance() << "offscreen OpenGL context is not available" << endl;
+            return;
+        }
+        if (!iRenderer::isInstantiated())
+        {
+            iRenderer::createInstance();
+        }
+
+        auto &resources = iResourceManager::getInstance();
+        for (const char *alias : {"igor_shader_material_skybox", "igor_shader_material_flat_shaded"})
+        {
+            resources.reloadResource(resources.getResourceID(alias));
+        }
+        iParameters textureParams({{IGOR_RESOURCE_PARAM_TYPE, IGOR_RESOURCE_TEXTURE},
+                                   {IGOR_RESOURCE_PARAM_GENERATE, true},
+                                   {IGOR_RESOURCE_PARAM_TEXTURE_WIDTH, 16},
+                                   {IGOR_RESOURCE_PARAM_TEXTURE_HEIGHT, 16},
+                                   {IGOR_RESOURCE_PARAM_PRIMARY_COLOR, iaColor4f(0.0f, 1.0f, 0.0f, 1.0f)},
+                                   {IGOR_RESOURCE_PARAM_TEXTURE_BUILD_MODE, iTextureBuildMode::Normal}});
+        iTexturePtr skyTexture = resources.loadResource<iTexture>(textureParams);
+        IAUX_EXPECT_TRUE(skyTexture != nullptr && skyTexture->isValid());
+
+        iEntityScenePtr scene = createViewTestScene("skybox_clip_test");
+        iEntityPtr cameraEntity = scene->getActiveCamera();
+        auto *camera = cameraEntity->getComponent<iCameraComponent>();
+        auto *cameraTransform = cameraEntity->getComponent<iTransformComponent>();
+        camera->setPerspective(120.0);
+        camera->setClearColor(0.5f, 0.5f, 0.5f, 1.0f);
+
+        iEntityPtr sky = scene->createEntity("sky");
+        sky->setParent(scene->getRootEntity());
+        sky->addComponent(new iSkyBoxComponent(skyTexture));
+
+        iShaderPtr flatShader = resources.loadResource<iShader>("igor_shader_material_flat_shaded");
+        IAUX_EXPECT_TRUE(flatShader != nullptr && flatShader->isValid());
+        iParameters materialParams({{IGOR_RESOURCE_PARAM_TYPE, IGOR_RESOURCE_MATERIAL},
+                                    {IGOR_RESOURCE_PARAM_GENERATE, true},
+                                    {IGOR_RESOURCE_PARAM_SHADER, flatShader}});
+        iMaterialPtr foregroundMaterial = resources.loadResource<iMaterial>(materialParams);
+
+        auto addQuad = [&](const char *name, float32 left, float32 right, float64 distance, const iaColor4f &color)
+        {
+            iMeshBuilder builder;
+            builder.setJoinVertices(false);
+            const iaVector3f vertices[4] = {iaVector3f(left, -0.3f, -1.0f), iaVector3f(right, -0.3f, -1.0f),
+                                            iaVector3f(right, 0.3f, -1.0f), iaVector3f(left, 0.3f, -1.0f)};
+            for (const auto &vertex : vertices)
+            {
+                const uint32 index = builder.addVertex(vertex);
+                builder.setColor(index, color);
+            }
+            builder.addTriangle(0, 1, 2);
+            builder.addTriangle(0, 2, 3);
+            iMeshPtr mesh = builder.createMesh();
+
+            iaMatrixd matrix;
+            matrix._pos = iaVector3d(12.0, -7.0, 30.0);
+            matrix.scale(distance, distance, distance);
+            iEntityPtr entity = scene->createEntity(name);
+            entity->setParent(scene->getRootEntity());
+            entity->addComponent(new iTransformComponent())->setMatrix(matrix);
+            entity->addComponent(new iMeshRenderComponent())->addMesh(mesh, foregroundMaterial);
+            entity->setActive(false);
+            return entity;
+        };
+
+        const std::vector<SkyBoxClipCase> cases = {
+            {0.1f, 100.0f, 10.0},
+            {0.1f, 20.0f, 100.0},
+            {0.1f, 60.0f, 100.0},
+            {5.0f, 20.0f, 1.0}};
+
+        iView view;
+        std::vector<uint8> pixels(64 * 64 * 4, 0);
+        std::vector<float32> depths(64 * 64, 0.0f);
+        for (const auto &testCase : cases)
+        {
+            camera->setClipPlanes(testCase._near, testCase._far);
+            sky->getComponent<iSkyBoxComponent>()->setBoxSize(testCase._boxSize);
+
+            const float64 frontDistance = testCase._near + (testCase._far - testCase._near) * 0.25;
+            const float64 backDistance = testCase._near + (testCase._far - testCase._near) * 0.75;
+            iEntityPtr front = addQuad("front", -0.5f, 0.5f, frontDistance, iaColor4f(1.0f, 0.0f, 0.0f, 1.0f));
+            iEntityPtr back = addQuad("back", 0.0f, 1.0f, backDistance, iaColor4f(0.0f, 0.0f, 1.0f, 1.0f));
+            (scene->*getViewTestAccess(ViewTestFlushQueuesTag()))();
+
+            auto render = [&]()
+            {
+                glBindFramebuffer(GL_FRAMEBUFFER, gpu._framebuffer);
+                renderViewTestFrame(view, scene);
+                glBindFramebuffer(GL_FRAMEBUFFER, gpu._framebuffer);
+                glReadPixels(0, 0, 64, 64, GL_RGBA, GL_UNSIGNED_BYTE, pixels.data());
+                glReadPixels(0, 0, 64, 64, GL_DEPTH_COMPONENT, GL_FLOAT, depths.data());
+            };
+            auto matches = [&](int32 x, int32 y, int32 r, int32 g, int32 b)
+            {
+                const size_t offset = static_cast<size_t>(y * 64 + x) * 4;
+                return std::abs(static_cast<int32>(pixels[offset]) - r) <= 10 &&
+                       std::abs(static_cast<int32>(pixels[offset + 1]) - g) <= 10 &&
+                       std::abs(static_cast<int32>(pixels[offset + 2]) - b) <= 10;
+            };
+
+            const std::vector<iaVector2d> directions = {
+                iaVector2d(0.0, 0.0), iaVector2d(M_PI / 2.0, 0.0), iaVector2d(M_PI, 0.0), iaVector2d(-M_PI / 2.0, 0.0),
+                iaVector2d(0.0, M_PI / 2.0), iaVector2d(0.0, -M_PI / 2.0),
+                iaVector2d(M_PI / 4.0, 0.6), iaVector2d(-3.0 * M_PI / 4.0, -0.6)};
+
+            for (const auto &direction : directions)
+            {
+                cameraTransform->setMatrix(skyBoxClipCamera(direction._x, direction._y));
+                render();
+                int32 wrongPixels = 0;
+                int32 writtenDepth = 0;
+                for (int32 y = 0; y < 64; ++y)
+                {
+                    for (int32 x = 0; x < 64; ++x)
+                    {
+                        if (!matches(x, y, 0, 255, 0))
+                        {
+                            ++wrongPixels;
+                        }
+                        if (depths[y * 64 + x] < 1.0f)
+                        {
+                            ++writtenDepth;
+                        }
+                    }
+                }
+                if (wrongPixels != 0 || writtenDepth != 0)
+                {
+                    iaConsole::getInstance() << "sky box near " << testCase._near << " far " << testCase._far
+                                             << " size " << testCase._boxSize << " yaw " << direction._x
+                                             << " pitch " << direction._y << ": " << wrongPixels
+                                             << " pixels without sky box, " << writtenDepth << " depth values written" << endl;
+                }
+                IAUX_EXPECT_EQUAL(wrongPixels, 0);
+                IAUX_EXPECT_EQUAL(writtenDepth, 0);
+            }
+
+            cameraTransform->setMatrix(skyBoxClipCamera(0.0, 0.0));
+            front->setActive(true);
+            back->setActive(true);
+            (scene->*getViewTestAccess(ViewTestFlushQueuesTag()))();
+            render();
+
+            const float64 halfWidth = std::tan(120.0 * M_PI / 360.0);
+            auto screenX = [&](float64 x)
+            {
+                return static_cast<int32>((x / halfWidth * 0.5 + 0.5) * 64.0);
+            };
+            IAUX_EXPECT_TRUE(matches(screenX(-0.3), 32, 255, 0, 0));
+            IAUX_EXPECT_TRUE(matches(screenX(0.25), 32, 255, 0, 0));
+            IAUX_EXPECT_TRUE(matches(screenX(0.75), 32, 0, 0, 255));
+            IAUX_EXPECT_TRUE(matches(2, 2, 0, 255, 0));
+            IAUX_EXPECT_TRUE(depths[32 * 64 + screenX(0.25)] < depths[32 * 64 + screenX(0.75)]);
+            IAUX_EXPECT_NEAR(depths[2 * 64 + 2], 1.0f, 1e-6);
+
+            scene->destroyEntity(front);
+            scene->destroyEntity(back);
+            (scene->*getViewTestAccess(ViewTestFlushQueuesTag()))();
+        }
+
+        iShaderPtr skyShader = resources.loadResource<iShader>("igor_shader_material_skybox");
+        IAUX_EXPECT_TRUE(skyShader != nullptr);
+        if (skyShader != nullptr)
+        {
+            IAUX_EXPECT_TRUE(skyShader->getRenderState(iRenderState::DepthTest) == iRenderStateValue::Off);
+            IAUX_EXPECT_TRUE(skyShader->getRenderState(iRenderState::DepthMask) == iRenderStateValue::Off);
+        }
+
+        iEntitySystemModule::getInstance().destroyScene(scene->getID());
+    }
+}
+
+IAUX_TEST(EnvironmentLODAudioTests, SkyBoxNotClippedByCameraPlanesAndBehindScene)
+{
+    checkSkyBoxClipping(_ok);
 }
 #endif
 
