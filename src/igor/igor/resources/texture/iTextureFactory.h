@@ -78,7 +78,17 @@ namespace igor
         \param height height of texture
         \returns generated texture
         */
-        static iTexturePtr pixmapToTexture(iPixmapPtr pixmap);        
+        static iTexturePtr pixmapToTexture(iPixmapPtr pixmap);
+
+        /*! uploads a pixmap into an existing texture
+
+        the upload is synchronous and replaces the texture's previous content
+
+        \param pixmap the pixmap to load in to the texture
+        \param texture the texture resource to upload into
+        \returns true if successful
+        */
+        static bool pixmapToTexture(iPixmapPtr pixmap, iTexturePtr texture);
 
     private:
         /*! init members
@@ -132,7 +142,6 @@ namespace igor
         \param pixmap the pixmap to load in to the texture
         \param texture the texture resource
         */
-        bool pixmapToTexture(iPixmapPtr pixmap, iTexturePtr texture);
     };
 
 }; // namespace igor

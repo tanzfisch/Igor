@@ -275,6 +275,20 @@ namespace igor
          */
         iMaterialPtr _material;
 
+        /*! persistent displacement texture, updated every frame
+         */
+        iTexturePtr _displacementTexture;
+
+        /*! persistent normal/foam texture, updated every frame
+         */
+        iTexturePtr _normalFoamTexture;
+
+        /*! creates a persistent texture for simulation results
+
+        \returns the created texture
+        */
+        static iTexturePtr createSimulationTexture();
+
         /*! ensures CPU simulation is initialized and up to date
          */
         void ensureSimulation();

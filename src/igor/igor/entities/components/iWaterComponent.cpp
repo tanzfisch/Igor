@@ -211,6 +211,17 @@ namespace igor
         return _foamColor;
     }
 
+    iTexturePtr iWaterComponent::createSimulationTexture()
+    {
+        iParameters params({{IGOR_RESOURCE_PARAM_TYPE, IGOR_RESOURCE_TEXTURE},
+                            {IGOR_RESOURCE_PARAM_GENERATE, true},
+                            {IGOR_RESOURCE_PARAM_TEXTURE_WIDTH, 1},
+                            {IGOR_RESOURCE_PARAM_TEXTURE_HEIGHT, 1},
+                            {IGOR_RESOURCE_PARAM_TEXTURE_BUILD_MODE, iTextureBuildMode::Normal},
+                            {IGOR_RESOURCE_PARAM_TEXTURE_WRAP_MODE, iTextureWrapMode::Repeat}});
+        return iResourceManager::getInstance().loadResource<iTexture>(params);
+    }
+
     void iWaterComponent::ensureSimulation()
     {
         if (_simulation == nullptr)
@@ -256,11 +267,20 @@ namespace igor
             return;
         }
 
-        iTexturePtr dispTex = iTextureFactory::pixmapToTexture(_simulation->createDisplacementPixmap());
-        iTexturePtr normTex = iTextureFactory::pixmapToTexture(_simulation->createNormalFoamPixmap());
+        if (_displacementTexture == nullptr)
+        {
+            _displacementTexture = createSimulationTexture();
+        }
+        if (_normalFoamTexture == nullptr)
+        {
+            _normalFoamTexture = createSimulationTexture();
+        }
 
-        _material->setTexture(dispTex, 0);
-        _material->setTexture(normTex, 1);
+        iTextureFactory::pixmapToTexture(_simulation->createDisplacementPixmap(), _displacementTexture);
+        iTextureFactory::pixmapToTexture(_simulation->createNormalFoamPixmap(), _normalFoamTexture);
+
+        _material->setTexture(_displacementTexture, 0);
+        _material->setTexture(_normalFoamTexture, 1);
         _material->setAmbient(_deepColor);
         _material->setDiffuse(_shallowColor);
         _material->setSpecular(iaColor3f(1.0f, 1.0f, 1.0f));

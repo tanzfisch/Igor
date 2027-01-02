@@ -117,6 +117,12 @@ namespace igor
         _bpp = bytepp;
         _hasTrans = detectTransparency(width, height, bytepp, format, data);
 
+        if (_textureID != 0 && iRenderer::isGPUResourcesEnabled())
+        {
+            glDeleteTextures(1, &_textureID);
+            _textureID = 0;
+        }
+
         if (!iRenderer::isGPUResourcesEnabled())
         {
             _mipMapLevels = _buildMode == iTextureBuildMode::Mipmapped ? calcMipMapLevels(width, height) : 1;

@@ -13,8 +13,13 @@
 #include <igor/resources/prefab/loader/iPrefabIO.h>
 #include <igor/resources/iResourceManager.h>
 #include <igor/system/iTimer.h>
+#include <igor/renderer/iRenderer.h>
 
 #include <cmath>
+#include <cstring>
+#include <filesystem>
+#include <iostream>
+#include <iaux/system/iaPath.h>
 #include <complex>
 #include <vector>
 
@@ -207,3 +212,227 @@ IAUX_TEST(WaterOceanTests, WaterComponentAndPrefabRoundTrip)
 
     iEntitySystemModule::getInstance().destroyScene(loadedScene);
 }
+
+#if defined(__linux__) && __has_include(<EGL/egl.h>)
+#define WATER_TEST_EGL
+#include <dlfcn.h>
+#include <EGL/egl.h>
+#include <EGL/eglext.h>
+#include "../../../vendor/Glad/include/glad/glad.h"
+#endif
+
+namespace
+{
+    template <typename Tag, typename Tag::type M>
+    struct WaterTestAccess
+    {
+        friend typename Tag::type getWaterTestAccess(Tag)
+        {
+            return M;
+        }
+    };
+
+    struct WaterTestMaterialTag
+    {
+        typedef iMaterialPtr igor::iWaterComponent::*type;
+        friend type getWaterTestAccess(WaterTestMaterialTag);
+    };
+
+    template struct WaterTestAccess<WaterTestMaterialTag, &igor::iWaterComponent::_material>;
+
+    struct WaterTestTextureIDTag
+    {
+        typedef uint32 igor::iTexture::*type;
+        friend type getWaterTestAccess(WaterTestTextureIDTag);
+    };
+
+    template struct WaterTestAccess<WaterTestTextureIDTag, &igor::iTexture::_textureID>;
+
+#ifdef WATER_TEST_EGL
+    __eglMustCastToProperFunctionPointerType (*waterTestGetProc)(const char *) = nullptr;
+
+    void *waterTestLoadGL(const char *name)
+    {
+        return reinterpret_cast<void *>(waterTestGetProc(name));
+    }
+
+    struct WaterTestGPU
+    {
+        void *_library = nullptr;
+        EGLDisplay _display = EGL_NO_DISPLAY;
+        EGLContext _context = EGL_NO_CONTEXT;
+        bool _available = false;
+
+        EGLBoolean (*_terminate)(EGLDisplay) = nullptr;
+        EGLBoolean (*_makeCurrent)(EGLDisplay, EGLSurface, EGLSurface, EGLContext) = nullptr;
+        EGLBoolean (*_destroyContext)(EGLDisplay, EGLContext) = nullptr;
+
+        template <typename T>
+        T symbol(const char *name)
+        {
+            return reinterpret_cast<T>(dlsym(_library, name));
+        }
+
+        WaterTestGPU()
+        {
+            _library = dlopen("libEGL.so.1", RTLD_NOW | RTLD_LOCAL);
+            if (_library == nullptr)
+            {
+                return;
+            }
+
+            waterTestGetProc = symbol<decltype(waterTestGetProc)>("eglGetProcAddress");
+            auto initialize = symbol<decltype(&eglInitialize)>("eglInitialize");
+            auto bindAPI = symbol<decltype(&eglBindAPI)>("eglBindAPI");
+            auto chooseConfig = symbol<decltype(&eglChooseConfig)>("eglChooseConfig");
+            auto createContext = symbol<decltype(&eglCreateContext)>("eglCreateContext");
+            _terminate = symbol<decltype(&eglTerminate)>("eglTerminate");
+            _makeCurrent = symbol<decltype(&eglMakeCurrent)>("eglMakeCurrent");
+            _destroyContext = symbol<decltype(&eglDestroyContext)>("eglDestroyContext");
+
+            if (waterTestGetProc == nullptr || initialize == nullptr || bindAPI == nullptr ||
+                chooseConfig == nullptr || createContext == nullptr || _terminate == nullptr ||
+                _makeCurrent == nullptr || _destroyContext == nullptr)
+            {
+                return;
+            }
+
+            auto getDisplay = reinterpret_cast<PFNEGLGETPLATFORMDISPLAYEXTPROC>(waterTestGetProc("eglGetPlatformDisplayEXT"));
+            if (getDisplay == nullptr)
+            {
+                return;
+            }
+
+            _display = getDisplay(EGL_PLATFORM_SURFACELESS_MESA, EGL_DEFAULT_DISPLAY, nullptr);
+            if (_display == EGL_NO_DISPLAY || !initialize(_display, nullptr, nullptr))
+            {
+                _display = EGL_NO_DISPLAY;
+                return;
+            }
+
+            EGLConfig config = nullptr;
+            EGLint count = 0;
+            const EGLint attributes[] = {EGL_RENDERABLE_TYPE, EGL_OPENGL_BIT, EGL_SURFACE_TYPE, EGL_PBUFFER_BIT, EGL_NONE};
+            const EGLint contextAttributes[] = {EGL_CONTEXT_MAJOR_VERSION, 4, EGL_CONTEXT_MINOR_VERSION, 5, EGL_NONE};
+            if (!bindAPI(EGL_OPENGL_API) || !chooseConfig(_display, attributes, &config, 1, &count) || count == 0)
+            {
+                return;
+            }
+
+            _context = createContext(_display, config, EGL_NO_CONTEXT, contextAttributes);
+            if (_context == EGL_NO_CONTEXT || !_makeCurrent(_display, EGL_NO_SURFACE, EGL_NO_SURFACE, _context) || !gladLoadGLLoader(waterTestLoadGL))
+            {
+                return;
+            }
+
+            _available = true;
+            iRenderer::setGPUResourcesEnabled(true);
+        }
+
+        ~WaterTestGPU()
+        {
+            if (_available)
+            {
+                iRenderer::setGPUResourcesEnabled(false);
+            }
+            if (_display != EGL_NO_DISPLAY)
+            {
+                _makeCurrent(_display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
+                if (_context != EGL_NO_CONTEXT)
+                {
+                    _destroyContext(_display, _context);
+                }
+                _terminate(_display);
+            }
+        }
+    };
+#endif
+}
+
+#ifdef WATER_TEST_EGL
+IAUX_TEST(WaterOceanTests, SimulationTexturesPersistAndHoldCurrentFrame)
+{
+    WaterTestGPU gpu;
+    if (!gpu._available)
+    {
+        iaConsole::getInstance() << "offscreen OpenGL context is not available" << endl;
+        return;
+    }
+
+    iWaterTestGuard guard;
+    if (!iRenderer::isInstantiated())
+    {
+        iRenderer::createInstance();
+    }
+
+    std::filesystem::path dataDir = std::filesystem::canonical("/proc/self/exe").parent_path();
+    while (!dataDir.empty() && !std::filesystem::exists(dataDir / "data" / "igor_resource_dictionary.json"))
+    {
+        if (dataDir == dataDir.parent_path())
+        {
+            dataDir.clear();
+            break;
+        }
+        dataDir = dataDir.parent_path();
+    }
+    iResourceManager::getInstance().addSearchPath(iaString((dataDir / "data").string().c_str()));
+    iResourceManager::getInstance().loadResourceDictionary("igor_resource_dictionary.json");
+
+    iWaterComponent water;
+    water.setResolution(32);
+
+    std::vector<iTexturePtr> displacementTextures;
+    std::vector<iTexturePtr> normalFoamTextures;
+    std::vector<uint32> displacementIDs;
+    for (int frame = 0; frame < 4; ++frame)
+    {
+        water.render(frame * 0.1, 0.0);
+        iMaterialPtr material = water.*getWaterTestAccess(WaterTestMaterialTag());
+        IAUX_EXPECT_TRUE(material != nullptr);
+        if (material == nullptr)
+        {
+            return;
+        }
+        displacementTextures.push_back(material->getTexture(0));
+        normalFoamTextures.push_back(material->getTexture(1));
+        if (displacementTextures.back() != nullptr)
+        {
+            displacementIDs.push_back(displacementTextures.back().get()->*getWaterTestAccess(WaterTestTextureIDTag()));
+        }
+    }
+
+    for (size_t i = 0; i < displacementTextures.size(); ++i)
+    {
+        IAUX_EXPECT_TRUE(displacementTextures[i] != nullptr);
+        IAUX_EXPECT_TRUE(normalFoamTextures[i] != nullptr);
+        IAUX_EXPECT_TRUE(displacementTextures[i] == displacementTextures[0]);
+        IAUX_EXPECT_TRUE(normalFoamTextures[i] == normalFoamTextures[0]);
+    }
+    IAUX_EXPECT_TRUE(displacementTextures[0] != normalFoamTextures[0]);
+
+    if (displacementTextures[0] == nullptr || normalFoamTextures[0] == nullptr)
+    {
+        return;
+    }
+
+    IAUX_EXPECT_TRUE(!displacementTextures[0]->useFallback());
+    IAUX_EXPECT_TRUE(!normalFoamTextures[0]->useFallback());
+    IAUX_EXPECT_EQUAL(displacementTextures[0]->getWidth(), 32);
+    IAUX_EXPECT_EQUAL(normalFoamTextures[0]->getWidth(), 32);
+
+    for (const uint32 id : displacementIDs)
+    {
+        IAUX_EXPECT_EQUAL(id, displacementIDs[0]);
+        IAUX_EXPECT_TRUE(glIsTexture(id) == GL_TRUE);
+    }
+
+    iOceanParameters referenceParameters;
+    referenceParameters._resolution = 32;
+    iOceanSimulation reference(referenceParameters);
+    reference.update(0.3);
+    const iPixmapPtr expected = reference.createDisplacementPixmap();
+    std::vector<uint8> pixels(32 * 32 * 4, 0);
+    glGetTextureImage(displacementIDs.back(), 0, GL_RGBA, GL_UNSIGNED_BYTE, static_cast<GLsizei>(pixels.size()), pixels.data());
+    IAUX_EXPECT_TRUE(std::memcmp(pixels.data(), expected->getData(), pixels.size()) == 0);
+}
+#endif

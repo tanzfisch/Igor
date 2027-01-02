@@ -89,6 +89,7 @@ namespace igor
         };
 
         texture->setData(width, height, bpp, colorFormat, data, texture->_buildMode, texture->_wrapMode);
+        texture->_useFallback = false;
 
         return true;
     }
