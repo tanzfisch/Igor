@@ -166,6 +166,11 @@ namespace igor
                 minHeight = static_cast<int32>(fontSize * 1.5f);
             }
 
+            if (hasCheckBox())
+            {
+                minWidth += static_cast<int32>(24 * getScale());
+            }
+
             minWidth = std::max(minWidth, _configuredMinWidth);
             minHeight = std::max(minHeight, _configuredMinHeight);
         }
@@ -221,6 +226,11 @@ namespace igor
     bool iWidgetButton::isChecked() const
     {
         return _checked;
+    }
+
+    bool iWidgetButton::hasCheckBox() const
+    {
+        return false;
     }
 
     void iWidgetButton::setBorderStyle(iWidgetButtonBorderStyle borderStyle)

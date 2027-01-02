@@ -272,6 +272,26 @@ namespace igor
             iRenderer::getInstance().drawTexturedRectangle(picRect, icon, enabled ? (foreground == iaColor4f::black ? COLOR_TEXT : foreground) : COLOR_TEXT_DISABLED, icon->hasTransparency());
         }
 
+        const bool checkBox = widget->hasCheckBox();
+        if (checkBox)
+        {
+            const float32 size = 14.0f * scale;
+            const float32 x = rect._x + 6.0f * scale + offset;
+            const float32 y = rect._y + (rect._height - size) * 0.5f + offset;
+            const iaRectanglef box(x, y, size, size);
+
+            iRenderer::getInstance().drawFilledRectangle(box, !enabled ? COLOR_BUTTON_DISABLED : (checked ? COLOR_ACCENT : COLOR_FIELD));
+            iRenderer::getInstance().setLineWidth(_defaultLineWidth);
+            iRenderer::getInstance().drawRectangle(box, COLOR_BORDER);
+
+            if (checked)
+            {
+                const iaColor4f &color = enabled ? COLOR_WHITE : COLOR_TEXT_DISABLED;
+                iRenderer::getInstance().drawLine(x + size * 0.2f, y + size * 0.5f, x + size * 0.43f, y + size * 0.75f, color);
+                iRenderer::getInstance().drawLine(x + size * 0.43f, y + size * 0.75f, x + size * 0.82f, y + size * 0.25f, color);
+            }
+        }
+
         if (!text.isEmpty())
         {
             float32 textwidth = _font->measureWidth(text, getFontSize());
@@ -281,6 +301,10 @@ namespace igor
             {
             case iHorizontalAlignment::Left:
                 textX += 2 * scale;
+                if (checkBox)
+                {
+                    textX += 24 * scale;
+                }
                 break;
 
             case iHorizontalAlignment::Center:
@@ -312,7 +336,7 @@ namespace igor
         }
 
         // comes last since it is semi transparent
-        if (checked)
+        if (checked && !checkBox)
         {
             iRenderer::getInstance().drawFilledRectangle(rect, COLOR_ACCENT_FILL);
             iRenderer::getInstance().drawRectangle(rect, COLOR_ACCENT);

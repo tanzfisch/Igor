@@ -182,6 +182,11 @@ namespace igor
         _dialogMenu->addCallback(delegate, title, description, iconAlias, enabled, context);
     }
 
+    iWidgetButtonPtr iWidgetMenu::addCheckableCallback(iClickDelegate delegate, const iaString &title, bool checked, const iaString &description, const iaString &iconAlias, bool enabled, const iActionContextPtr context)
+    {
+        return _dialogMenu->addCheckableCallback(delegate, title, checked, description, iconAlias, enabled, context);
+    }
+
     void iWidgetMenu::addAction(const iaString &actionName, const iActionContextPtr context)
     {
         addAction(iActionManager::getInstance().getAction(actionName), context);

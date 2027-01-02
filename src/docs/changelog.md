@@ -66,6 +66,7 @@ Changelog                           {#changelog}
 - #531 save and load all particle system parameters in prefabs and scenes
 - #529 line text edit supports selection, word navigation, scrolling, clipboard and undo/redo
 - #529 line text edit supports maximum length, password masking, input filters and unicode typing
+- #532 added checkable menu items and used one for the materials panel in mica view menu
 
 0.46.0
 ------
