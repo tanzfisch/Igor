@@ -116,7 +116,7 @@ namespace igor
 
     bool iResource::hasSource() const
     {
-        const auto path = iResourceManager::getInstance().resolvePath(getSource());
+        const auto path = iResourceManager::getInstance().resolveResourcePath(_id, getSource());
         return iaPath::exists(path);
     }
 

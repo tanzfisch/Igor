@@ -32,7 +32,7 @@ namespace igor
             filepath = resource->getSource();
         }
         
-        const iaString fullFilepath = iResourceManager::getInstance().resolvePath(filepath);
+        const iaString fullFilepath = iResourceManager::getInstance().resolveResourcePath(resource->getID(), filepath);
         iSoundPtr sound = std::dynamic_pointer_cast<iSound>(resource);
         return loadSound(fullFilepath, sound);
     }

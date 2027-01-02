@@ -44,8 +44,9 @@ public:
     \param filename the filename of the resource
     \param referencePath the optional reference path within the resource
     \param parent (optional) parent
+    \param engineAsset true if the resource is a read-only built-in engine asset
     */
-    UserControlResourceIcon(const iaString &filename, const iaString &referencePath = "", const iWidgetPtr parent = nullptr);
+    UserControlResourceIcon(const iaString &filename, const iaString &referencePath = "", const iWidgetPtr parent = nullptr, bool engineAsset = false);
 
     /*! \returns resource id
     */
@@ -58,6 +59,10 @@ public:
     const iaString& getReferencePath() const;
 
 private:
+    /*! true if this icon represents a read-only built-in engine asset
+     */
+    bool _engineAsset = false;
+
     /*! the file name
      */
     iaString _filename;

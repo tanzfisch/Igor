@@ -10,6 +10,8 @@
 #include <igor/utils/iJsonUtil.h>
 
 #include <iaux/system/iaFile.h>
+
+#include <algorithm>
 using namespace iaux;
 
 namespace igor
@@ -98,6 +100,10 @@ namespace igor
         {
             _data.emplace_back(uuid, source, alias);
         }
+        else
+        {
+            _internalData.emplace_back(uuid, source, alias);
+        }
 
         return true;
     }
@@ -122,6 +128,10 @@ namespace igor
         {
             _aliasLookup.erase(iterAlias);
         }
+
+        _internalData.erase(std::remove_if(_internalData.begin(), _internalData.end(), [&resourceID](const auto &tuple)
+                                           { return std::get<0>(tuple) == resourceID; }),
+                            _internalData.end());
 
         auto iterData = std::find_if(_data.begin(), _data.end(), [&resourceID](const auto &tuple)
                                      { return std::get<0>(tuple) == resourceID; });
@@ -180,6 +190,7 @@ namespace igor
         _resourceDictionaryLookup.clear();
         _aliasLookup.clear();
         _data.clear();
+        _internalData.clear();
     }
 
     void iResourceDictionary::setAlias(iResourceID id, const iaString &alias)
@@ -237,9 +248,51 @@ namespace igor
             }
         }
 
+        for (const auto &tuple : _internalData)
+        {
+            if (std::get<0>(tuple) == id)
+            {
+                return std::get<2>(tuple);
+            }
+        }
+
         static iaString notFound;
 
         return notFound;
+    }
+
+    bool iResourceDictionary::isInternal(iResourceID resourceID) const
+    {
+        for (const auto &tuple : _internalData)
+        {
+            if (std::get<0>(tuple) == resourceID)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    std::vector<iResourceID> iResourceDictionary::getInternalResourceIDs() const
+    {
+        std::vector<iResourceID> result;
+        for (const auto &tuple : _internalData)
+        {
+            result.push_back(std::get<0>(tuple));
+        }
+        return result;
+    }
+
+    iResourceID iResourceDictionary::getInternalResource(const iaString &filename) const
+    {
+        for (const auto &tuple : _internalData)
+        {
+            if (std::get<1>(tuple) == filename)
+            {
+                return std::get<0>(tuple);
+            }
+        }
+        return iResourceID(IGOR_INVALID_ID);
     }
 
     const iaString &iResourceDictionary::getFilename(iResourceID id) const

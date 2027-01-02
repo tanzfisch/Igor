@@ -15,6 +15,11 @@ UserControlResourceSprite::~UserControlResourceSprite()
 
 void UserControlResourceSprite::onUpdateResource()
 {
+    if (iResourceManager::getInstance().isEngineResource(getResourceID()))
+    {
+        return;
+    }
+
     iSpritePtr sprite = iResourceManager::getInstance().loadResource<iSprite>(getResourceID());
 
     auto id = _texture->getID();

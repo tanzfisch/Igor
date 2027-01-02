@@ -25,6 +25,7 @@
 using namespace iaux;
 
 #include <iomanip>
+#include <filesystem>
 
 namespace igor
 {
@@ -61,7 +62,7 @@ namespace igor
         registerFactory(iFactoryPtr(new iSoundFactory()));
 
         // read igor internal resource dictionary
-        _resourceDictionary.read(resolvePath(s_igorResourceDictionaryPath));
+        loadEngineResourceDictionary();
     }
 
     iResourceManager::~iResourceManager()
@@ -144,9 +145,30 @@ namespace igor
 
     bool iResourceManager::saveResource(iResourcePtr resource, const iaString &filename)
     {
+        if (resource != nullptr && isEngineResource(resource->getID()))
+        {
+            con_err("can't save read-only engine resource " << resource->getInfo());
+            return false;
+        }
+
         if (!resource->isValid())
         {
             con_err("can't save invalid resource " << resource->getInfo());
+            return false;
+        }
+
+        iaString target = filename;
+        if (target.isEmpty())
+        {
+            target = getFilename(resource->getID());
+            if (target.isEmpty())
+            {
+                target = resource->getSource();
+            }
+        }
+        if (!target.isEmpty() && isInEngineDataFolder(resolvePath(target)))
+        {
+            con_err("can't save resource into read-only engine data folder " << target);
             return false;
         }
 
@@ -205,7 +227,92 @@ namespace igor
 
     void iResourceManager::saveResourceDictionary(const iaString &filename)
     {
-        _resourceDictionary.write(resolvePath(filename));
+        const iaString resolved = resolvePath(filename);
+        if (isInEngineDataFolder(resolved))
+        {
+            con_err("can't write resource dictionary into read-only engine data folder " << resolved);
+            return;
+        }
+        _resourceDictionary.write(resolved);
+    }
+
+    void iResourceManager::loadEngineResourceDictionary()
+    {
+        const iaString dictionary = resolvePath(s_igorResourceDictionaryPath);
+        _engineDataFolder = "";
+        if (!dictionary.isEmpty() && iaPath::isFile(dictionary))
+        {
+            _engineDataFolder = iaPath::getParentPath(iaPath::fixPath(dictionary));
+        }
+        _resourceDictionary.read(dictionary);
+    }
+
+    const iaString &iResourceManager::getEngineDataFolder() const
+    {
+        return _engineDataFolder;
+    }
+
+    std::vector<iResourceID> iResourceManager::getEngineResourceIDs() const
+    {
+        return _resourceDictionary.getInternalResourceIDs();
+    }
+
+    bool iResourceManager::isEngineResource(const iResourceID &resourceID) const
+    {
+        return _resourceDictionary.isInternal(resourceID);
+    }
+
+    iResourceID iResourceManager::getEngineResourceID(const iaString &filename) const
+    {
+        return _resourceDictionary.getInternalResource(filename);
+    }
+
+    bool iResourceManager::isInEngineDataFolder(const iaString &path) const
+    {
+        if (_engineDataFolder.isEmpty() || path.isEmpty())
+        {
+            return false;
+        }
+
+        std::error_code error;
+        const std::filesystem::path base = std::filesystem::weakly_canonical(std::filesystem::path(_engineDataFolder.getData()), error);
+        if (error)
+        {
+            return false;
+        }
+        const std::filesystem::path target = std::filesystem::weakly_canonical(std::filesystem::path(iaPath::fixPath(path).getData()), error);
+        if (error)
+        {
+            return false;
+        }
+
+        auto targetIter = target.begin();
+        for (const auto &part : base)
+        {
+            if (part.empty())
+            {
+                continue;
+            }
+            if (targetIter == target.end() || *targetIter != part)
+            {
+                return false;
+            }
+            ++targetIter;
+        }
+        return true;
+    }
+
+    const iaString iResourceManager::resolveResourcePath(const iResourceID &resourceID, const iaString &filepath)
+    {
+        if (!_engineDataFolder.isEmpty() && isEngineResource(resourceID))
+        {
+            const iaString enginePath = iaPath::fixPath(_engineDataFolder + IGOR_PATHSEPARATOR + _resourceDictionary.getFilename(resourceID));
+            if (iaPath::exists(enginePath))
+            {
+                return enginePath;
+            }
+        }
+        return resolvePath(filepath);
     }
 
     iaString iResourceManager::serializeResourceDictionary()
@@ -223,7 +330,7 @@ namespace igor
         // make sure igor resources are always in the dictionary
         _resourceDictionary.clear();
         con_info("cleared resource dictionary");
-        _resourceDictionary.read(resolvePath(s_igorResourceDictionaryPath));
+        loadEngineResourceDictionary();
     }
 
     void iResourceManager::configure()
@@ -660,6 +767,12 @@ namespace igor
 
     void iResourceManager::setAlias(const iResourceID &id, const iaString &alias)
     {
+        if (isEngineResource(id))
+        {
+            con_warn("can't change alias of read-only engine resource " << id);
+            return;
+        }
+
         _resourceDictionary.setAlias(id, alias);
     }
 
@@ -864,6 +977,12 @@ namespace igor
 
     void iResourceManager::removeFromDictionary(const iResourceID &resourceID)
     {
+        if (isEngineResource(resourceID))
+        {
+            con_warn("can't remove read-only engine resource " << resourceID);
+            return;
+        }
+
         _resourceDictionary.removeResource(resourceID);
 
         auto resource = getResource(resourceID);
@@ -875,6 +994,12 @@ namespace igor
 
     void iResourceManager::addToDictionary(const iaString &filename, const iaString &alias, const iaUUID &uuid)
     {
+        if (uuid.isValid() && isEngineResource(uuid))
+        {
+            con_warn("can't overwrite read-only engine resource " << uuid);
+            return;
+        }
+
         iaUUID id = uuid.isValid() ? uuid : iaUUID();
         _resourceDictionary.addResource(id, filename, alias, false);
     }

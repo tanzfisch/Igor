@@ -63,7 +63,7 @@ namespace igor
             return nullptr;
         }
 
-        iaFile file(iResourceManager::getInstance().resolvePath(filename));
+        iaFile file(iResourceManager::getInstance().resolveResourcePath(resourceID, filename));
         return getThumbnail(file.getFullFileName());
     }
 

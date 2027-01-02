@@ -81,7 +81,7 @@ namespace igor
             return false;
         }
 
-        const iaString fullFilepath = iResourceManager::getInstance().resolvePath(filepath);
+        const iaString fullFilepath = iResourceManager::getInstance().resolveResourcePath(resource->getID(), filepath);
         iShaderPtr shader = std::dynamic_pointer_cast<iShader>(resource);
         return iShaderIO::read(fullFilepath, shader);
     }
