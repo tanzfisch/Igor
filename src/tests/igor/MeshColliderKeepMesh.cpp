@@ -329,7 +329,12 @@ IAUX_TEST(MeshColliderKeepMeshTests, MissingSourceFailsWithoutCreatingCollision)
     meshes[0]->getVertexArray();
     std::filesystem::remove(test._directory / "model.obj");
 
-    IAUX_EXPECT_FALSE(test.createCollision(meshes[0]));
+    const iaLogLevel previousLogLevel = iaConsole::getInstance().getLogLevel();
+    iaConsole::getInstance().setLogLevel(iaLogLevel::Fatal);
+    const bool created = test.createCollision(meshes[0]);
+    iaConsole::getInstance().setLogLevel(previousLogLevel);
+
+    IAUX_EXPECT_FALSE(created);
     IAUX_EXPECT_FALSE(meshes[0]->hasRawData());
 }
 
