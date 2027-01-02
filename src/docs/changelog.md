@@ -24,6 +24,14 @@ Changelog                           {#changelog}
 - #495 join obj vertices only when position texture coordinate and normal match
 - #485 meshes render without octree component
 - #482 cache ui scale and use default when x resources are missing
+- iaString utf-8 decoding independent of locale
+- fixed task manager shutdown deadlock and script engine thread race
+- fixed use after free in entity scene flush
+- texture upload flushes non mipmapped textures
+- categorised add component menu in mica
+- collapsible group box and taller terrain editor layout in mica
+- entity water component
+- entity ompf loader
 
 0.46.0
 ------
