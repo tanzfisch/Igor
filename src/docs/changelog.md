@@ -40,6 +40,7 @@ Changelog                           {#changelog}
 - #511 fixed water component setChoppiness not updating simulation
 - #512 mica context menu can create an empty entity
 - #493 depth-aware see-through water with refraction and shoreline foam
+- #515 vimes mesh checker and command line tool
 
 0.46.0
 ------
