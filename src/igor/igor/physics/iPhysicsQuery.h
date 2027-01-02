@@ -139,4 +139,3 @@ namespace igor
 }
 
 #endif // IGOR_PHYSICS_QUERY_H
-

@@ -145,6 +145,8 @@ namespace igor
 
     iPhysics::~iPhysics()
     {
+        std::lock_guard<std::recursive_mutex> queryLock(_queryMutex);
+
         stop();
 
         if (!_bodies.empty())
@@ -505,6 +507,8 @@ namespace igor
 
     void iPhysics::onUpdate()
     {
+        std::lock_guard<std::recursive_mutex> queryLock(_queryMutex);
+
         if (!_running ||
             (_bodies.empty() && _collisions.empty()))
         {
@@ -642,6 +646,8 @@ namespace igor
 
     iPhysicsBody *iPhysics::createBody(iPhysicsCollision *collisionVolume)
     {
+        std::lock_guard<std::recursive_mutex> queryLock(_queryMutex);
+
         con_assert(collisionVolume != nullptr, "zero pointer");
         con_assert(collisionVolume->_collision != nullptr, "zero pointer");
 
@@ -751,6 +757,8 @@ namespace igor
 
     void iPhysics::bindEntity(iPhysicsBody *body, iEntityPtr entity, bool sync)
     {
+        std::lock_guard<std::recursive_mutex> queryLock(_queryMutex);
+
         con_assert(body != nullptr && entity != nullptr, "zero pointer");
 
         if (body != nullptr && entity != nullptr && entity->getScene() != nullptr)
@@ -820,6 +828,8 @@ namespace igor
 
     void iPhysics::destroyBody(iPhysicsBody *body)
     {
+        std::lock_guard<std::recursive_mutex> queryLock(_queryMutex);
+
         con_assert(body != nullptr, "zero pointer");
 
         if (body != nullptr)
@@ -1169,6 +1179,8 @@ namespace igor
 
     void iPhysics::updateMatrix(void *newtonBody, const iaMatrixd &matrix)
     {
+        std::lock_guard<std::recursive_mutex> queryLock(_queryMutex);
+
         NewtonBodySetMatrix(static_cast<const NewtonBody *>(newtonBody), matrix.getData());
     }
 

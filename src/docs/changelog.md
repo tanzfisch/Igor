@@ -46,6 +46,8 @@ Changelog                           {#changelog}
 - #516 render sky boxes in loaded projects whose system list lacks the sky box system
 - #503 fixed project save tests using hardcoded paths
 - #515 vimes mesh checker and command line tool
+- #510 physics raycast queries returning closest or all hits with entity filters
+- #510 physics shape cast queries for spheres, capsules and boxes
 
 0.46.0
 ------

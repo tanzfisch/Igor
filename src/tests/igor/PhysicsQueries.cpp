@@ -146,9 +146,8 @@ namespace
         {
             for (auto entity : _entities)
             {
-                entity->setActive(false);
+                entity->destroyComponent<iPhysicsBodyComponent>();
             }
-            tickPhysicsScene();
 
             for (auto scene : _scenes)
             {
@@ -522,4 +521,3 @@ IAUX_TEST(PhysicsQueryTests, SeesMovedBodiesAndSupportsConcurrentQueries)
     iPhysics::getInstance().stop();
     IAUX_EXPECT_EQUAL(failures.load(), 0);
 }
-
