@@ -268,6 +268,7 @@ void MaterialsPanel::dock()
         }
     }
 
+    setStickySize();
     replaceSplitterChild(parentSplitter, _dockAnchor, splitter);
     splitter->addWidget(_dockAnchor);
     splitter->addWidget(this);
