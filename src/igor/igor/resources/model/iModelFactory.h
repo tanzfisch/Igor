@@ -35,6 +35,7 @@
 namespace igor
 {
     class iModelDataIO;
+    class iMesh;
 
     IGOR_FUNCTION_POINTER(iCreateModelDataIOInstance, iModelDataIO *, ());
 
@@ -72,6 +73,17 @@ namespace igor
         static void exportToFile(const iaString &filename, iEntityPtr entity, iSaveMode saveMode = iSaveMode::KeepExternals, const iaString &formatIdentifier = "");
 
     private:
+        /*! reloads a model and restores the raw data of one of its meshes
+
+        \param mesh the mesh whose raw data is restored
+        \param parameters the resolved parameters the model was loaded with
+        \param formatIdentifier the identifier of the model loader
+        \param meshIndex the index of the mesh within the model
+        \param meshCount the number of meshes in the original model
+        \returns true if the raw data was restored
+        */
+        static bool restoreMeshData(iMesh &mesh, const iParameters &parameters, const iaString &formatIdentifier, size_t meshIndex, size_t meshCount);
+
         /*! figures out what format we are dealing with and creates a loader for it
 
         \param identifier format identifier

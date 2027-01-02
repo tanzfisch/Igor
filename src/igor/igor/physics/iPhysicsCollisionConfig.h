@@ -109,6 +109,8 @@ namespace igor
 
         /*! set up mesh for physics mesh
 
+        keeps the mesh data in CPU memory and reloads it from the source model if it was already discarded
+
         \param mesh the mesh to make a physics collision from
         \param faceAttribute the face attribute for the whole mesh
         \param offset off the mesh collision object

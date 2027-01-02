@@ -1455,6 +1455,7 @@ namespace igor
         const NewtonWorld *world = static_cast<const NewtonWorld *>(getWorld(worldID)->getNewtonWorld());
         con_assert(world != nullptr, "zero pointer");
 
+        mesh->retainRawData();
         con_assert(mesh->hasRawData() != 0, "empty mesh");
 
         NewtonWorldCriticalSectionLock(world, iaThread::getThisThreadID());
