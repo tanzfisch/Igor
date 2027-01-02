@@ -81,6 +81,7 @@ Changelog                           {#changelog}
 - #532 added checkable menu items and used one for the materials panel in mica view menu
 - #534 fix sky box clipping by camera near and far clip planes
 - #539 mica materials panel creates new materials in the project materials subfolder
+- #540 mica outliner and materials panel keep their sizes when resizing after initial docking
 
 0.46.0
 ------
