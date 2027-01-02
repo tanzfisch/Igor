@@ -37,6 +37,19 @@ namespace igor
             iaPath::makeDirectory(_thumbnailCachePath);
         }
 
+        startThumbnailTask();
+    }
+
+    void iThumbnailCache::startThumbnailTask()
+    {
+        if (_thumbnailTaskStarted ||
+            !iApplication::isInstantiated() ||
+            !iTaskManager::isInstantiated())
+        {
+            return;
+        }
+
+        _thumbnailTaskStarted = true;
         iWindowPtr window = iApplication::getInstance().getWindow();
         iTaskManager::getInstance().addTask(new iTaskGenerateThumbnails(window));
     }
@@ -61,6 +74,8 @@ namespace igor
             con_warn("can't generate a thumbnail for non existing file \"" << filename << "\"");
             return nullptr;
         }        
+
+        startThumbnailTask();
 
         iaFile file(filename);
         iaTime time = file.getLastModifiedTime();

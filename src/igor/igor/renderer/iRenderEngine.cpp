@@ -190,6 +190,16 @@ namespace igor
         return _showBoundingBoxes;
     }
 
+    void iRenderEngine::setSkyBoxVisible(bool skyBox)
+    {
+        _showSkyBoxes = skyBox;
+    }
+
+    bool iRenderEngine::isSkyBoxVisible() const
+    {
+        return _showSkyBoxes;
+    }
+
     void iRenderEngine::setOctreeVisible(bool octree)
     {
         _showOctree = octree;

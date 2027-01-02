@@ -105,6 +105,15 @@ void Viewport::onInitUI()
     _buttonBounds->setChecked(_viewportScene->getView().isBoundingBoxVisible());
     buttonLayout->addWidget(_buttonBounds);
 
+    _buttonSkyBox = new iWidgetButton();
+    _buttonSkyBox->setIcon("igor_icon_skybox");
+    _buttonSkyBox->setTooltip("Show Sky Box");
+    _buttonSkyBox->setMinSize(24, 24);
+    _buttonSkyBox->getClickEvent().add(iClickDelegate(this, &Viewport::onSkyBoxClick));
+    _buttonSkyBox->setCheckable(true);
+    _buttonSkyBox->setChecked(_viewportScene->getView().isSkyBoxVisible());
+    buttonLayout->addWidget(_buttonSkyBox);
+
     boxLayout->addWidget(_viewportScene);
     _viewportScene->addWidget(_viewportOverlay);
 }
@@ -134,6 +143,13 @@ void Viewport::onBoundsClick(iWidgetPtr source)
 {
     _viewportScene->getView().setBoundingBoxVisible(!_viewportScene->getView().isBoundingBoxVisible());
     _buttonBounds->setChecked(_viewportScene->getView().isBoundingBoxVisible());
+}
+
+void Viewport::onSkyBoxClick(iWidgetPtr source)
+{
+    iView &view = _viewportScene->getView();
+    view.setSkyBoxVisible(!view.isSkyBoxVisible());
+    _buttonSkyBox->setChecked(view.isSkyBoxVisible());
 }
 
 void Viewport::onChangeCamera(iWidgetPtr source)

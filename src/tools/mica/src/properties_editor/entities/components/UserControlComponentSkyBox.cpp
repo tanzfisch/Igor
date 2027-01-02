@@ -16,7 +16,7 @@ void UserControlComponentSkyBox::onInit()
     UserControlComponent::onInit();
     setHorizontalAlignment(iHorizontalAlignment::Stretch);
 
-    const iaString texTip("Sky box texture UUID or alias.");
+    const iaString texTip("Drag a texture from the asset browser onto this field. The sky box expects a single image in a horizontal cross of 4 by 3 tiles.");
     iWidgetBoxLayoutPtr texLayout = new iWidgetBoxLayout(iWidgetBoxLayoutType::Horizontal, _layout);
     texLayout->setHorizontalAlignment(iHorizontalAlignment::Stretch);
     texLayout->setStretchIndex(1);
@@ -24,11 +24,21 @@ void UserControlComponentSkyBox::onInit()
     labelTex->setText("Texture");
     labelTex->setTooltip(texTip);
     labelTex->setMinWidth(MICA_REGULAR_LABEL_SIZE);
+    labelTex->setVerticalAlignment(iVerticalAlignment::Top);
     labelTex->setHorizontalAlignment(iHorizontalAlignment::Left);
-    _texture = new iWidgetLineTextEdit(texLayout);
+    _texture = new iUserControlTexture(texLayout);
     _texture->setTooltip(texTip);
     _texture->setHorizontalAlignment(iHorizontalAlignment::Stretch);
     _texture->getChangeEvent().add(iChangeDelegate(this, &UserControlComponentSkyBox::onValueChanged));
+
+    _clearTexture = new iWidgetButton(texLayout);
+    _clearTexture->setText("Clear");
+    _clearTexture->setTooltip("Removes the sky box texture.");
+    _clearTexture->setVerticalAlignment(iVerticalAlignment::Top);
+    _clearTexture->setEnabled(false);
+    _clearTexture->getClickEvent().add(iClickDelegate(this, &UserControlComponentSkyBox::onClearTexture));
+
+    _preview = new WidgetSkyBoxPreview(_layout);
 
     const iaString sizeTip("Edge length of the rendered sky box cube in world units.");
     iWidgetBoxLayoutPtr sizeLayout = new iWidgetBoxLayout(iWidgetBoxLayoutType::Horizontal, _layout);
@@ -50,6 +60,12 @@ void UserControlComponentSkyBox::onValueChanged(iWidgetPtr source)
     onUpdateComponent();
 }
 
+void UserControlComponentSkyBox::onClearTexture(iWidgetPtr source)
+{
+    _texture->setID(iResourceID::getInvalid());
+    onUpdateComponent();
+}
+
 void UserControlComponentSkyBox::onUpdateUI()
 {
     iEntityScenePtr scene = iEntitySystemModule::getInstance().getScene(_sceneID);
@@ -60,7 +76,10 @@ void UserControlComponentSkyBox::onUpdateUI()
     if (comp == nullptr) return;
 
     _ignoreUpdate = true;
-    _texture->setText(comp->getTexture() != nullptr ? comp->getTexture()->getID().toString() : iaString(""));
+    iTexturePtr texture = comp->getTexture();
+    _texture->setID(texture != nullptr ? texture->getID() : iResourceID::getInvalid());
+    _clearTexture->setEnabled(texture != nullptr);
+    _preview->setSkyBoxTexture(texture);
     _boxSize->setText(iaString::toString(comp->getBoxSize(), 2));
     _ignoreUpdate = false;
 }
@@ -75,19 +94,24 @@ void UserControlComponentSkyBox::onUpdateComponent()
     auto *comp = entity->getComponent<iSkyBoxComponent>();
     if (comp == nullptr) return;
 
-    const iaString texText = _texture->getText();
-    if (texText.isEmpty())
+    const iResourceID textureID = _texture->getID();
+    iTexturePtr texture = comp->getTexture();
+    const iResourceID currentID = texture != nullptr ? texture->getID() : iResourceID::getInvalid();
+    if (textureID != currentID)
     {
-        comp->setTexture(nullptr);
+        if (textureID.isValid())
+        {
+            texture = iResourceManager::getInstance().requestResource<iTexture>(textureID);
+        }
+        else
+        {
+            texture = nullptr;
+        }
+        comp->setTexture(texture);
     }
-    else if (iaUUID::isUUID(texText))
-    {
-        comp->setTexture(iResourceManager::getInstance().requestResource<iTexture>(iaUUID(texText)));
-    }
-    else
-    {
-        comp->setTexture(iResourceManager::getInstance().requestResource<iTexture>(texText));
-    }
+
+    _clearTexture->setEnabled(comp->getTexture() != nullptr);
+    _preview->setSkyBoxTexture(comp->getTexture());
 
     const float64 boxSize = iaString::toFloat(_boxSize->getText());
     if (boxSize > 0.0)

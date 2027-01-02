@@ -122,6 +122,10 @@ private:
      */
     iWidgetButtonPtr _buttonBounds = nullptr;
 
+    /*! show sky box button
+     */
+    iWidgetButtonPtr _buttonSkyBox = nullptr;
+
     /*! handles pressed key event
 
     \param key the pressed key
@@ -248,6 +252,12 @@ private:
     /*! on bounds button click
      */
     void onBoundsClick(iWidgetPtr source);
+
+    /*! toggles the sky box in the viewport
+
+    \param source the sky box button
+     */
+    void onSkyBoxClick(iWidgetPtr source);
 
     /*! handle selection change
      */

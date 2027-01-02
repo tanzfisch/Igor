@@ -1743,3 +1743,662 @@ IAUX_TEST(PropertiesComponentTests, RemoveComponentButtonWorksInExpandedAndColla
         }
     }
 }
+
+
+#include "../../tools/mica/src/properties_editor/entities/components/WidgetSkyBoxPreview.cpp"
+#include <igor/ui/iDrag.h>
+#include <igor/resources/texture/iTextureFactory.h>
+
+namespace
+{
+    struct SkyBoxTestDrop
+    {
+        typedef void (iWidget::*type)(const iDrag &, const iaVector2f &);
+        friend type getTerrainEditorTestAccess(SkyBoxTestDrop);
+    };
+    template struct TerrainEditorTestAccess<SkyBoxTestDrop, &iWidget::onDrop>;
+
+    struct SkyBoxTestDragMove
+    {
+        typedef void (iWidget::*type)(iDrag &, const iaVector2f &);
+        friend type getTerrainEditorTestAccess(SkyBoxTestDragMove);
+    };
+    template struct TerrainEditorTestAccess<SkyBoxTestDragMove, &iWidget::onDragMove>;
+
+    struct SkyBoxTestMove
+    {
+        typedef void (iWidget::*type)(const iEventMouseMove &);
+        friend type getTerrainEditorTestAccess(SkyBoxTestMove);
+    };
+    template struct TerrainEditorTestAccess<SkyBoxTestMove, &iWidget::onMouseMove>;
+
+    struct SkyBoxTestDown
+    {
+        typedef bool (iWidget::*type)(const iEventMouseKeyDown &);
+        friend type getTerrainEditorTestAccess(SkyBoxTestDown);
+    };
+    template struct TerrainEditorTestAccess<SkyBoxTestDown, &iWidget::onMouseKeyDown>;
+
+    struct SkyBoxTestUp
+    {
+        typedef bool (iWidget::*type)(const iEventMouseKeyUp &);
+        friend type getTerrainEditorTestAccess(SkyBoxTestUp);
+    };
+    template struct TerrainEditorTestAccess<SkyBoxTestUp, &iWidget::onMouseKeyUp>;
+
+    struct SkyBoxTestResources
+    {
+        std::filesystem::path _dir = std::filesystem::temp_directory_path() / "igor_skybox_control_test";
+        std::vector<iResourceID> _ids;
+        std::vector<iaString> _aliases;
+
+        SkyBoxTestResources()
+        {
+            std::filesystem::remove_all(_dir);
+            std::filesystem::create_directories(_dir);
+            add("first.png", "igor_test_skybox_first", false);
+            add("second.png", "igor_test_skybox_second", true);
+
+            const auto shader = _dir / "invalid.shader";
+            std::ofstream(shader) << "";
+            registerFile(shader, "igor_test_skybox_shader");
+        }
+
+        ~SkyBoxTestResources()
+        {
+            std::error_code error;
+            std::filesystem::remove_all(_dir, error);
+        }
+
+        void registerFile(const std::filesystem::path &path, const char *alias)
+        {
+            static uint32 counter = 0;
+            const std::string unique = std::string(alias) + "_" + std::to_string(++counter);
+            const iaString uniqueAlias(unique.c_str());
+            auto &resources = iResourceManager::getInstance();
+            resources.addToDictionary(iaString(path.string().c_str()), uniqueAlias);
+            _ids.push_back(resources.getResourceID(uniqueAlias));
+            _aliases.push_back(uniqueAlias);
+        }
+
+        void add(const char *name, const char *alias, bool inverted)
+        {
+            const int32 tile = 32;
+            std::vector<uint8> pixels(tile * 4 * tile * 3 * 4, 0);
+            for (int32 y = 0; y < tile * 3; ++y)
+            {
+                for (int32 x = 0; x < tile * 4; ++x)
+                {
+                    uint8 color[3] = {0, 0, 0};
+                    const int32 column = x / tile;
+                    const int32 row = y / tile;
+                    if (row == 1)
+                    {
+                        const uint8 middle[4][3] = {{255, 0, 0}, {0, 255, 0}, {0, 0, 255}, {255, 255, 0}};
+                        std::memcpy(color, middle[column], 3);
+                    }
+                    else if (column == 1 && row == 0)
+                    {
+                        color[0] = 0;
+                        color[1] = 255;
+                        color[2] = 255;
+                    }
+                    else if (column == 1 && row == 2)
+                    {
+                        color[0] = 255;
+                        color[1] = 0;
+                        color[2] = 255;
+                    }
+                    uint8 *pixel = pixels.data() + (y * tile * 4 + x) * 4;
+                    for (int32 c = 0; c < 3; ++c)
+                    {
+                        pixel[c] = inverted ? static_cast<uint8>(255 - color[c]) : color[c];
+                    }
+                    pixel[3] = 255;
+                }
+            }
+            const auto path = _dir / name;
+            iTextureFactory::writePixmap(iPixmap::createPixmap(tile * 4, tile * 3, iColorFormat::RGBA, pixels.data()), iaString(path.string().c_str()));
+            registerFile(path, alias);
+        }
+
+        iResourceID id(size_t index) const
+        {
+            return _ids[index];
+        }
+    };
+
+    void useCurrentContextSkyBoxShader()
+    {
+        auto &resources = iResourceManager::getInstance();
+        auto previous = resources.getResourceID("igor_shader_material_skybox");
+        if (previous.isValid())
+        {
+            resources.setAlias(previous, "");
+            if (resources.getResourceID("igor_shader_material_skybox").isValid())
+            {
+                resources.removeFromDictionary(previous);
+            }
+        }
+        const auto data = findTerrainEditorFont().parent_path().parent_path();
+        resources.addToDictionary(iaString((data / "shaders" / "skybox.shader").string().c_str()), "igor_shader_material_skybox");
+    }
+
+    WidgetSkyBoxPreview *findSkyBoxPreview(iWidgetPtr widget)
+    {
+        if (auto *preview = dynamic_cast<WidgetSkyBoxPreview *>(widget))
+        {
+            return preview;
+        }
+        for (const auto child : widget->getChildren())
+        {
+            if (auto *preview = findSkyBoxPreview(child))
+            {
+                return preview;
+            }
+        }
+        return nullptr;
+    }
+
+    bool skyBoxHasLabel(iWidgetPtr control, const iaString &text)
+    {
+        std::vector<iWidgetPtr> labels;
+        collectTerrainEditorWidgets(control, iWidgetType::iWidgetLabel, labels);
+        for (const auto label : labels)
+        {
+            if (static_cast<iWidgetLabelPtr>(label)->getText() == text)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    iDragState dropSkyBoxResource(iUserControlTexturePtr texture, iResourceID id)
+    {
+        iMimeData mime;
+        mime.setResourceID(id);
+        iDrag drag;
+        drag.setMimeData(mime);
+        const iaVector2f position(texture->getActualPosX() + 1.0f, texture->getActualPosY() + 1.0f);
+        (texture->*getTerrainEditorTestAccess(SkyBoxTestDragMove()))(drag, position);
+        (texture->*getTerrainEditorTestAccess(SkyBoxTestDrop()))(drag, position);
+        return drag.getDragState();
+    }
+}
+
+IAUX_TEST(SkyBoxControlTests, DroppingTextureUpdatesSkyBoxAndClearingRemovesIt)
+{
+    PropertiesTaskManagerGuard taskManager;
+    TerrainEditorTestScope scope;
+    SkyBoxTestResources textures;
+    auto &resources = iResourceManager::getInstance();
+
+    auto *sky = scope._entity->addComponent(new iSkyBoxComponent());
+    (scope._scene->*getTerrainEditorTestAccess(TerrainEditorTestSceneFlush()))();
+
+    iWidgetPtr host = scope._editor->getChildren().front()->getChildren().front();
+    auto *control = new UserControlComponentSkyBox(scope._scene->getID(), scope._entity->getID(), host);
+    control->onInit();
+    control->onUpdateUI();
+    scope.frame();
+
+    std::vector<iWidgetPtr> choosers;
+    collectTerrainEditorWidgets(control, iWidgetType::iUserControlTexture, choosers);
+    IAUX_EXPECT_EQUAL(choosers.size(), static_cast<size_t>(1));
+    auto *preview = findSkyBoxPreview(control);
+    IAUX_EXPECT_TRUE(preview != nullptr);
+
+    if (choosers.size() == 1 && preview != nullptr)
+    {
+        auto *chooser = static_cast<iUserControlTexturePtr>(choosers.front());
+        IAUX_EXPECT_TRUE(chooser->isAcceptingDrop());
+        IAUX_EXPECT_FALSE(chooser->getID().isValid());
+
+        IAUX_EXPECT_TRUE(dropSkyBoxResource(chooser, textures.id(0)) == iDragState::Accepted);
+        IAUX_EXPECT_TRUE(sky->getTexture() != nullptr);
+        if (sky->getTexture() != nullptr)
+        {
+            IAUX_EXPECT_TRUE(sky->getTexture()->getID() == textures.id(0));
+        }
+        IAUX_EXPECT_TRUE(skyBoxHasLabel(chooser, textures.id(0).toString()));
+        IAUX_EXPECT_TRUE(skyBoxHasLabel(chooser, textures._aliases[0]));
+
+        IAUX_EXPECT_TRUE(dropSkyBoxResource(chooser, textures.id(2)) == iDragState::Rejected);
+        IAUX_EXPECT_TRUE(sky->getTexture() != nullptr && sky->getTexture()->getID() == textures.id(0));
+
+        IAUX_EXPECT_TRUE(dropSkyBoxResource(chooser, textures.id(1)) == iDragState::Accepted);
+        IAUX_EXPECT_TRUE(sky->getTexture() != nullptr && sky->getTexture()->getID() == textures.id(1));
+
+        std::vector<iWidgetPtr> edits;
+        collectTerrainEditorWidgets(control, iWidgetType::iWidgetLineTextEdit, edits);
+        IAUX_EXPECT_EQUAL(edits.size(), static_cast<size_t>(1));
+        if (edits.size() == 1)
+        {
+            auto *size = static_cast<iWidgetLineTextEditPtr>(edits.front());
+            size->setText("250");
+            size->getChangeEvent()(size);
+            IAUX_EXPECT_NEAR(sky->getBoxSize(), 250.0, 1e-6);
+            IAUX_EXPECT_TRUE(sky->getTexture() != nullptr && sky->getTexture()->getID() == textures.id(1));
+        }
+
+        sky->setTexture(resources.loadResource<iTexture>(textures.id(0)));
+        control->onUpdateUI();
+        IAUX_EXPECT_TRUE(chooser->getID() == textures.id(0));
+        IAUX_EXPECT_TRUE(skyBoxHasLabel(chooser, textures._aliases[0]));
+
+        iWidgetButtonPtr clear = nullptr;
+        std::vector<iWidgetPtr> buttons;
+        collectTerrainEditorWidgets(control, iWidgetType::iWidgetButton, buttons);
+        for (const auto button : buttons)
+        {
+            if (static_cast<iWidgetButtonPtr>(button)->getText() == "Clear")
+            {
+                clear = static_cast<iWidgetButtonPtr>(button);
+            }
+        }
+        IAUX_EXPECT_TRUE(clear != nullptr);
+        if (clear != nullptr)
+        {
+            IAUX_EXPECT_TRUE(clear->isEnabled());
+            clear->getClickEvent()(clear);
+            IAUX_EXPECT_TRUE(sky->getTexture() == nullptr);
+            IAUX_EXPECT_FALSE(chooser->getID().isValid());
+            IAUX_EXPECT_FALSE(clear->isEnabled());
+            IAUX_EXPECT_TRUE(preview->getTexture() == nullptr);
+        }
+    }
+
+    host->removeWidget(control);
+    delete control;
+}
+
+#ifdef TERRAIN_EDITOR_TEST_EGL
+IAUX_TEST(SkyBoxControlTests, PreviewRendersAllFacesFromInsideAndFollowsMouseDrag)
+{
+    TerrainEditorTestGPU gpu;
+    if (!gpu._available)
+    {
+        iaConsole::getInstance() << "offscreen shared OpenGL contexts are not available" << endl;
+        return;
+    }
+
+    PropertiesTaskManagerGuard taskManager;
+    TerrainEditorTestScope scope(&gpu);
+    SkyBoxTestResources textures;
+    auto &resources = iResourceManager::getInstance();
+    scope.ensure<iRenderer>();
+
+    useCurrentContextSkyBoxShader();
+
+    auto *sky = scope._entity->addComponent(new iSkyBoxComponent());
+    (scope._scene->*getTerrainEditorTestAccess(TerrainEditorTestSceneFlush()))();
+    sky->setTexture(resources.loadResource<iTexture>(textures.id(0)));
+    const auto loadBegin = std::chrono::steady_clock::now();
+    while (sky->getTexture() != nullptr && !sky->getTexture()->isProcessed() &&
+           std::chrono::steady_clock::now() - loadBegin < std::chrono::seconds(10))
+    {
+        scope.frame();
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    }
+
+    iWidgetPtr host = scope._editor->getChildren().front()->getChildren().front();
+    auto *control = new UserControlComponentSkyBox(scope._scene->getID(), scope._entity->getID(), host);
+    control->onInit();
+    control->onUpdateUI();
+    scope.frame();
+
+    auto *preview = findSkyBoxPreview(control);
+    IAUX_EXPECT_TRUE(preview != nullptr);
+
+    iRenderer &renderer = iRenderer::getInstance();
+    const iRenderTargetID outer = renderer.createRenderTarget(32, 32, iColorFormat::RGBA, iRenderTargetType::ToRenderBuffer, false);
+    renderer.setRenderTarget(outer);
+    renderer.setViewport(1, 2, 30, 28);
+    iaMatrixd outerView;
+    outerView.translate(1.0, 2.0, 3.0);
+    renderer.setViewMatrix(outerView);
+
+    auto center = [&]() -> std::vector<int>
+    {
+        scope.layout();
+        (preview->*getTerrainEditorTestAccess(TerrainEditorTestDraw()))();
+        std::vector<int> result(4, -1);
+        auto texture = preview->getTexture();
+        if (texture != nullptr && texture->isValid())
+        {
+            std::vector<uint8> pixels(static_cast<size_t>(texture->getWidth()) * texture->getHeight() * 4, 0);
+            texture->bind(0);
+            GLint id = 0;
+            glGetIntegerv(GL_TEXTURE_BINDING_2D, &id);
+            if (id != 0)
+            {
+                glGetTextureImage(static_cast<GLuint>(id), 0, GL_RGBA, GL_UNSIGNED_BYTE, static_cast<GLsizei>(pixels.size()), pixels.data());
+                const size_t offset = (static_cast<size_t>(texture->getHeight() / 2) * texture->getWidth() + texture->getWidth() / 2) * 4;
+                for (int i = 0; i < 4; ++i)
+                {
+                    result[i] = pixels[offset + i];
+                }
+            }
+        }
+        return result;
+    };
+
+    if (preview != nullptr)
+    {
+        struct Face
+        {
+            float64 _yaw;
+            float64 _pitch;
+            std::vector<int> _color;
+        };
+        const std::vector<Face> faces = {
+            {0.0, 0.0, {0, 255, 0, 255}},
+            {M_PI / 2.0, 0.0, {0, 0, 255, 255}},
+            {M_PI, 0.0, {255, 255, 0, 255}},
+            {-M_PI / 2.0, 0.0, {255, 0, 0, 255}},
+            {0.0, 1.55, {0, 255, 255, 255}},
+            {0.0, -1.55, {255, 0, 255, 255}}};
+
+        center();
+        const iTexturePtr firstPreview = preview->getTexture();
+
+        for (const auto &face : faces)
+        {
+            preview->setOrientation(face._yaw, face._pitch);
+            const auto actual = center();
+            bool matches = true;
+            for (int i = 0; i < 4; ++i)
+            {
+                if (std::abs(actual[i] - face._color[i]) > 20)
+                {
+                    matches = false;
+                }
+            }
+            if (!matches)
+            {
+                iaConsole::getInstance() << "sky box preview at yaw " << face._yaw << " pitch " << face._pitch
+                                         << " has color " << actual[0] << "," << actual[1] << "," << actual[2] << "," << actual[3] << endl;
+            }
+            IAUX_EXPECT_TRUE(matches);
+        }
+
+        IAUX_EXPECT_TRUE(firstPreview != nullptr);
+        IAUX_EXPECT_TRUE(preview->getTexture() == firstPreview);
+        IAUX_EXPECT_TRUE(renderer.getRenderTarget() == outer);
+        IAUX_EXPECT_TRUE(renderer.getViewMatrix() == outerView);
+        IAUX_EXPECT_EQUAL(renderer.getViewport()._x, 1);
+        IAUX_EXPECT_EQUAL(renderer.getViewport()._width, 30);
+
+        preview->setOrientation(0.0, 0.0);
+        const iaVector2f start(preview->getActualPosX() + preview->getActualWidth() * 0.5f, preview->getActualPosY() + preview->getActualHeight() * 0.5f);
+        const iaVector2f end(start._x - static_cast<float32>((M_PI / 2.0) / 0.008), start._y);
+        iEventMouseMove enter(nullptr, start, start);
+        (preview->*getTerrainEditorTestAccess(SkyBoxTestMove()))(enter);
+        iEventMouseKeyDown down(nullptr, iKeyCode::MouseLeft, start);
+        IAUX_EXPECT_TRUE((preview->*getTerrainEditorTestAccess(SkyBoxTestDown()))(down));
+        iEventMouseMove drag(nullptr, start, end);
+        (preview->*getTerrainEditorTestAccess(SkyBoxTestMove()))(drag);
+        IAUX_EXPECT_NEAR(preview->getYaw(), M_PI / 2.0, 0.01);
+        const auto dragged = center();
+        IAUX_EXPECT_TRUE(dragged[2] > 220 && dragged[0] < 30 && dragged[1] < 30);
+
+        iEventMouseKeyUp up(nullptr, iKeyCode::MouseLeft, end);
+        (preview->*getTerrainEditorTestAccess(SkyBoxTestUp()))(up);
+        iEventMouseMove after(nullptr, end, start);
+        (preview->*getTerrainEditorTestAccess(SkyBoxTestMove()))(after);
+        IAUX_EXPECT_NEAR(preview->getYaw(), M_PI / 2.0, 0.01);
+
+        std::vector<iWidgetPtr> choosers;
+        collectTerrainEditorWidgets(control, iWidgetType::iUserControlTexture, choosers);
+        if (!choosers.empty())
+        {
+            preview->setOrientation(0.0, 0.0);
+            dropSkyBoxResource(static_cast<iUserControlTexturePtr>(choosers.front()), textures.id(1));
+            const auto begin = std::chrono::steady_clock::now();
+            while (sky->getTexture() != nullptr && !sky->getTexture()->isProcessed() &&
+                   std::chrono::steady_clock::now() - begin < std::chrono::seconds(10))
+            {
+                scope.frame();
+                std::this_thread::sleep_for(std::chrono::milliseconds(10));
+            }
+            const auto replaced = center();
+            IAUX_EXPECT_TRUE(replaced[0] > 220 && replaced[1] < 30 && replaced[2] > 220);
+        }
+    }
+
+    renderer.setRenderTarget();
+    renderer.destroyRenderTarget(outer);
+
+    host->removeWidget(control);
+    delete control;
+    sky->setTexture(nullptr);
+}
+#endif
+
+
+
+#include <igor/entities/systems/iSkyBoxSystem.h>
+#include <igor/renderer/iView.h>
+
+namespace
+{
+    struct SkyBoxViewWindow
+    {
+        typedef void (iView::*type)(const iaRectanglei &);
+        friend type getTerrainEditorTestAccess(SkyBoxViewWindow);
+    };
+    template struct TerrainEditorTestAccess<SkyBoxViewWindow, &iView::updateWindowRect>;
+
+    struct SkyBoxViewRender
+    {
+        typedef void (iView::*type)();
+        friend type getTerrainEditorTestAccess(SkyBoxViewRender);
+    };
+    template struct TerrainEditorTestAccess<SkyBoxViewRender, &iView::onRender>;
+
+    iEntityPtr findSkyBoxTestEntity(iEntityPtr entity, const iaString &name)
+    {
+        if (entity == nullptr)
+        {
+            return nullptr;
+        }
+        if (entity->getName() == name)
+        {
+            return entity;
+        }
+        for (const auto child : entity->getChildren())
+        {
+            auto found = findSkyBoxTestEntity(child, name);
+            if (found != nullptr)
+            {
+                return found;
+            }
+        }
+        return nullptr;
+    }
+}
+
+IAUX_TEST(SkyBoxControlTests, ProjectRoundTripRendersSkyBoxInEditAndRuntimeMode)
+{
+    TerrainEditorTestGPU gpu;
+    PropertiesTaskManagerGuard taskManager;
+    TerrainEditorTestScope scope(gpu._available ? &gpu : nullptr, false);
+    SkyBoxTestResources textures;
+    auto &resources = iResourceManager::getInstance();
+    auto &project = iProject::getInstance();
+    if (project.isLoaded())
+    {
+        project.unload();
+    }
+
+    const auto dir = textures._dir / "project";
+    std::filesystem::create_directories(dir);
+    std::filesystem::copy_file(textures._dir / "first.png", dir / "sky.png");
+    {
+        std::ofstream(dir / "resource_dictionary.json") << R"([
+            {"alias": "sky_test_texture", "id": "1234-5678-9abc-def0", "source": "sky.png"},
+            {"alias": "sky_test_scene", "id": "1234-5678-9abc-def1", "source": "main.scene"}
+        ])";
+        std::ofstream(dir / "project_config.project") << R"({
+            "projectName": "Sky Box Test",
+            "projectScene": {
+                "id": "1234-5678-9abc-def2",
+                "systems": ["igor_transform_system", "igor_camera_system", "igor_mesh_render_system"]
+            },
+            "scenes": [{"active": true, "id": "1234-5678-9abc-def1", "name": "main"}]
+        })";
+        std::ofstream(dir / "main.scene") << R"({
+            "entityScene": {
+                "entities": [
+                    {
+                        "active": true,
+                        "id": "1234-5678-9abc-def3",
+                        "name": "sky",
+                        "components": [{"componentType": "skyBox", "texture": "1234-5678-9abc-def0", "boxSize": 120.0}]
+                    },
+                    {
+                        "active": true,
+                        "id": "1234-5678-9abc-def4",
+                        "name": "camera",
+                        "components": [{"clearColor":{"a":1.0,"b":0.4000000059604645,"g":0.4000000059604645,"r":0.4000000059604645},"clearColorActive":true,"clearDepth":1.0,"clearDepthActive":true,"clipFar":10000.0,"clipNear":0.009999999776482582,"componentType":"camera","fov":45.0,"orthoBottom":-1.0,"orthoLeft":-1.0,"orthoRight":1.0,"orthoTop":1.0,"perspective":true,"viewport":{"height":1.0,"width":1.0,"x":0.0,"y":0.0}},{"componentType":"transform","orientation":{"x":0.0,"y":0.0,"z":0.0},"position":{"x":0.0,"y":0.0,"z":0.0},"scale":{"x":1.0,"y":1.0,"z":1.0}}]
+                    }
+                ],
+                "id": "1234-5678-9abc-def5",
+                "name": "main"
+            }
+        })";
+    }
+
+    const iaString projectFile((dir / "project_config.project").string().c_str());
+    auto findSky = [&]() -> iSkyBoxComponentPtr
+    {
+        auto scene = project.getRootScene();
+        if (scene == nullptr)
+        {
+            return nullptr;
+        }
+        const auto begin = std::chrono::steady_clock::now();
+        while (std::chrono::steady_clock::now() - begin < std::chrono::seconds(10))
+        {
+            (scene->*getTerrainEditorTestAccess(TerrainEditorTestSceneFlush()))();
+            auto entity = findSkyBoxTestEntity(scene->getRootEntity(), "sky");
+            if (entity != nullptr && entity->getComponent<iSkyBoxComponent>() != nullptr)
+            {
+                return entity->getComponent<iSkyBoxComponent>();
+            }
+            scope.frame();
+            std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        }
+        return nullptr;
+    };
+
+    iRenderer *renderer = nullptr;
+    iRenderTargetID target = DEFAULT_RENDER_TARGET;
+    if (gpu._available)
+    {
+        scope.ensure<iRenderer>();
+        renderer = &iRenderer::getInstance();
+        target = renderer->createRenderTarget(64, 64, iColorFormat::RGBA, iRenderTargetType::ToRenderBuffer, true);
+        renderer->setRenderTarget(target);
+        resources.addSearchPath(iaString(findTerrainEditorFont().parent_path().parent_path().string().c_str()));
+    }
+
+    iView view;
+    view.setClearColorActive(true);
+    view.setClearColor(iaColor4f(0.0f, 0.0f, 1.0f, 1.0f));
+    (view.*getTerrainEditorTestAccess(SkyBoxViewWindow()))(iaRectanglei(0, 0, 64, 64));
+
+    auto render = [&]() -> std::vector<int>
+    {
+        renderer->setRenderTarget(target);
+        renderer->setViewport(0, 0, 64, 64);
+        renderer->clearColorBuffer(iaColor4f(0.0f, 0.0f, 1.0f, 1.0f));
+        (view.*getTerrainEditorTestAccess(SkyBoxViewRender()))();
+        renderer->flush();
+        uint8 pixel[4] = {0, 0, 0, 0};
+        renderer->setRenderTarget(target);
+        renderer->readPixels(32, 32, 1, 1, iColorFormat::RGBA, pixel);
+        return {pixel[0], pixel[1], pixel[2]};
+    };
+
+    auto check = [&](float64 expectedSize)
+    {
+        auto scene = project.getRootScene();
+        IAUX_EXPECT_TRUE(scene != nullptr);
+        auto sky = findSky();
+        IAUX_EXPECT_TRUE(sky != nullptr);
+        if (scene == nullptr || sky == nullptr)
+        {
+            return;
+        }
+
+        IAUX_EXPECT_TRUE(scene->getSystem<iSkyBoxSystem>() != nullptr);
+        size_t skySystems = 0;
+        for (const auto &system : scene->getSystems())
+        {
+            if (system == iSkyBoxSystem::getTypeName())
+            {
+                ++skySystems;
+            }
+        }
+        IAUX_EXPECT_EQUAL(skySystems, static_cast<size_t>(1));
+        IAUX_EXPECT_NEAR(sky->getBoxSize(), expectedSize, 1e-6);
+        IAUX_EXPECT_TRUE(sky->getTexture() != nullptr);
+        if (sky->getTexture() != nullptr)
+        {
+            IAUX_EXPECT_TRUE(sky->getTexture()->getID() == resources.getResourceID("sky_test_texture"));
+        }
+
+        view.setScene(scene);
+        iEntitySystemModule::getInstance().onUpdate(true);
+        scope.frame();
+        (scene->*getTerrainEditorTestAccess(TerrainEditorTestSceneFlush()))();
+
+        if (gpu._available)
+        {
+            useCurrentContextSkyBoxShader();
+            const auto visible = render();
+            IAUX_EXPECT_TRUE(visible[0] < 30 && visible[1] > 220 && visible[2] < 30);
+            view.setSkyBoxVisible(false);
+            const auto hidden = render();
+            IAUX_EXPECT_TRUE(hidden[0] >= 95 && hidden[0] <= 110 && hidden[1] >= 95 && hidden[1] <= 110 && hidden[2] >= 95 && hidden[2] <= 110);
+            view.setSkyBoxVisible(true);
+            const auto restored = render();
+            IAUX_EXPECT_TRUE(restored[0] < 30 && restored[1] > 220 && restored[2] < 30);
+        }
+    };
+
+    IAUX_EXPECT_TRUE(view.isSkyBoxVisible());
+
+    project.load(projectFile, iProject::iMode::Edit);
+    check(120.0);
+    auto sky = findSky();
+    if (sky != nullptr)
+    {
+        sky->setBoxSize(300.0);
+    }
+    if (gpu._available)
+    {
+        resources.setAlias(resources.getResourceID("igor_shader_material_skybox"), "");
+    }
+    project.save();
+
+    project.load(projectFile, iProject::iMode::Runtime);
+    check(300.0);
+
+    project.load(projectFile, iProject::iMode::Edit);
+    check(300.0);
+    project.setMode(iProject::iMode::Runtime);
+    check(300.0);
+    project.setMode(iProject::iMode::Edit);
+    check(300.0);
+
+    project.unload();
+    if (gpu._available)
+    {
+        resources.removeSearchPath(iaString(findTerrainEditorFont().parent_path().parent_path().string().c_str()));
+        renderer->setRenderTarget();
+        renderer->destroyRenderTarget(target);
+    }
+}
