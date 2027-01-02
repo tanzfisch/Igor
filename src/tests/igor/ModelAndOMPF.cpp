@@ -326,3 +326,154 @@ IAUX_TEST(ModelAndOMPF, OBJImportLoadsMaterialLibraryAndDiffuseTexture)
         IAUX_EXPECT_TRUE(plainMaterial->getShader() == iResourceManager::getInstance().loadResource<iShader>("igor_shader_material_default"));
     }
 }
+
+
+namespace
+{
+    struct OBJTestVertex
+    {
+        iaVector3f _position;
+        iaVector3f _normal;
+        iaVector2f _texCoord;
+    };
+
+    struct OBJTestMesh
+    {
+        bool _valid = false;
+        uint32 _vertexCount = 0;
+        std::vector<OBJTestVertex> _corners;
+    };
+
+    OBJTestMesh importOBJTestMesh(const std::string &name, const std::string &data, int join = -1)
+    {
+        OBJTestMesh result;
+        const std::string path = "/tmp/" + name + ".obj";
+        {
+            std::ofstream out(path);
+            out << data;
+        }
+
+        iParameters params({{IGOR_RESOURCE_PARAM_SOURCE, iaString(path.c_str())},
+                            {IGOR_RESOURCE_PARAM_TYPE, IGOR_RESOURCE_MODEL},
+                            {IGOR_RESOURCE_PARAM_GENERATE, true},
+                            {IGOR_RESOURCE_PARAM_KEEP_MESH, true},
+                            {IGOR_RESOURCE_PARAM_CACHE_MODE, iResourceCacheMode::DontCache}});
+        if (join >= 0)
+        {
+            params.setParameter(IGOR_RESOURCE_PARAM_JOIN_VERTICES, join == 1);
+        }
+
+        iModelPtr model = iResourceManager::getInstance().loadResource<iModel>(params);
+        if (model == nullptr || !model->isValid() || model->getRootEntity() == nullptr)
+        {
+            return result;
+        }
+
+        iMeshPtr mesh = nullptr;
+        for (auto child : model->getRootEntity()->getChildren())
+        {
+            auto *component = child->getComponent<iMeshRenderComponent>();
+            if (component != nullptr && !component->getMeshReferences().empty())
+            {
+                mesh = component->getMeshReferences()[0]._mesh;
+                break;
+            }
+        }
+        if (mesh == nullptr)
+        {
+            return result;
+        }
+
+        void *indexData = nullptr;
+        void *vertexData = nullptr;
+        uint32 indexDataSize = 0;
+        uint32 vertexDataSize = 0;
+        mesh->getRawData(indexData, indexDataSize, vertexData, vertexDataSize);
+        const uint32 stride = mesh->getLayout().getStride();
+        if (indexData == nullptr || vertexData == nullptr || stride != 8 * sizeof(float32))
+        {
+            return result;
+        }
+
+        const uint32 *indices = static_cast<const uint32 *>(indexData);
+        const uint8 *vertices = static_cast<const uint8 *>(vertexData);
+        for (uint32 i = 0; i < indexDataSize / sizeof(uint32); ++i)
+        {
+            float32 v[8];
+            memcpy(v, vertices + indices[i] * stride, sizeof(v));
+            result._corners.push_back({iaVector3f(v[0], v[1], v[2]), iaVector3f(v[3], v[4], v[5]), iaVector2f(v[6], v[7])});
+        }
+        result._vertexCount = mesh->getVertexCount();
+        result._valid = true;
+        return result;
+    }
+}
+
+
+
+IAUX_TEST(ModelAndOMPF, OBJImportJoinsOnlyVerticesWithMatchingAttributes)
+{
+    iModelTestGuard guard;
+    const std::string prefix =
+        "v 0 0 0\n"
+        "v 1 0 0\n"
+        "v 0 1 0\n"
+        "v 1 1 0\n"
+        "v -1 0 0\n"
+        "v 0 -1 0\n"
+        "vt 0.0 0.25\n"
+        "vt 1.0 0.25\n"
+        "vt 0.0 0.25\n"
+        "vt 0.6 0.75\n"
+        "vn 0 0 1\n"
+        "vn 0 0 1\n"
+        "vn 0 1 0\n";
+
+    const std::string identical = prefix +
+        "f 1/1/1 2/2/1 3/3/1\n"
+        "f 2/2/2 4/4/2 3/3/2\n";
+
+    const OBJTestMesh joined = importOBJTestMesh("igor_test_obj_join_identical", identical);
+    IAUX_EXPECT_TRUE(joined._valid);
+    IAUX_EXPECT_EQUAL(joined._vertexCount, static_cast<uint32>(4));
+    IAUX_EXPECT_EQUAL(joined._corners.size(), static_cast<size_t>(6));
+
+    const OBJTestMesh separate = importOBJTestMesh("igor_test_obj_join_disabled", identical, 0);
+    IAUX_EXPECT_TRUE(separate._valid);
+    IAUX_EXPECT_EQUAL(separate._vertexCount, static_cast<uint32>(6));
+
+    const std::string uvSeam = prefix +
+        "f 1/1/1 2/2/1 3/3/1\n"
+        "f 1/4/1 2/2/1 5/3/1\n";
+    const OBJTestMesh uv = importOBJTestMesh("igor_test_obj_join_uv", uvSeam, 1);
+    IAUX_EXPECT_TRUE(uv._valid);
+    IAUX_EXPECT_EQUAL(uv._vertexCount, static_cast<uint32>(5));
+    if (uv._corners.size() == 6)
+    {
+        IAUX_EXPECT_NEAR(uv._corners[0]._texCoord._x, 0.0f, 1e-6);
+        IAUX_EXPECT_NEAR(uv._corners[3]._texCoord._x, 0.6f, 1e-6);
+        IAUX_EXPECT_TRUE(uv._corners[0]._texCoord != uv._corners[3]._texCoord);
+    }
+    else
+    {
+        IAUX_EXPECT_EQUAL(uv._corners.size(), static_cast<size_t>(6));
+    }
+
+    const std::string hardEdge = prefix +
+        "f 1/1/1 2/2/1 3/3/1\n"
+        "f 1/1/3 2/2/3 6/4/3\n";
+    const OBJTestMesh hard = importOBJTestMesh("igor_test_obj_join_normals", hardEdge, 1);
+    IAUX_EXPECT_TRUE(hard._valid);
+    IAUX_EXPECT_EQUAL(hard._vertexCount, static_cast<uint32>(6));
+    if (hard._corners.size() == 6)
+    {
+        IAUX_EXPECT_NEAR(hard._corners[0]._normal._z, 1.0f, 1e-6);
+        IAUX_EXPECT_NEAR(hard._corners[1]._normal._z, 1.0f, 1e-6);
+        IAUX_EXPECT_NEAR(hard._corners[3]._normal._y, 1.0f, 1e-6);
+        IAUX_EXPECT_NEAR(hard._corners[4]._normal._y, 1.0f, 1e-6);
+    }
+    else
+    {
+        IAUX_EXPECT_EQUAL(hard._corners.size(), static_cast<size_t>(6));
+    }
+}

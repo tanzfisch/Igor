@@ -128,25 +128,17 @@ namespace igor
 			// asuming poly is a triangle fan
 			for (uint32 j = 0; j < polygon._vertexes.size() - 2; j++)
 			{
-				uint32 a = meshBuilder.addVertex(_vertexes[polygon._vertexes[0]._v]);
-				uint32 b = meshBuilder.addVertex(_vertexes[polygon._vertexes[j + 1]._v]);
-				uint32 c = meshBuilder.addVertex(_vertexes[polygon._vertexes[j + 2]._v]);
-
-				if (hasNormals)
+				uint32 indices[3];
+				const uint32 corners[3] = {0, j + 1, j + 2};
+				for (uint32 k = 0; k < 3; ++k)
 				{
-					meshBuilder.setNormal(a, _normals[polygon._vertexes[0]._vn]);
-					meshBuilder.setNormal(b, _normals[polygon._vertexes[j + 1]._vn]);
-					meshBuilder.setNormal(c, _normals[polygon._vertexes[j + 2]._vn]);
+					const OBJVertex &corner = polygon._vertexes[corners[k]];
+					indices[k] = meshBuilder.addVertex(_vertexes[corner._v],
+													   hasTexCoord ? &_texcoord[corner._t] : nullptr,
+													   hasNormals ? &_normals[corner._vn] : nullptr);
 				}
 
-				if (hasTexCoord)
-				{
-					meshBuilder.setTexCoord(a, _texcoord[polygon._vertexes[0]._t], 0);
-					meshBuilder.setTexCoord(b, _texcoord[polygon._vertexes[j + 1]._t], 0);
-					meshBuilder.setTexCoord(c, _texcoord[polygon._vertexes[j + 2]._t], 0);
-				}
-
-				meshBuilder.addTriangle(a, b, c);
+				meshBuilder.addTriangle(indices[0], indices[1], indices[2]);
 			}
 		}
 	}

@@ -32,6 +32,7 @@ namespace igor
         _texCoords.clear();
         _triangles.clear();
         _indexMap.clear();
+        _attributeIndexMap.clear();
         _matrix.identity();
     }
 
@@ -134,6 +135,86 @@ namespace igor
         if(hasNormals())
         {
             setNormal(result, iaVector3f(0,0,0));
+        }
+
+        return result;
+    }
+
+    uint32 iMeshBuilder::addVertex(const iaVector3f &vertex, const iaVector2f *texCoord, const iaVector3f *normal)
+    {
+        if (texCoord == nullptr && normal == nullptr)
+        {
+            return addVertex(vertex);
+        }
+
+        const iaVector3f transformed = _matrix * vertex;
+
+        if (_joinVertexes)
+        {
+            auto matches = [&](uint32 index)
+            {
+                if (texCoord != nullptr)
+                {
+                    auto tex = _texCoords.find(0);
+                    if (tex == _texCoords.end() || index >= tex->second.size() || tex->second[index] != *texCoord)
+                    {
+                        return false;
+                    }
+                }
+                if (normal != nullptr)
+                {
+                    if (index >= _normals.size() || _normals[index] != *normal)
+                    {
+                        return false;
+                    }
+                }
+                return true;
+            };
+
+            auto first = _indexMap.find(transformed);
+            if (first != _indexMap.end() && matches(first->second))
+            {
+                return first->second;
+            }
+
+            auto variants = _attributeIndexMap.find(transformed);
+            if (variants != _attributeIndexMap.end())
+            {
+                for (uint32 index : variants->second)
+                {
+                    if (matches(index))
+                    {
+                        return index;
+                    }
+                }
+            }
+        }
+
+        con_assert(transformed._x > -1000000 && transformed._x < 1000000, "out of bounds");
+        con_assert(transformed._y > -1000000 && transformed._y < 1000000, "out of bounds");
+        con_assert(transformed._z > -1000000 && transformed._z < 1000000, "out of bounds");
+
+        _vertexes.push_back(transformed);
+        const uint32 result = static_cast<uint32>(_vertexes.size()) - 1;
+
+        if (_joinVertexes)
+        {
+            _indexMap.emplace(transformed, result);
+            _attributeIndexMap[transformed].push_back(result);
+        }
+
+        if (normal != nullptr)
+        {
+            setNormal(result, *normal);
+        }
+        else if (hasNormals())
+        {
+            setNormal(result, iaVector3f(0, 0, 0));
+        }
+
+        if (texCoord != nullptr)
+        {
+            setTexCoord(result, *texCoord, 0);
         }
 
         return result;
