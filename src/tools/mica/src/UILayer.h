@@ -194,6 +194,10 @@ private:
      */
     void onToggleMaterials();
 
+    /*! updates the view menu to match the visibility of the materials panel
+     */
+    void onSyncMaterials();
+
     /*! handles closing the create project dialog
 
     \param dialog the calling widget

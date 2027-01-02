@@ -177,6 +177,10 @@ namespace igor
          */
         bool isChecked() const;
 
+        /*! \returns true if the checked state is displayed as a check box in front of the text
+         */
+        virtual bool hasCheckBox() const;
+
         /*! set button border style
 
         \param borderStyle the style to set
