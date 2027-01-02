@@ -62,6 +62,8 @@ Changelog                           {#changelog}
 - #528 seafloor tint distance independent of water color absorption
 - #528 water sky reflection color and skybox reflections
 - #527 added dockable materials panel to mica with drag and drop material assignment
+- #529 line text edit supports selection, word navigation, scrolling, clipboard and undo/redo
+- #529 line text edit supports maximum length, password masking, input filters and unicode typing
 - #534 fix sky box clipping by camera near and far clip planes
 
 0.46.0
