@@ -38,6 +38,7 @@ IGOR_EVENT_DEFINITION_NO_ARGS(SaveProject);
 IGOR_EVENT_DEFINITION_NO_ARGS(CloseProject);
 IGOR_EVENT_DEFINITION_NO_ARGS(OpenSettings);
 IGOR_EVENT_DEFINITION_NO_ARGS(ToggleMaterials);
+IGOR_EVENT_DEFINITION_NO_ARGS(SyncMaterials);
 
 /*! main dialog
  */
@@ -76,6 +77,10 @@ public:
      */
     ToggleMaterialsEvent &getToggleMaterialsEvent();
 
+    /*! \returns event requesting the current visibility of the materials panel
+     */
+    SyncMaterialsEvent &getSyncMaterialsEvent();
+
     /*! sets whether the materials panel is open
 
     \param open true if the materials panel is open
@@ -86,6 +91,14 @@ private:
     /*! event to show or hide the materials panel
      */
     ToggleMaterialsEvent _toggleMaterials;
+
+    /*! event requesting the current visibility of the materials panel
+     */
+    SyncMaterialsEvent _syncMaterials;
+
+    /*! checkable materials entry of the view menu
+     */
+    iWidgetButtonPtr _materialsMenuItem = nullptr;
 
     /*! true if the materials panel is open
      */
