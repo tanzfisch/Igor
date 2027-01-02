@@ -30,6 +30,9 @@
 #define USERCONTROL_COMPONENT_SKYBOX_H
 
 #include "UserControlComponent.h"
+#include "WidgetSkyBoxPreview.h"
+
+#include <igor/ui/user_controls/iUserControlTexture.h>
 
 /*! property editor for iSkyBoxComponent
  */
@@ -61,19 +64,37 @@ public:
     void onUpdateComponent() override;
 
 private:
-    /*! skybox texture resource id or alias
+    /*! skybox texture chooser
      */
-    iWidgetLineTextEditPtr _texture = nullptr;
+    iUserControlTexturePtr _texture = nullptr;
+
+    /*! removes the skybox texture
+     */
+    iWidgetButtonPtr _clearTexture = nullptr;
 
     /*! box size editor
      */
     iWidgetLineTextEditPtr _boxSize = nullptr;
 
+    /*! skybox preview
+     */
+    WidgetSkyBoxPreview *_preview = nullptr;
+
     /*! called when any value changes
+
+    \param source the widget that changed
      */
     void onValueChanged(iWidgetPtr source);
 
+    /*! removes the texture from the skybox
+
+    \param source the clear button
+     */
+    void onClearTexture(iWidgetPtr source);
+
     /*! called when component is destroyed
+
+    \param entity the entity to destroy the component from
      */
     void onDestroyComponent(iEntityPtr entity) override;
 };

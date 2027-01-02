@@ -91,6 +91,16 @@ namespace igor
          */
         bool isBoundingBoxVisible() const;
 
+        /*! defines if sky boxes are drawn or not
+
+        \param skyBox if true sky boxes are drawn
+        */
+        void setSkyBoxVisible(bool skyBox = true);
+
+        /*! \returns true if sky boxes are shown
+         */
+        bool isSkyBoxVisible() const;
+
         /*! defines if the octree is shown or not
 
         \param octree if true octree is shown
@@ -113,18 +123,41 @@ namespace igor
          */
         iFrustumd _frustum;
 
+        /*! data for rendering one instancing buffer
+         */
         struct iInstaningPackage
         {
+            /*! buffer containing the instances
+             */
             iInstancingBufferPtr _buffer = nullptr;
+
+            /*! material used to render the instances
+             */
             iMaterialPtr _material = nullptr; // TODO needs to be part of the buffer so individual instances can have different colors etc
         };
 
+        /*! data for rendering one mesh
+         */
         struct iRegularPackage
         {
+            /*! mesh to render
+             */
             iMeshPtr _mesh;
+
+            /*! world matrix of the mesh
+             */
             iaMatrixd _matrix;
+
+            /*! material used to render the mesh
+             */
             iMaterialPtr _material;
 
+            /*! creates a render package
+
+            \param mesh the mesh to render
+            \param matrix the world matrix of the mesh
+            \param material the material used to render the mesh
+             */
             iRegularPackage(iMeshPtr mesh, const iaMatrixd &matrix, iMaterialPtr material)
             : _mesh(mesh), _matrix(matrix), _material(material)
             {
@@ -156,6 +189,10 @@ namespace igor
         /*! flag if bounding boxes are drawn
          */
         bool _showBoundingBoxes = false;
+
+        /*! flag if sky boxes are drawn
+         */
+        bool _showSkyBoxes = true;
 
         /*! flag if octree is drawn
          */

@@ -84,6 +84,14 @@ namespace igor
         /*! init cache
          */
         iThumbnailCache();
+
+        /*! true once the background thumbnail task was started
+         */
+        bool _thumbnailTaskStarted = false;
+
+        /*! starts the background thumbnail task if an application and task manager exist
+         */
+        void startThumbnailTask();
     };
 
 }

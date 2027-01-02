@@ -82,6 +82,16 @@ namespace igor
         return _renderEngine.isOctreeVisible();
     }
 
+    void iView::setSkyBoxVisible(bool skyBox)
+    {
+        _renderEngine.setSkyBoxVisible(skyBox);
+    }
+
+    bool iView::isSkyBoxVisible() const
+    {
+        return _renderEngine.isSkyBoxVisible();
+    }
+
     void iView::setName(const iaString &name)
     {
         _name = name;

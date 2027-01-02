@@ -280,6 +280,16 @@ namespace igor
          */
         bool isOctreeVisible() const;
 
+        /*! defines if the sky boxes of the scene are shown in this view
+
+        \param skyBox if true sky boxes are shown
+        */
+        void setSkyBoxVisible(bool skyBox = true);
+
+        /*! \returns true if sky boxes are shown in this view
+         */
+        bool isSkyBoxVisible() const;
+
         /*! unprojects screen position to object space
 
         \param screenpos screen position in pixels (vertical origin is at top of window)
@@ -302,6 +312,12 @@ namespace igor
         */
         iaVector3d unProject(const iaVector3d &screenpos, const iaMatrixd &cameraMatrix);
 
+        /*! unprojects screen position to object space
+
+        \param screenpos screen position in pixels (vertical origin is at top of window)
+        \param camera the camera entity
+        \returns unprojected position in object space
+         */
         iaVector3d unProject(const iaVector3d &screenpos, iEntityPtr camera);
 
         /*! project world position to screen coordinates
