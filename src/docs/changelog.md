@@ -49,6 +49,8 @@ Changelog                           {#changelog}
 - #517 water absorption uses vertical depth with a blend setting for view-ray depth
 - #517 tunable water fresnel bias and power in mica and prefabs
 - #517 fixed pale shoreline rim and shallow water tint over sand
+- #504 underwater view with underwater fog and water surface seen from below
+- #504 underwater fog distance setting in mica and prefabs
 
 0.46.0
 ------
