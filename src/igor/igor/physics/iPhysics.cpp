@@ -145,6 +145,8 @@ namespace igor
 
     iPhysics::~iPhysics()
     {
+        std::lock_guard<std::recursive_mutex> queryLock(_queryMutex);
+
         stop();
 
         if (!_bodies.empty())
@@ -505,6 +507,8 @@ namespace igor
 
     void iPhysics::onUpdate()
     {
+        std::lock_guard<std::recursive_mutex> queryLock(_queryMutex);
+
         if (!_running ||
             (_bodies.empty() && _collisions.empty()))
         {
@@ -642,6 +646,8 @@ namespace igor
 
     iPhysicsBody *iPhysics::createBody(iPhysicsCollision *collisionVolume)
     {
+        std::lock_guard<std::recursive_mutex> queryLock(_queryMutex);
+
         con_assert(collisionVolume != nullptr, "zero pointer");
         con_assert(collisionVolume->_collision != nullptr, "zero pointer");
 
@@ -751,6 +757,8 @@ namespace igor
 
     void iPhysics::bindEntity(iPhysicsBody *body, iEntityPtr entity, bool sync)
     {
+        std::lock_guard<std::recursive_mutex> queryLock(_queryMutex);
+
         con_assert(body != nullptr && entity != nullptr, "zero pointer");
 
         if (body != nullptr && entity != nullptr && entity->getScene() != nullptr)
@@ -820,6 +828,8 @@ namespace igor
 
     void iPhysics::destroyBody(iPhysicsBody *body)
     {
+        std::lock_guard<std::recursive_mutex> queryLock(_queryMutex);
+
         con_assert(body != nullptr, "zero pointer");
 
         if (body != nullptr)
@@ -1153,6 +1163,190 @@ namespace igor
         return result;
     }
 
+    uint64 iPhysics::getCollisionCount()
+    {
+        _collisionsListMutex.lock();
+        const uint64 count = _collisions.size();
+        _collisionsListMutex.unlock();
+
+        return count;
+    }
+
+    static void appendKeyValue(std::string &key, const void *data, size_t size)
+    {
+        key.append(static_cast<const char *>(data), size);
+    }
+
+    static void appendKeyOffset(std::string &key, const iaMatrixd &offset)
+    {
+        appendKeyValue(key, offset.getData(), sizeof(float64) * 16);
+    }
+
+    std::string iPhysics::makeSharedCollisionKey(const iPhysicsCollisionConfig *collisionConfig, uint64 worldID)
+    {
+        std::string key;
+        appendKeyValue(key, &worldID, sizeof(worldID));
+
+        for (const auto &box : collisionConfig->_boxes)
+        {
+            key += 'b';
+            appendKeyValue(key, &box._width, sizeof(box._width));
+            appendKeyValue(key, &box._height, sizeof(box._height));
+            appendKeyValue(key, &box._depth, sizeof(box._depth));
+            appendKeyOffset(key, box._offset);
+        }
+
+        for (const auto &sphere : collisionConfig->_spheres)
+        {
+            key += 's';
+            appendKeyValue(key, &sphere._radius, sizeof(sphere._radius));
+            appendKeyOffset(key, sphere._offset);
+        }
+
+        for (const auto &cone : collisionConfig->_cones)
+        {
+            key += 'o';
+            appendKeyValue(key, &cone._radius, sizeof(cone._radius));
+            appendKeyValue(key, &cone._height, sizeof(cone._height));
+            appendKeyOffset(key, cone._offset);
+        }
+
+        for (const auto &capsule : collisionConfig->_capsules)
+        {
+            key += 'a';
+            appendKeyValue(key, &capsule._radius0, sizeof(capsule._radius0));
+            appendKeyValue(key, &capsule._radius1, sizeof(capsule._radius1));
+            appendKeyValue(key, &capsule._height, sizeof(capsule._height));
+            appendKeyOffset(key, capsule._offset);
+        }
+
+        for (const auto &cylinder : collisionConfig->_cylinders)
+        {
+            key += 'y';
+            appendKeyValue(key, &cylinder._radius0, sizeof(cylinder._radius0));
+            appendKeyValue(key, &cylinder._radius1, sizeof(cylinder._radius1));
+            appendKeyValue(key, &cylinder._height, sizeof(cylinder._height));
+            appendKeyOffset(key, cylinder._offset);
+        }
+
+        for (const auto &mesh : collisionConfig->_meshs)
+        {
+            key += 'm';
+            const iMesh *meshPtr = mesh._mesh.get();
+            appendKeyValue(key, &meshPtr, sizeof(meshPtr));
+            appendKeyValue(key, &mesh._faceAttribute, sizeof(mesh._faceAttribute));
+            appendKeyOffset(key, mesh._offset);
+        }
+
+        return key;
+    }
+
+    iPhysicsCollision *iPhysics::acquireSharedCollision(const iPhysicsCollisionConfig *collisionConfig, uint64 worldID)
+    {
+        std::lock_guard<std::recursive_mutex> queryLock(_queryMutex);
+
+        con_assert(collisionConfig != nullptr, "zero pointer");
+
+        if (collisionConfig == nullptr)
+        {
+            return nullptr;
+        }
+
+        const std::string key = makeSharedCollisionKey(collisionConfig, worldID);
+        auto shared = _sharedCollisions.find(key);
+        if (shared != _sharedCollisions.end())
+        {
+            _sharedCollisionRefs[shared->second].second++;
+            return getCollision(shared->second);
+        }
+
+        std::vector<iPhysicsCollision *> collisions;
+
+        for (auto box : collisionConfig->_boxes)
+        {
+            collisions.push_back(createBox(box._width, box._height, box._depth, box._offset, worldID));
+        }
+
+        for (auto sphere : collisionConfig->_spheres)
+        {
+            collisions.push_back(createSphere(sphere._radius, sphere._offset, worldID));
+        }
+
+        for (auto cone : collisionConfig->_cones)
+        {
+            collisions.push_back(createCone(cone._radius, cone._height, cone._offset, worldID));
+        }
+
+        for (auto capsule : collisionConfig->_capsules)
+        {
+            collisions.push_back(createCapsule(capsule._radius0, capsule._radius1, capsule._height, capsule._offset, worldID));
+        }
+
+        for (auto cylinder : collisionConfig->_cylinders)
+        {
+            collisions.push_back(createCylinder(cylinder._radius0, cylinder._radius1, cylinder._height, cylinder._offset, worldID));
+        }
+
+        for (auto mesh : collisionConfig->_meshs)
+        {
+            iPhysicsCollision *collision = createMesh(mesh._mesh, mesh._faceAttribute, mesh._offset, worldID);
+            if (collision != nullptr)
+            {
+                collisions.push_back(collision);
+            }
+        }
+
+        if (collisions.empty())
+        {
+            con_err("no collision objects defined");
+            return nullptr;
+        }
+
+        iPhysicsCollision *result = collisions[0];
+        if (collisions.size() > 1)
+        {
+            result = createCompound(collisions, worldID);
+
+            for (auto subCollision : collisions)
+            {
+                destroyCollision(subCollision);
+            }
+        }
+
+        _sharedCollisions[key] = result->getID();
+        _sharedCollisionRefs[result->getID()] = std::make_pair(key, 1u);
+
+        for (const auto &mesh : collisionConfig->_meshs)
+        {
+            _sharedCollisionMeshes[result->getID()].push_back(mesh._mesh);
+        }
+
+        return result;
+    }
+
+    void iPhysics::releaseSharedCollision(uint64 collisionID)
+    {
+        std::lock_guard<std::recursive_mutex> queryLock(_queryMutex);
+
+        auto ref = _sharedCollisionRefs.find(collisionID);
+        if (ref == _sharedCollisionRefs.end())
+        {
+            return;
+        }
+
+        if (ref->second.second > 1)
+        {
+            ref->second.second--;
+            return;
+        }
+
+        _sharedCollisions.erase(ref->second.first);
+        _sharedCollisionRefs.erase(ref);
+        _sharedCollisionMeshes.erase(collisionID);
+
+        destroyCollision(collisionID);
+    }
+
     iPhysicsCollision *iPhysics::getCollision(uint64 collisionID)
     {
         iPhysicsCollision *result;
@@ -1169,6 +1363,8 @@ namespace igor
 
     void iPhysics::updateMatrix(void *newtonBody, const iaMatrixd &matrix)
     {
+        std::lock_guard<std::recursive_mutex> queryLock(_queryMutex);
+
         NewtonBodySetMatrix(static_cast<const NewtonBody *>(newtonBody), matrix.getData());
     }
 

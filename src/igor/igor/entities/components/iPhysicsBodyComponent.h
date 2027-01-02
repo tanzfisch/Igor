@@ -283,6 +283,10 @@ namespace igor
          */
         iPhysicsBodyID _bodyID = iPhysicsBody::INVALID_PHYSICSBODY_ID;
 
+        /*! shared collision ID this component holds a reference to
+         */
+        uint64 _sharedCollisionID = iPhysicsCollision::INVALID_PHYSICSCOLLISION_ID;
+
         /*! async prepare collision task ID
          */
         iTaskID _prepareCollisionTask = iTask::INVALID_TASK_ID;

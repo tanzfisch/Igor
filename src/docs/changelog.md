@@ -4,6 +4,7 @@ Changelog                           {#changelog}
 0.47.0
 ------
 
+- #519 added emitter select box to particle system properties in mica and generic entity dragging from the outliner
 - #460 mica splash screen
 - added special handling of const char* in iAny forcing it to convert to iaString
 - replaced long time ago depricated texture2D in all shaders
@@ -49,6 +50,10 @@ Changelog                           {#changelog}
 - #517 water absorption uses vertical depth with a blend setting for view-ray depth
 - #517 tunable water fresnel bias and power in mica and prefabs
 - #517 fixed pale shoreline rim and shallow water tint over sand
+- #510 physics raycast queries returning closest or all hits with entity filters
+- #510 physics shape cast queries for spheres, capsules and boxes
+- #508 shared colliders for physics bodies with identical shapes
+- #508 compound sub collisions are released after the compound is built
 - #504 underwater view with underwater fog and water surface seen from below
 - #504 underwater fog distance setting in mica and prefabs
 

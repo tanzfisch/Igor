@@ -757,6 +757,34 @@ namespace igor
         iaString text = widget->getSelectedValue();
         const iaRectanglef textRect(rect._x + static_cast<int32>((static_cast<float32>(rect._height) - getFontSize()) * 0.5f),
                                     rect._y + static_cast<int32>((static_cast<float32>(rect._height) - getFontSize()) * 0.5f) + 1, 0, 0);
+        if (widget->isElidingText() && _font != nullptr)
+        {
+            const float32 available = buttonRect._x - textRect._x - 2.0f * iWidget::getScale();
+            if (_font->measureWidth(text, getFontSize()) > available)
+            {
+                const iaString full = text;
+                const iaString ellipsis("...");
+                text = iaString();
+                if (_font->measureWidth(ellipsis, getFontSize()) <= available)
+                {
+                    int32 low = 0;
+                    int32 high = static_cast<int32>(full.getLength()) - 1;
+                    while (low < high)
+                    {
+                        const int32 mid = (low + high + 1) / 2;
+                        if (_font->measureWidth(full.getSubString(0, mid) + ellipsis, getFontSize()) <= available)
+                        {
+                            low = mid;
+                        }
+                        else
+                        {
+                            high = mid - 1;
+                        }
+                    }
+                    text = full.getSubString(0, low) + ellipsis;
+                }
+            }
+        }
         drawText(textRect, text, 0);
 
         DRAW_DEBUG_OUTPUT(rect, widget->getID(), state);

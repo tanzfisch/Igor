@@ -152,59 +152,10 @@ namespace igor
             return;
         }
 
-        iPhysicsCollision *resultingCollision = nullptr;
-        std::vector<iPhysicsCollision *> collisions;
-
-        for (auto box : _boxes)
+        iPhysicsCollision *resultingCollision = iPhysics::getInstance().acquireSharedCollision(this, worldID);
+        if (resultingCollision != nullptr)
         {
-            collisions.push_back(iPhysics::getInstance().createBox(box._width, box._height, box._depth, box._offset, worldID));
-        }
-
-        for (auto sphere : _spheres)
-        {
-            collisions.push_back(iPhysics::getInstance().createSphere(sphere._radius, sphere._offset, worldID));
-        }
-
-        for (auto cone : _cones)
-        {
-            collisions.push_back(iPhysics::getInstance().createCone(cone._radius, cone._height, cone._offset, worldID));
-        }
-
-        for (auto capsule : _capsules)
-        {
-            collisions.push_back(iPhysics::getInstance().createCapsule(capsule._radius0, capsule._radius1, capsule._height, capsule._offset, worldID));
-        }
-
-        for (auto cylinder : _cylinders)
-        {
-            collisions.push_back(iPhysics::getInstance().createCylinder(cylinder._radius0, cylinder._radius1, cylinder._height, cylinder._offset, worldID));
-        }
-
-        for (auto mesh : _meshs)
-        {
-            iPhysicsCollision *collision = iPhysics::getInstance().createMesh(mesh._mesh, mesh._faceAttribute, mesh._offset, worldID);
-            if (collision != nullptr)
-            {
-                collisions.push_back(collision);
-            }
-        }
-
-        if (collisions.size() > 0)
-        {
-            if (collisions.size() > 1)
-            {
-                resultingCollision = iPhysics::getInstance().createCompound(collisions, worldID);
-            }
-            else
-            {
-                resultingCollision = collisions[0];
-            }
-
             _collisionID = resultingCollision->getID();
-        }
-        else
-        {
-            con_err("no collision objects defined");
         }
 
         _finalized = true;
