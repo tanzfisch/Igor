@@ -53,8 +53,9 @@ namespace
     {
         const std::filesystem::path projectFolder = std::filesystem::temp_directory_path() / name;
         std::filesystem::remove_all(projectFolder);
-        std::filesystem::copy("/tmp/igor-save/examples/01_scripting", projectFolder, std::filesystem::copy_options::recursive);
-        std::filesystem::copy_file("/tmp/igor-save/build/data/materials/default.mat", projectFolder / "default.mat");
+        const std::filesystem::path repoRoot = std::filesystem::path(__FILE__).parent_path().parent_path().parent_path().parent_path();
+        std::filesystem::copy(repoRoot / "examples/01_scripting", projectFolder, std::filesystem::copy_options::recursive);
+        std::filesystem::copy_file(repoRoot / "src/igor/data/materials/default.mat", projectFolder / "default.mat");
 
         std::ifstream dictionaryIn(projectFolder / "resource_dictionary.json");
         std::stringstream buffer;
