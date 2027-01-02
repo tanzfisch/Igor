@@ -1868,6 +1868,22 @@ namespace
         }
     };
 
+    void useCurrentContextSkyBoxShader()
+    {
+        auto &resources = iResourceManager::getInstance();
+        auto previous = resources.getResourceID("igor_shader_material_skybox");
+        if (previous.isValid())
+        {
+            resources.setAlias(previous, "");
+            if (resources.getResourceID("igor_shader_material_skybox").isValid())
+            {
+                resources.removeFromDictionary(previous);
+            }
+        }
+        const auto data = findTerrainEditorFont().parent_path().parent_path();
+        resources.addToDictionary(iaString((data / "shaders" / "skybox.shader").string().c_str()), "igor_shader_material_skybox");
+    }
+
     WidgetSkyBoxPreview *findSkyBoxPreview(iWidgetPtr widget)
     {
         if (auto *preview = dynamic_cast<WidgetSkyBoxPreview *>(widget))
@@ -2013,12 +2029,7 @@ IAUX_TEST(SkyBoxControlTests, PreviewRendersAllFacesFromInsideAndFollowsMouseDra
     auto &resources = iResourceManager::getInstance();
     scope.ensure<iRenderer>();
 
-    const bool addedShader = resources.getResourceID("igor_shader_material_skybox") == iResourceID::getInvalid();
-    if (addedShader)
-    {
-        const auto data = findTerrainEditorFont().parent_path().parent_path();
-        resources.addToDictionary(iaString((data / "shaders" / "skybox.shader").string().c_str()), "igor_shader_material_skybox");
-    }
+    useCurrentContextSkyBoxShader();
 
     auto *sky = scope._entity->addComponent(new iSkyBoxComponent());
     (scope._scene->*getTerrainEditorTestAccess(TerrainEditorTestSceneFlush()))();
@@ -2346,6 +2357,7 @@ IAUX_TEST(SkyBoxControlTests, ProjectRoundTripRendersSkyBoxInEditAndRuntimeMode)
 
         if (gpu._available)
         {
+            useCurrentContextSkyBoxShader();
             const auto visible = render();
             IAUX_EXPECT_TRUE(visible[0] < 30 && visible[1] > 220 && visible[2] < 30);
             view.setSkyBoxVisible(false);
@@ -2365,6 +2377,10 @@ IAUX_TEST(SkyBoxControlTests, ProjectRoundTripRendersSkyBoxInEditAndRuntimeMode)
     if (sky != nullptr)
     {
         sky->setBoxSize(300.0);
+    }
+    if (gpu._available)
+    {
+        resources.setAlias(resources.getResourceID("igor_shader_material_skybox"), "");
     }
     project.save();
 
