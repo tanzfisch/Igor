@@ -89,9 +89,11 @@ private:
      */
     iDialogPtr _dockAnchor = nullptr;
 
-    /*! scene whose selection change event the editor listens to
-     */
-    iEntityScenePtr _selectionScene = nullptr;
+    /*! id of the scene whose selection change event the editor listens to
+
+    The scene is owned by the entity system and may be destroyed before the project unloaded event.
+    */
+    iEntitySceneID _selectionSceneID = iEntitySceneID::getInvalid();
 
     /*! target scene id
      */
@@ -290,6 +292,10 @@ eturns parsed generator settings
      */
     void onProjectUnloaded();
 
+
+    /*! removes the selection listener if the scene still exists and forgets the scene
+     */
+    void stopListeningToSelection();
 
     /*! called when a project was loaded, to follow the entity selection
      */

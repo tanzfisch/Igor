@@ -535,6 +535,8 @@ VoxelTerrainEditor::VoxelTerrainEditor()
 
 VoxelTerrainEditor::~VoxelTerrainEditor()
 {
+    stopListeningToSelection();
+
     if (iProject::isInstantiated())
     {
         iProject::getInstance().getProjectUnloadedEvent().remove(
@@ -1450,11 +1452,29 @@ void VoxelTerrainEditor::close()
 
 void VoxelTerrainEditor::onProjectLoaded(const iaString &projectfile)
 {
-    _selectionScene = iProject::getInstance().getRootScene();
-    if (_selectionScene != nullptr)
+    stopListeningToSelection();
+
+    iEntityScenePtr scene = iProject::getInstance().getRootScene();
+    if (scene != nullptr)
     {
-        _selectionScene->getEntitySelectionChangeEvent().add(iEntitySelectionChangeDelegate(this, &VoxelTerrainEditor::onSelectionChanged));
+        _selectionSceneID = scene->getID();
+        scene->getEntitySelectionChangeEvent().add(iEntitySelectionChangeDelegate(this, &VoxelTerrainEditor::onSelectionChanged));
     }
+}
+
+void VoxelTerrainEditor::stopListeningToSelection()
+{
+    if (_selectionSceneID.isValid() &&
+        iEntitySystemModule::isInstantiated())
+    {
+        iEntityScenePtr scene = iEntitySystemModule::getInstance().getScene(_selectionSceneID);
+        if (scene != nullptr)
+        {
+            scene->getEntitySelectionChangeEvent().remove(iEntitySelectionChangeDelegate(this, &VoxelTerrainEditor::onSelectionChanged));
+        }
+    }
+
+    _selectionSceneID = iEntitySceneID::getInvalid();
 }
 
 void VoxelTerrainEditor::onSelectionChanged(const iEntitySceneID &sceneID, const std::vector<iEntityID> &entities)
@@ -1488,11 +1508,7 @@ void VoxelTerrainEditor::onSelectionChanged(const iEntitySceneID &sceneID, const
 
 void VoxelTerrainEditor::onProjectUnloaded()
 {
-    if (_selectionScene != nullptr)
-    {
-        _selectionScene->getEntitySelectionChangeEvent().remove(iEntitySelectionChangeDelegate(this, &VoxelTerrainEditor::onSelectionChanged));
-        _selectionScene = nullptr;
-    }
+    stopListeningToSelection();
 
     _sceneID = iEntitySceneID::getInvalid();
     _entityID = iEntityID::getInvalid();
