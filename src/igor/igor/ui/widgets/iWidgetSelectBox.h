@@ -109,6 +109,17 @@ namespace igor
         */
         iWidgetState getButtonState() const;
 
+        /*! sets whether the closed select box shortens text that does not fit
+
+        shortened text ends with "..."; the drop down list still shows the full text
+        \param elide true to shorten text that does not fit
+        */
+        void setElideText(bool elide);
+
+        /*! \returns true if the closed select box shortens text that does not fit
+        */
+        bool isElidingText() const;
+
         /*! \returns event triggered right before the drop down list opens
 
         the event can be used to refresh the entries before they are shown
@@ -116,6 +127,10 @@ namespace igor
         iChangeEvent &getOpenEvent();
 
     private:
+        /*! true if the closed select box shortens text that does not fit
+        */
+        bool _elideText = false;
+
         /*! triggered right before the drop down list opens
          */
         iChangeEvent _open;

@@ -221,6 +221,16 @@ namespace igor
         return _buttonState;
     }
 
+    void iWidgetSelectBox::setElideText(bool elide)
+    {
+        _elideText = elide;
+    }
+
+    bool iWidgetSelectBox::isElidingText() const
+    {
+        return _elideText;
+    }
+
     iChangeEvent &iWidgetSelectBox::getOpenEvent()
     {
         return _open;

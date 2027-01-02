@@ -871,6 +871,7 @@ namespace
 
     struct EmitterTestFixture : public OutlinerCreateTestFixture
     {
+        iResourceManagerLoadMode _previousLoadMode = iResourceManager::isInstantiated() ? iResourceManager::getInstance().getLoadMode() : iResourceManagerLoadMode::Synchronized;
         iWidgetThemePtr _previousTheme;
         iDialog *_dialog = nullptr;
         UserControlComponentParticleSystem *_control = nullptr;
@@ -899,10 +900,6 @@ namespace
                     auto prefab = rootChild->getComponent<iPrefabComponent>();
                     if (prefab != nullptr)
                     {
-                        if (rootChild->getChildren().empty())
-                        {
-                            iEntitySystemModule::getInstance().insert(prefab->getPrefab(), rootChild);
-                        }
                         _parent = rootChild;
                     }
                 }
@@ -947,6 +944,7 @@ namespace
             delete _dialog;
             (iWidgetManager::getInstance().*getOutlinerTestAccess(OutlinerTestFlushDeleteQueue()))();
             iWidgetManager::getInstance().setTheme(_previousTheme);
+            iResourceManager::getInstance().setLoadMode(_previousLoadMode);
         }
 
         void frame()

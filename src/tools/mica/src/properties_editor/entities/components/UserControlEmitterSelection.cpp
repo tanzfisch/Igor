@@ -111,6 +111,7 @@ UserControlEmitterSelection::UserControlEmitterSelection(const iEntitySceneID &s
 
     _selectBox = new WidgetEmitterSelectBox(this, layout);
     _selectBox->setHorizontalAlignment(iHorizontalAlignment::Stretch);
+    _selectBox->setElideText(true);
     _selectBox->getOpenEvent().add(iChangeDelegate(this, &UserControlEmitterSelection::onSelectBoxOpen));
     _selectBox->getChangeEvent().add(iChangeDelegate(this, &UserControlEmitterSelection::onSelectionChanged));
 
@@ -208,7 +209,7 @@ void UserControlEmitterSelection::refreshEmitters()
 
     const auto iter = std::find(_ids.begin(), _ids.end(), current);
     _selectBox->setSelection(static_cast<uint32>(iter - _ids.begin()));
-    _selectBox->setTooltip(iaString("Particle emitter supplying spawn positions and directions.\nChoose an emitter, paste its ID with Ctrl+V, or drop an emitter entity from the outliner. Ctrl+C copies the ID."));
+    _selectBox->setTooltip(_labels[iter - _ids.begin()] + iaString("\nParticle emitter supplying spawn positions and directions.\nChoose an emitter, paste its ID with Ctrl+V, or drop an emitter entity from the outliner. Ctrl+C copies the ID."));
 }
 
 WidgetEmitterSelectBox *UserControlEmitterSelection::getSelectBox() const
