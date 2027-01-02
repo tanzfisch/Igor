@@ -269,6 +269,44 @@ namespace igor
          */
         float64 getRefractionStrength() const;
 
+        /*! sets blend between view-ray depth and vertical water depth for absorption
+
+        0 uses the previous view-ray depth, 1 uses the vertical distance between the water surface and the scene below it.
+        values outside 0..1 are clamped, non-finite values are ignored
+
+        \param blend vertical depth weight (default 1.0)
+        */
+        void setDepthVerticalBlend(float64 blend);
+
+        /*! \returns vertical depth weight for absorption
+         */
+        float64 getDepthVerticalBlend() const;
+
+        /*! sets Fresnel reflectance when looking straight at the water surface
+
+        values outside 0..1 are clamped, non-finite values are ignored
+
+        \param bias Fresnel bias (default 0.02)
+        */
+        void setFresnelBias(float64 bias);
+
+        /*! \returns Fresnel bias
+         */
+        float64 getFresnelBias() const;
+
+        /*! sets exponent of the Fresnel sky reflection
+
+        higher values reduce sky reflection at oblique viewing angles.
+        values below 0.01 are clamped to 0.01, non-finite values are ignored
+
+        \param power Fresnel exponent (default 5.0)
+        */
+        void setFresnelPower(float64 power);
+
+        /*! \returns Fresnel exponent
+         */
+        float64 getFresnelPower() const;
+
         /*! samples ocean surface elevation at given world XZ coordinates
 
         accounts for the horizontal chop displacement of the rendered surface
@@ -354,6 +392,18 @@ namespace igor
         /*! seafloor refraction offset strength
          */
         float64 _refractionStrength = 0.03;
+
+        /*! weight of vertical water depth versus view-ray depth for absorption
+         */
+        float64 _depthVerticalBlend = 1.0;
+
+        /*! Fresnel reflectance at normal incidence
+         */
+        float64 _fresnelBias = 0.02;
+
+        /*! Fresnel reflection exponent
+         */
+        float64 _fresnelPower = 5.0;
 
         /*! true when spectrum needs rebuild
          */

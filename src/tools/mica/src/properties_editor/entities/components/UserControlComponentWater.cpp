@@ -149,6 +149,24 @@ void UserControlComponentWater::onInit()
     _refractionStrength->setTooltip(refractTip);
     _refractionStrength->setHorizontalAlignment(iHorizontalAlignment::Stretch);
     _refractionStrength->getChangeEvent().add(iChangeDelegate(this, &UserControlComponentWater::onValueChanged));
+
+    const iaString depthVerticalBlendTip("Blend between view-ray depth (0) and vertical water depth (1) for absorption.");
+    _depthVerticalBlend = new iWidgetLineTextEdit(addRow("Vertical Depth", depthVerticalBlendTip));
+    _depthVerticalBlend->setTooltip(depthVerticalBlendTip);
+    _depthVerticalBlend->setHorizontalAlignment(iHorizontalAlignment::Stretch);
+    _depthVerticalBlend->getChangeEvent().add(iChangeDelegate(this, &UserControlComponentWater::onValueChanged));
+
+    const iaString fresnelBiasTip("Sky reflection when looking straight at the water surface (0 to 1).");
+    _fresnelBias = new iWidgetLineTextEdit(addRow("Fresnel Bias", fresnelBiasTip));
+    _fresnelBias->setTooltip(fresnelBiasTip);
+    _fresnelBias->setHorizontalAlignment(iHorizontalAlignment::Stretch);
+    _fresnelBias->getChangeEvent().add(iChangeDelegate(this, &UserControlComponentWater::onValueChanged));
+
+    const iaString fresnelPowerTip("Fresnel reflection exponent. Higher values reduce sky reflection at oblique viewing angles.");
+    _fresnelPower = new iWidgetLineTextEdit(addRow("Fresnel Power", fresnelPowerTip));
+    _fresnelPower->setTooltip(fresnelPowerTip);
+    _fresnelPower->setHorizontalAlignment(iHorizontalAlignment::Stretch);
+    _fresnelPower->getChangeEvent().add(iChangeDelegate(this, &UserControlComponentWater::onValueChanged));
 }
 
 void UserControlComponentWater::onValueChanged(iWidgetPtr source)
@@ -191,6 +209,9 @@ void UserControlComponentWater::onUpdateUI()
     _opacityAbsorptionDistance->setText(iaString::toString(comp->getOpacityAbsorptionDistance(), 2));
     _shoreFoamWidth->setText(iaString::toString(comp->getShoreFoamWidth(), 2));
     _refractionStrength->setText(iaString::toString(comp->getRefractionStrength(), 3));
+    _depthVerticalBlend->setText(iaString::toString(comp->getDepthVerticalBlend(), 2));
+    _fresnelBias->setText(iaString::toString(comp->getFresnelBias(), 2));
+    _fresnelPower->setText(iaString::toString(comp->getFresnelPower(), 2));
     _ignoreUpdate = false;
 }
 
@@ -232,6 +253,9 @@ void UserControlComponentWater::onUpdateComponent()
     comp->setOpacityAbsorptionDistance(std::max(0.01, iaString::toFloat(_opacityAbsorptionDistance->getText())));
     comp->setShoreFoamWidth(std::max(0.0, iaString::toFloat(_shoreFoamWidth->getText())));
     comp->setRefractionStrength(std::max(0.0, iaString::toFloat(_refractionStrength->getText())));
+    comp->setDepthVerticalBlend(std::clamp(iaString::toFloat(_depthVerticalBlend->getText()), 0.0, 1.0));
+    comp->setFresnelBias(std::clamp(iaString::toFloat(_fresnelBias->getText()), 0.0, 1.0));
+    comp->setFresnelPower(std::max(0.01, iaString::toFloat(_fresnelPower->getText())));
 }
 
 void UserControlComponentWater::onDestroyComponent(iEntityPtr entity)

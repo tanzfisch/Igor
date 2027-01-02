@@ -52,6 +52,9 @@ namespace igor
         copy->_opacityAbsorptionDistance = _opacityAbsorptionDistance;
         copy->_shoreFoamWidth = _shoreFoamWidth;
         copy->_refractionStrength = _refractionStrength;
+        copy->_depthVerticalBlend = _depthVerticalBlend;
+        copy->_fresnelBias = _fresnelBias;
+        copy->_fresnelPower = _fresnelPower;
         return copy;
     }
 
@@ -321,6 +324,66 @@ namespace igor
         return _refractionStrength;
     }
 
+    void iWaterComponent::setDepthVerticalBlend(float64 blend)
+    {
+        if (!std::isfinite(blend))
+        {
+            return;
+        }
+
+        blend = std::clamp(blend, 0.0, 1.0);
+        if (blend != _depthVerticalBlend)
+        {
+            _depthVerticalBlend = blend;
+            increaseVersion();
+        }
+    }
+
+    float64 iWaterComponent::getDepthVerticalBlend() const
+    {
+        return _depthVerticalBlend;
+    }
+
+    void iWaterComponent::setFresnelBias(float64 bias)
+    {
+        if (!std::isfinite(bias))
+        {
+            return;
+        }
+
+        bias = std::clamp(bias, 0.0, 1.0);
+        if (bias != _fresnelBias)
+        {
+            _fresnelBias = bias;
+            increaseVersion();
+        }
+    }
+
+    float64 iWaterComponent::getFresnelBias() const
+    {
+        return _fresnelBias;
+    }
+
+    void iWaterComponent::setFresnelPower(float64 power)
+    {
+        if (!std::isfinite(power))
+        {
+            return;
+        }
+
+        power = std::max(0.01, power);
+        if (power != _fresnelPower)
+        {
+            _fresnelPower = power;
+            increaseVersion();
+        }
+    }
+
+    float64 iWaterComponent::getFresnelPower() const
+    {
+        return _fresnelPower;
+    }
+
     iTexturePtr iWaterComponent::createSimulationTexture()
     {
         iParameters params({{IGOR_RESOURCE_PARAM_TYPE, IGOR_RESOURCE_TEXTURE},
@@ -430,6 +493,23 @@ namespace igor
                                               static_cast<float32>(_opacityAbsorptionDistance),
                                               static_cast<float32>(_shoreFoamWidth),
                                               static_cast<float32>(_refractionStrength)));
+            }
+            if (program->hasUniformLocation("igor_waterShadingParams"))
+            {
+                program->setFloat4("igor_waterShadingParams",
+                                   iaVector4f(static_cast<float32>(_depthVerticalBlend),
+                                              static_cast<float32>(_fresnelBias),
+                                              static_cast<float32>(_fresnelPower),
+                                              0.0f));
+            }
+            if (program->hasUniformLocation("igor_waterInverseViewProjection"))
+            {
+                iRenderer &renderer = iRenderer::getInstance();
+                iaMatrixd relativeView = renderer.getViewMatrix();
+                relativeView._pos.set(0.0, 0.0, 0.0);
+                iaMatrixd inverse = renderer.getProjectionMatrix() * relativeView;
+                inverse.invert();
+                program->setMatrix("igor_waterInverseViewProjection", inverse.convert<float32>());
             }
         }
 

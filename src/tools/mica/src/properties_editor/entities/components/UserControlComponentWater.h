@@ -101,6 +101,18 @@ private:
      */
     iWidgetLineTextEditPtr _refractionStrength = nullptr;
 
+    /*! text field for vertical water depth blend
+     */
+    iWidgetLineTextEditPtr _depthVerticalBlend = nullptr;
+
+    /*! text field for Fresnel bias
+     */
+    iWidgetLineTextEditPtr _fresnelBias = nullptr;
+
+    /*! text field for Fresnel power
+     */
+    iWidgetLineTextEditPtr _fresnelPower = nullptr;
+
     void onValueChanged(iWidgetPtr source);
     void onDestroyComponent(iEntityPtr entity) override;
 };
