@@ -190,6 +190,10 @@ namespace igor
          */
         iaString _pathOfModel;
 
+        /*! folder of the material library file
+         */
+        iaString _pathOfMaterialFile;
+
         /*! transfers data in to a mesh builder per section
 
         \param section the section to work with
@@ -285,6 +289,16 @@ namespace igor
         \param filename file name to load and read
         */
         bool readFile(const iaString &filename);
+
+        /*! joins a folder and a file name
+
+        absolute file names are returned unchanged, ".." segments are normalized
+
+        \param folder the folder to join with
+        \param file the file name
+        \returns the joined path
+        */
+        static iaString joinPath(const iaString &folder, const iaString &file);
 
         /*! read use material attributes (usemtl)
 

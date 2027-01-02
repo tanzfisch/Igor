@@ -13,6 +13,10 @@ Changelog                           {#changelog}
 - #455 clenaed up license information
 - #465 improved widget splitter with sticky flag
 - #452 drop scene graph support
+- #466 upload water simulation results into persistent textures
+- #467 set up camera before pre render systems so the sky box is not cleared
+- #468 run light system in pre render stage before meshes are drawn
+- #469 fix obj material library and diffuse texture import
 - reworking widget theme
 - improving tree view
 - #464 mica support for voxel terrain

@@ -214,3 +214,115 @@ IAUX_TEST(ModelAndOMPF, OMPFEntityExportAndImportRoundTrip)
     iEntitySystemModule::getInstance().destroyScene(srcScene->getID());
     }
 }
+
+IAUX_TEST(ModelAndOMPF, OBJImportLoadsMaterialLibraryAndDiffuseTexture)
+{
+    iModelTestGuard guard;
+
+    const iaString dir("/tmp/igor_test_obj_materials");
+    iaPath::makeDirectory(dir);
+    iaPath::makeDirectory(dir + "/maps");
+    {
+        iPixmapPtr pixmap = iPixmap::createPixmap(4, 4, iColorFormat::RGBA);
+        for (uint32 y = 0; y < 4; ++y)
+        {
+            for (uint32 x = 0; x < 4; ++x)
+            {
+                pixmap->setPixel(x, y, iaColor4c(255, 0, 0, 255));
+            }
+        }
+        IAUX_EXPECT_TRUE(iTextureFactory::writePixmap(pixmap, dir + "/maps/albedo.png"));
+    }
+    {
+        std::ofstream mtl("/tmp/igor_test_obj_materials/maps/harbour.mtl");
+        mtl << "newmtl pier\n";
+        mtl << "Ka 0.1 0.2 0.3\n";
+        mtl << "Kd 0.6 0.5 0.4\n";
+        mtl << "Ks 0.2 0.2 0.2\n";
+        mtl << "Ns 12.0\n";
+        mtl << "map_Kd albedo.png\n";
+        mtl << "newmtl plain\n";
+        mtl << "Kd 0.2 0.3 0.4\n";
+    }
+    {
+        std::ofstream obj("/tmp/igor_test_obj_materials/harbour.obj");
+        obj << "mtllib maps/harbour.mtl\n";
+        obj << "v 0.0 0.0 0.0\n";
+        obj << "v 1.0 0.0 0.0\n";
+        obj << "v 0.0 1.0 0.0\n";
+        obj << "v 1.0 1.0 0.0\n";
+        obj << "usemtl pier\n";
+        obj << "f 1 2 3\n";
+        obj << "usemtl plain\n";
+        obj << "f 2 4 3\n";
+    }
+
+    iParameters params({{IGOR_RESOURCE_PARAM_SOURCE, dir + "/harbour.obj"},
+                        {IGOR_RESOURCE_PARAM_TYPE, IGOR_RESOURCE_MODEL},
+                        {IGOR_RESOURCE_PARAM_GENERATE, true},
+                        {IGOR_RESOURCE_PARAM_CACHE_MODE, iResourceCacheMode::DontCache}});
+    iModelPtr model = iResourceManager::getInstance().loadResource<iModel>(params);
+    IAUX_EXPECT_TRUE(model != nullptr && model->isValid());
+    if (model == nullptr || !model->isValid())
+    {
+        return;
+    }
+
+    iEntityPtr root = model->getRootEntity();
+    IAUX_EXPECT_TRUE(root != nullptr);
+    if (root == nullptr)
+    {
+        return;
+    }
+
+    iMeshRenderComponent *pier = nullptr;
+    iMeshRenderComponent *plain = nullptr;
+    for (auto child : root->getChildren())
+    {
+        auto *meshComp = child->getComponent<iMeshRenderComponent>();
+        if (meshComp == nullptr || meshComp->getMeshReferences().empty())
+        {
+            continue;
+        }
+        if (child->getName() == "pier" || meshComp->getMeshReferences()[0]._material->getTexture(0) != nullptr)
+        {
+            pier = meshComp;
+        }
+        else
+        {
+            plain = meshComp;
+        }
+    }
+
+    IAUX_EXPECT_TRUE(pier != nullptr);
+    IAUX_EXPECT_TRUE(plain != nullptr);
+    if (pier == nullptr || plain == nullptr)
+    {
+        return;
+    }
+
+    iMaterialPtr pierMaterial = pier->getMeshReferences()[0]._material;
+    iMaterialPtr plainMaterial = plain->getMeshReferences()[0]._material;
+    IAUX_EXPECT_NEAR(pierMaterial->getDiffuse()._r, 0.6, 1e-5);
+    IAUX_EXPECT_NEAR(pierMaterial->getAmbient()._g, 0.2, 1e-5);
+
+    iTexturePtr texture = pierMaterial->getTexture(0);
+    IAUX_EXPECT_TRUE(texture != nullptr);
+    if (texture != nullptr)
+    {
+        const iaString source = texture->getSource();
+        IAUX_EXPECT_TRUE(source.find("albedo.png") != iaString::INVALID_POSITION);
+        IAUX_EXPECT_TRUE(source.find("maps") != iaString::INVALID_POSITION);
+    }
+
+    IAUX_EXPECT_TRUE(pierMaterial->getShader() != nullptr);
+    IAUX_EXPECT_TRUE(plainMaterial->getShader() != nullptr);
+    if (pierMaterial->getShader() != nullptr)
+    {
+        IAUX_EXPECT_TRUE(pierMaterial->getShader() == iResourceManager::getInstance().loadResource<iShader>("igor_shader_material_default_textured"));
+    }
+    if (plainMaterial->getShader() != nullptr)
+    {
+        IAUX_EXPECT_TRUE(plainMaterial->getShader() == iResourceManager::getInstance().loadResource<iShader>("igor_shader_material_default"));
+    }
+}
