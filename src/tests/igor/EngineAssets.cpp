@@ -19,6 +19,10 @@
 #include <map>
 #include <sstream>
 #include <unistd.h>
+#include <cerrno>
+#include <cstdio>
+#include <cstdlib>
+#include <sys/wait.h>
 using namespace igor;
 namespace
 {
@@ -143,10 +147,48 @@ namespace
             iProject::getInstance().load(toIgor(_project / "project_config.project"), iProject::iMode::Edit);
         }
     };
+    int runEngineAssetsTestSubprocess(const char *filter)
+    {
+        if (std::getenv("IGOR_ASSET_TEST_SUBPROCESS") != nullptr)
+        {
+            return -1;
+        }
+
+        fflush(nullptr);
+        const pid_t pid = fork();
+        if (pid == 0)
+        {
+            setenv("IGOR_ASSET_TEST_SUBPROCESS", "1", 1);
+            execl("/proc/self/exe", "igorTest", "--filter", filter, static_cast<char *>(nullptr));
+            _exit(127);
+        }
+        if (pid < 0)
+        {
+            return 1;
+        }
+
+        int status = 0;
+        while (waitpid(pid, &status, 0) < 0)
+        {
+            if (errno != EINTR)
+            {
+                return 1;
+            }
+        }
+        return WIFEXITED(status) ? WEXITSTATUS(status) : 1;
+    }
+
 }
 
 IAUX_TEST(EngineAssetsTests, EngineTextureAndShaderReferencesSaveAndReloadWithoutCopying)
 {
+    const int subprocessResult = runEngineAssetsTestSubprocess("EngineAssetsTests.EngineTextureAndShaderReferencesSaveAndReloadWithoutCopying");
+    if (subprocessResult >= 0)
+    {
+        IAUX_EXPECT_EQUAL(subprocessResult, 0);
+        return;
+    }
+
     EngineAssetsFixture fixture("reference");
     auto &resources = iResourceManager::getInstance();
     const iResourceID textureID = resources.getResourceID("igor_texture_checker");
@@ -204,6 +246,13 @@ IAUX_TEST(EngineAssetsTests, EngineTextureAndShaderReferencesSaveAndReloadWithou
 
 IAUX_TEST(EngineAssetsTests, EngineAssetsAreNeverWrittenAndDoNotDirtyProject)
 {
+    const int subprocessResult = runEngineAssetsTestSubprocess("EngineAssetsTests.EngineAssetsAreNeverWrittenAndDoNotDirtyProject");
+    if (subprocessResult >= 0)
+    {
+        IAUX_EXPECT_EQUAL(subprocessResult, 0);
+        return;
+    }
+
     EngineAssetsFixture fixture("readonly");
     auto &resources = iResourceManager::getInstance();
     const auto before = snapshot(fixture._data);

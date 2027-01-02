@@ -1,5 +1,6 @@
 #include <iaux/test/iaTest.h>
 #include <igor/terrain/iVoxelTerrainPreview.h>
+#include <igor/resources/iResourceDictionary.h>
 
 using namespace igor;
 
@@ -1868,16 +1869,29 @@ namespace
         }
     };
 
+    struct TerrainEditorTestResourceDictionary
+    {
+        typedef iResourceDictionary iResourceManager::*type;
+        friend type getTerrainEditorTestAccess(TerrainEditorTestResourceDictionary);
+    };
+    template struct TerrainEditorTestAccess<TerrainEditorTestResourceDictionary, &iResourceManager::_resourceDictionary>;
+
+    iResourceDictionary &getSkyBoxTestDictionary()
+    {
+        auto &resources = iResourceManager::getInstance();
+        return resources.*getTerrainEditorTestAccess(TerrainEditorTestResourceDictionary());
+    }
+
     void useCurrentContextSkyBoxShader()
     {
         auto &resources = iResourceManager::getInstance();
         auto previous = resources.getResourceID("igor_shader_material_skybox");
         if (previous.isValid())
         {
-            resources.setAlias(previous, "");
+            getSkyBoxTestDictionary().setAlias(previous, "");
             if (resources.getResourceID("igor_shader_material_skybox").isValid())
             {
-                resources.removeFromDictionary(previous);
+                getSkyBoxTestDictionary().removeResource(previous);
             }
         }
         const auto data = findTerrainEditorFont().parent_path().parent_path();
@@ -2380,7 +2394,7 @@ IAUX_TEST(SkyBoxControlTests, ProjectRoundTripRendersSkyBoxInEditAndRuntimeMode)
     }
     if (gpu._available)
     {
-        resources.setAlias(resources.getResourceID("igor_shader_material_skybox"), "");
+        getSkyBoxTestDictionary().setAlias(resources.getResourceID("igor_shader_material_skybox"), "");
     }
     project.save();
 

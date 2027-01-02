@@ -10,6 +10,10 @@
 #include <filesystem>
 #include <fstream>
 #include <unistd.h>
+#include <cerrno>
+#include <cstdio>
+#include <cstdlib>
+#include <sys/wait.h>
 
 // the asset browser lives in mica, which is an executable, so compile it into this test directly
 #include "../../tools/mica/src/asset_browser/AssetBrowser.cpp"
@@ -89,10 +93,48 @@ namespace
         }
         return nullptr;
     }
+    int runAssetBrowserTestSubprocess(const char *filter)
+    {
+        if (std::getenv("IGOR_ASSET_TEST_SUBPROCESS") != nullptr)
+        {
+            return -1;
+        }
+
+        fflush(nullptr);
+        const pid_t pid = fork();
+        if (pid == 0)
+        {
+            setenv("IGOR_ASSET_TEST_SUBPROCESS", "1", 1);
+            execl("/proc/self/exe", "igorTest", "--filter", filter, static_cast<char *>(nullptr));
+            _exit(127);
+        }
+        if (pid < 0)
+        {
+            return 1;
+        }
+
+        int status = 0;
+        while (waitpid(pid, &status, 0) < 0)
+        {
+            if (errno != EINTR)
+            {
+                return 1;
+            }
+        }
+        return WIFEXITED(status) ? WEXITSTATUS(status) : 1;
+    }
+
 }
 
 IAUX_TEST(AssetBrowserTests, EngineTreeIsSeparateAndReadOnly)
 {
+    const int subprocessResult = runAssetBrowserTestSubprocess("AssetBrowserTests.EngineTreeIsSeparateAndReadOnly");
+    if (subprocessResult >= 0)
+    {
+        IAUX_EXPECT_EQUAL(subprocessResult, 0);
+        return;
+    }
+
     ensureModule<iTimer>();
     ensureModule<iConfig>();
     ensureModule<iResourceManager>();
