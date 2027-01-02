@@ -109,7 +109,17 @@ namespace igor
         */
         iWidgetState getButtonState() const;
 
+        /*! \returns event triggered right before the drop down list opens
+
+        the event can be used to refresh the entries before they are shown
+        */
+        iChangeEvent &getOpenEvent();
+
     private:
+        /*! triggered right before the drop down list opens
+         */
+        iChangeEvent _open;
+
         /*! list of select box entries
 		*/
         std::vector<std::pair<iaString, std::any>> _entries;

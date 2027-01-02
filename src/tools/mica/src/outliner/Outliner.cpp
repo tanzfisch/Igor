@@ -87,6 +87,18 @@ void Outliner::onInitUI()
     _treeView->getSelectionChangedEvent().add(iSelectionChangedDelegate(this, &Outliner::onTreeViewSelectionChanged));
     _treeView->getContextMenuTreeViewEvent().add(iContextMenuTreeViewDelegate(this, &Outliner::onContextMenuTreeView));
     _treeView->setMultiSelection(true);
+    _treeView->setDragProvider([this](iItemPtr item, iMimeData &mimeData)
+        {
+            iEntityPtr entity = getItemEntity(item);
+            if (entity == nullptr ||
+                entity->getScene() == nullptr)
+            {
+                return false;
+            }
+
+            mimeData.setEntityID(entity->getID(), entity->getScene()->getID());
+            return true;
+        });
     _treeView->addTrailingColumn(
         [this](iItemPtr item, const iItemPath &path)
         {

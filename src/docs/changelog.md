@@ -4,6 +4,7 @@ Changelog                           {#changelog}
 0.47.0
 ------
 
+- #519 added emitter select box to particle system properties in mica and generic entity dragging from the outliner
 - #460 mica splash screen
 - added special handling of const char* in iAny forcing it to convert to iaString
 - replaced long time ago depricated texture2D in all shaders

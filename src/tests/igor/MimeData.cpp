@@ -195,3 +195,25 @@ IAUX_TEST(MimeDataTests, MissingTypesAndAssignmentResult)
     a = a;
     IAUX_EXPECT_EQUAL(a.getText(), "chain");
 }
+
+IAUX_TEST(MimeDataTests, EntityIDData)
+{
+    iMimeData mime;
+    IAUX_EXPECT_FALSE(mime.hasEntityID());
+
+    const iEntityID entity(iaString("0123-4567-89ab-cdef"));
+    const iaUUID scene(iaString("1111-2222-3333-4444"));
+    mime.setEntityID(entity, scene);
+
+    IAUX_EXPECT_TRUE(mime.hasEntityID());
+    IAUX_EXPECT_TRUE(mime.hasType("application/vnd.igor.entity-id"));
+    IAUX_EXPECT_TRUE(mime.hasType("application/vnd.igor.entity-scene-id"));
+    IAUX_EXPECT_FALSE(mime.hasResourceID());
+    IAUX_EXPECT_TRUE(mime.getEntityID() == entity);
+    IAUX_EXPECT_TRUE(mime.getEntitySceneID() == scene);
+
+    iMimeData copy(mime);
+    IAUX_EXPECT_TRUE(copy == mime);
+    mime.clear();
+    IAUX_EXPECT_FALSE(mime.hasEntityID());
+}
