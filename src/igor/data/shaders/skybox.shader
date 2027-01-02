@@ -4,6 +4,7 @@
 	<ShaderMaterial name="igor.skybox" zIndex="MIN" visibility="Public">
 		<States>
 			<DepthTest>Off</DepthTest>
+			<DepthMask>Off</DepthMask>
             <DepthFunc>Less</DepthFunc>
             <Blend>Off</Blend>
             <CullFace>On</CullFace>
@@ -25,6 +26,7 @@ void main()
 	VertexTexCoord = in_texCoord;
 	
 	gl_Position = igor_modelViewProjection * vec4(in_position,1);
+	gl_Position.z = 0.0;
 }]]>
             </Vertex>
             <Fragment>
