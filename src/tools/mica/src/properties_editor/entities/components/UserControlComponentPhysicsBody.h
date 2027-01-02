@@ -61,6 +61,7 @@ private:
     iWidgetLineTextEditPtr _materialID = nullptr;
     iWidgetLineTextEditPtr _linearDamping = nullptr;
     iUserControlVectorPtr _angularDamping = nullptr;
+    iWidgetCheckBoxPtr _kinematic = nullptr;
 
     void onValueChanged(iWidgetPtr source);
     void onAddBoxClicked(iWidgetPtr source);

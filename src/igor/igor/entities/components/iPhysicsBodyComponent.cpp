@@ -6,6 +6,10 @@
 
 #include <igor/physics/iPhysics.h>
 #include <igor/threading/iTaskManager.h>
+
+#include <iaux/math/iaQuaternion.h>
+
+#include <cmath>
 #include <igor/threading/tasks/iTaskPrepareCollision.h>
 
 namespace igor
@@ -47,6 +51,7 @@ namespace igor
     {
         auto copy = new iPhysicsBodyComponent();
         copy->_mass = _mass;
+        copy->_kinematic = _kinematic;
         copy->_materialID = _materialID;
         copy->_linearDamping = _linearDamping;
         copy->_angularDamping = _angularDamping;
@@ -266,8 +271,12 @@ namespace igor
 
         _sharedCollisionID = config->getCollisionID();
         iPhysicsCollision *collision = iPhysics::getInstance().getCollision(_sharedCollisionID);
-        iPhysicsBody *body = iPhysics::getInstance().createBody(collision);
-        body->setMass(_mass);
+        iPhysicsBody *body = _kinematic ? iPhysics::getInstance().createKinematicBody(collision) : iPhysics::getInstance().createBody(collision);
+        if (!_kinematic)
+        {
+            body->setMass(_mass);
+        }
+        _kinematicSynced = false;
         body->setMaterial(_materialID);
         body->setUserData(_userData);
         body->setLinearDamping(_linearDamping);
@@ -301,10 +310,111 @@ namespace igor
         return _bodyID;
     }
 
+    void iPhysicsBodyComponent::setKinematic(bool kinematic)
+    {
+        if (_kinematic == kinematic)
+        {
+            return;
+        }
+
+        _kinematic = kinematic;
+        if (_initialized && iPhysics::isInstantiated())
+        {
+            if (auto body = iPhysics::getInstance().getBody(_bodyID))
+            {
+                iaMatrixd matrix;
+                body->getMatrix(matrix);
+                const iEntitySceneID sceneID = body->getEntitySceneID();
+                const iEntityID entityID = body->getEntityID();
+
+                iPhysics::getInstance().destroyBody(body);
+                iPhysicsCollision *collision = iPhysics::getInstance().getCollision(_sharedCollisionID);
+                body = _kinematic ? iPhysics::getInstance().createKinematicBody(collision) : iPhysics::getInstance().createBody(collision);
+                if (!_kinematic)
+                {
+                    body->setMass(_mass);
+                }
+                body->setMaterial(_materialID);
+                body->setUserData(_userData);
+                body->setLinearDamping(_linearDamping);
+                body->setAngularDamping(_angularDamping);
+                body->setMatrix(matrix);
+                if (_applyForceAndTorqueDelegate != nullptr)
+                {
+                    body->registerForceAndTorqueDelegate(*_applyForceAndTorqueDelegate);
+                }
+                if (getEntity() != nullptr)
+                {
+                    iPhysics::getInstance().bindEntity(body, getEntity(), false);
+                }
+                else
+                {
+                    body->bindEntity(sceneID, entityID);
+                }
+                _bodyID = body->getID();
+                _kinematicSynced = false;
+            }
+        }
+        increaseVersion();
+    }
+
+    bool iPhysicsBodyComponent::isKinematic() const
+    {
+        return _kinematic;
+    }
+
+    const iaVector3d &iPhysicsBodyComponent::getKinematicVelocity() const
+    {
+        return _kinematicVelocity;
+    }
+
+    void iPhysicsBodyComponent::syncKinematicBody(const iaMatrixd &worldMatrix, float64 timeStep)
+    {
+        if (!_kinematic || !_initialized || !iPhysics::isInstantiated())
+        {
+            return;
+        }
+
+        auto body = iPhysics::getInstance().getBody(_bodyID);
+        if (body == nullptr)
+        {
+            return;
+        }
+
+        iaVector3d velocity;
+        iaVector3d omega;
+        if (_kinematicSynced && timeStep > 0.0)
+        {
+            velocity = (worldMatrix._pos - _kinematicMatrix._pos) / timeStep;
+
+            const iaQuaterniond previous = iaQuaterniond::fromMatrix(_kinematicMatrix);
+            const iaQuaterniond current = iaQuaterniond::fromMatrix(worldMatrix);
+            iaQuaterniond delta = current * previous.conjugate();
+            if (delta._w < 0.0)
+            {
+                delta = delta * -1.0;
+            }
+            const iaVector3d axis(delta._x, delta._y, delta._z);
+            const float64 sinHalf = axis.length();
+            if (sinHalf > 1.0e-9)
+            {
+                const float64 angle = 2.0 * std::atan2(sinHalf, delta._w);
+                omega = axis * (angle / (sinHalf * timeStep));
+            }
+        }
+
+        body->setMatrix(worldMatrix);
+        iPhysics::getInstance().setVelocity(body->getNewtonBody(), velocity);
+        iPhysics::getInstance().setOmega(body->getNewtonBody(), omega);
+        _kinematicMatrix = worldMatrix;
+        _kinematicVelocity = velocity;
+        _kinematicSynced = true;
+    }
+
     void iPhysicsBodyComponent::setMass(float64 mass)
     {
         _mass = mass;
-        if (_initialized && iPhysics::isInstantiated())
+        if (_initialized && !_kinematic && iPhysics::isInstantiated())
         {
             if (auto body = iPhysics::getInstance().getBody(_bodyID))
             {

@@ -53,6 +53,12 @@ void UserControlComponentPhysicsBody::onInit()
     _angularDamping->setHorizontalAlignment(iHorizontalAlignment::Stretch);
     _angularDamping->getChangeEvent().add(iChangeDelegate(this, &UserControlComponentPhysicsBody::onValueChanged));
 
+    const iaString kinTip("Drives the body from the entity transform instead of the simulation, e.g. a boat bobbing on water. Kinematic bodies still collide with and carry dynamic bodies.");
+    _kinematic = new iWidgetCheckBox(addRow("Kinematic", kinTip));
+    _kinematic->setTooltip(kinTip);
+    _kinematic->setHorizontalAlignment(iHorizontalAlignment::Left);
+    _kinematic->getChangeEvent().add(iChangeDelegate(this, &UserControlComponentPhysicsBody::onValueChanged));
+
     iWidgetBoxLayoutPtr btnRow = new iWidgetBoxLayout(iWidgetBoxLayoutType::Horizontal, _layout);
     btnRow->setHorizontalAlignment(iHorizontalAlignment::Stretch);
     iWidgetButtonPtr boxBtn = new iWidgetButton(btnRow);
@@ -113,6 +119,7 @@ void UserControlComponentPhysicsBody::onUpdateUI()
     _angularDamping->setValue(0, ad._x);
     _angularDamping->setValue(1, ad._y);
     _angularDamping->setValue(2, ad._z);
+    _kinematic->setChecked(comp->isKinematic());
     _ignoreUpdate = false;
 }
 
@@ -130,6 +137,7 @@ void UserControlComponentPhysicsBody::onUpdateComponent()
     comp->setMaterial(static_cast<int64>(iaString::toInt(_materialID->getText())));
     comp->setLinearDamping(iaString::toFloat(_linearDamping->getText()));
     comp->setAngularDamping(iaVector3d(_angularDamping->getValue(0), _angularDamping->getValue(1), _angularDamping->getValue(2)));
+    if (comp->isKinematic() != _kinematic->isChecked()) comp->setKinematic(_kinematic->isChecked());
 }
 
 void UserControlComponentPhysicsBody::onDestroyComponent(iEntityPtr entity)

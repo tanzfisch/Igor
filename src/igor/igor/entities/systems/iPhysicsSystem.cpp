@@ -6,6 +6,7 @@
 
 #include <igor/entities/components/iTransformComponent.h>
 #include <igor/entities/components/iPhysicsBodyComponent.h>
+#include <igor/physics/iPhysics.h>
 
 namespace igor
 {
@@ -39,6 +40,11 @@ namespace igor
             {
                 auto transform = entity->getComponent<iTransformComponent>();
                 bodyComp->initPhysicsBody(entity, transform->getWorldMatrix());
+            }
+            else if (bodyComp->isKinematic())
+            {
+                auto transform = entity->getComponent<iTransformComponent>();
+                bodyComp->syncKinematicBody(transform->getWorldMatrix(), 1.0 / iPhysics::getInstance().getSimulationRate());
             }
         }
     }

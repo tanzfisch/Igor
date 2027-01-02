@@ -47,6 +47,16 @@ namespace igor
     }
 
 
+    void iPhysicsBody::setKinematic(bool kinematic)
+    {
+        _kinematic = kinematic;
+    }
+
+    bool iPhysicsBody::isKinematic() const
+    {
+        return _kinematic;
+    }
+
     void iPhysicsBody::bindEntity(const iEntitySceneID &sceneID, const iEntityID &entityID)
     {
         _entitySceneID = sceneID;
