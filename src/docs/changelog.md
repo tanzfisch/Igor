@@ -5,6 +5,8 @@ Changelog                           {#changelog}
 
 - #536 voxel shape generator with planet, asteroid and floating islands base shapes
 - #536 base shape selector and shape parameters in mica terrain editor and terrain properties
+- #538 particle emitters emit at their inherited world position independent of the particle system transform
+- #537 show sky box toggle in mica only affects edit mode
 - #507 physics colliders for voxel terrain blocks around the observer and collision anchors
 - #507 terrain colliders are built on worker threads and swapped without gaps
 - #507 collision enabled and collision radius settings for voxel terrain in mica
