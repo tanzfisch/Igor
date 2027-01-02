@@ -305,9 +305,11 @@ IAUX_TEST(EnvironmentLODAudioTests, PrefabRoundTripNewComponents)
 #include <igor/resources/material/iMaterial.h>
 #include <igor/resources/shader/iShader.h>
 #include <igor/resources/config/iConfig.h>
+#include <igor/resources/iResourceDictionary.h>
 #include <filesystem>
 #include <cmath>
 #include <cstdlib>
+#include <utility>
 #include <vector>
 
 namespace
@@ -576,6 +578,13 @@ namespace
         return matrix;
     }
 
+    struct SkyBoxClipDictionaryTag
+    {
+        typedef iResourceDictionary igor::iResourceManager::*type;
+        friend type getViewTestAccess(SkyBoxClipDictionaryTag);
+    };
+    template struct ViewTestAccess<SkyBoxClipDictionaryTag, &igor::iResourceManager::_resourceDictionary>;
+
     void checkSkyBoxClipping(bool &_ok)
     {
         if (!iConfig::isInstantiated())
@@ -589,15 +598,39 @@ namespace
             iaConsole::getInstance() << "offscreen OpenGL context is not available" << endl;
             return;
         }
-        if (!iRenderer::isInstantiated())
+        if (iRenderer::isInstantiated())
         {
-            iRenderer::createInstance();
+            iRenderer::destroyInstance();
         }
+        iRenderer::createInstance();
 
         auto &resources = iResourceManager::getInstance();
-        for (const char *alias : {"igor_shader_material_skybox", "igor_shader_material_flat_shaded"})
+        std::filesystem::path dataDir = std::filesystem::canonical("/proc/self/exe").parent_path();
+        while (!dataDir.empty() && !std::filesystem::exists(dataDir / "data" / "shaders" / "skybox.shader"))
         {
-            resources.reloadResource(resources.getResourceID(alias));
+            if (dataDir == dataDir.parent_path())
+            {
+                dataDir.clear();
+                break;
+            }
+            dataDir = dataDir.parent_path();
+        }
+        const std::vector<std::pair<const char *, const char *>> shaders = {
+            {"igor_shader_material_skybox", "skybox.shader"},
+            {"igor_shader_material_flat_shaded", "flat_shaded.shader"}};
+        for (const auto &shader : shaders)
+        {
+            const iResourceID previous = resources.getResourceID(shader.first);
+            if (previous.isValid())
+            {
+                auto &dictionary = resources.*getViewTestAccess(SkyBoxClipDictionaryTag());
+                dictionary.setAlias(previous, "");
+                if (resources.getResourceID(shader.first).isValid())
+                {
+                    dictionary.removeResource(previous);
+                }
+            }
+            resources.addToDictionary(iaString((dataDir / "data" / "shaders" / shader.second).string().c_str()), shader.first);
         }
         iParameters textureParams({{IGOR_RESOURCE_PARAM_TYPE, IGOR_RESOURCE_TEXTURE},
                                    {IGOR_RESOURCE_PARAM_GENERATE, true},
