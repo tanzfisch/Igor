@@ -264,7 +264,17 @@ namespace igor
     float64 iWaterComponent::sampleHeight(float64 worldX, float64 worldZ)
     {
         ensureSimulation();
-        return _simulation->sampleHeight(worldX, worldZ);
+        if (_simulation->getParameters()._choppiness == 0.0)
+        {
+            return _simulation->sampleHeight(worldX, worldZ);
+        }
+        return _simulation->sampleSurfaceDisplacement(worldX, worldZ)._y;
+    }
+
+    iaVector3d iWaterComponent::sampleDisplacement(float64 worldX, float64 worldZ)
+    {
+        ensureSimulation();
+        return _simulation->sampleSurfaceDisplacement(worldX, worldZ);
     }
 
     void iWaterComponent::render(float64 timeSeconds, float64 waterHeightY)

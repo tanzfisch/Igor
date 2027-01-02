@@ -17,6 +17,7 @@
 #include <igor/utils/iJsonUtil.h>
 
 #include <cmath>
+#include <algorithm>
 #include <cstring>
 #include <filesystem>
 #include <iostream>
@@ -675,3 +676,140 @@ IAUX_TEST(WaterOceanTests, SimulationTexturesPersistAndHoldCurrentFrame)
     IAUX_EXPECT_TRUE(std::memcmp(pixels.data(), expected->getData(), pixels.size()) == 0);
 }
 #endif
+
+namespace
+{
+    struct WaterTestSimulationTag
+    {
+        typedef std::unique_ptr<igor::iOceanSimulation> igor::iWaterComponent::*type;
+        friend type getWaterTestAccess(WaterTestSimulationTag);
+    };
+
+    template struct WaterTestAccess<WaterTestSimulationTag, &igor::iWaterComponent::_simulation>;
+
+    iaVector3d waterTestDisplacement(const iOceanSimulation &sim, float64 x, float64 z)
+    {
+        const auto &p = sim.getParameters();
+        const uint32 n = p._resolution;
+        const float64 L = std::max(p._patchSize, 1.0);
+
+        float64 u = std::fmod(x / L, 1.0);
+        if (u < 0.0)
+        {
+            u += 1.0;
+        }
+        float64 v = std::fmod(z / L, 1.0);
+        if (v < 0.0)
+        {
+            v += 1.0;
+        }
+
+        const float64 fx = u * n;
+        const float64 fz = v * n;
+        const uint32 x0 = static_cast<uint32>(fx) % n;
+        const uint32 z0 = static_cast<uint32>(fz) % n;
+        const uint32 x1 = (x0 + 1) % n;
+        const uint32 z1 = (z0 + 1) % n;
+        const float64 tx = fx - std::floor(fx);
+        const float64 tz = fz - std::floor(fz);
+        const auto &d = sim.getDisplacements();
+
+        const iaVector3d &d00 = d[z0 * n + x0];
+        const iaVector3d &d10 = d[z0 * n + x1];
+        const iaVector3d &d01 = d[z1 * n + x0];
+        const iaVector3d &d11 = d[z1 * n + x1];
+
+        iaVector3d result;
+        const float64 x0Values[4] = {d00._x, d10._x, d01._x, d11._x};
+        const float64 yValues[4] = {d00._y, d10._y, d01._y, d11._y};
+        const float64 zValues[4] = {d00._z, d10._z, d01._z, d11._z};
+        auto interpolate = [tx, tz](const float64 *h)
+        {
+            const float64 h0 = h[0] + (h[1] - h[0]) * tx;
+            const float64 h1 = h[2] + (h[3] - h[2]) * tx;
+            return h0 + (h1 - h0) * tz;
+        };
+        result.set(interpolate(x0Values), interpolate(yValues), interpolate(zValues));
+        return result;
+    }
+}
+
+IAUX_TEST(WaterOceanTests, WaterComponentSampleHeightAccountsForChop)
+{
+    iWaterTestGuard guard;
+    for (float64 choppiness : {1.0, 1.2})
+    {
+        iWaterComponent water;
+        water.setResolution(64);
+        water.setPatchSize(200.0);
+        water.setChoppiness(choppiness);
+        water.sampleHeight(0.0, 0.0);
+        auto &sim = *(water.*getWaterTestAccess(WaterTestSimulationTag()));
+        sim.update(2.3);
+
+        float64 maxError = 0.0;
+        float64 maxUncorrectedError = 0.0;
+        float64 maxDisplacementError = 0.0;
+        const int count = 300;
+        for (int i = 0; i < count; ++i)
+        {
+            float64 x = -310.0 + i * 7.137;
+            float64 z = 420.0 - i * 3.713;
+            if ((i % 3) == 0)
+            {
+                const uint32 index = (i * 13) % 4096;
+                x = (index % 64) * 200.0 / 64.0;
+                z = (index / 64) * 200.0 / 64.0;
+            }
+
+            const iaVector3d d = waterTestDisplacement(sim, x, z);
+            const float64 surfaceX = x + d._x;
+            const float64 surfaceZ = z + d._z;
+            const float64 height = water.sampleHeight(surfaceX, surfaceZ);
+            const iaVector3d displacement = water.sampleDisplacement(surfaceX, surfaceZ);
+
+            maxError = std::max(maxError, std::abs(height - d._y));
+            maxDisplacementError = std::max(maxDisplacementError, std::hypot(displacement._x - d._x, displacement._z - d._z));
+            maxUncorrectedError = std::max(maxUncorrectedError, std::abs(sim.sampleHeight(surfaceX, surfaceZ) - d._y));
+            IAUX_EXPECT_EQUAL(displacement._y, height);
+        }
+
+        IAUX_EXPECT_TRUE(maxUncorrectedError > 0.05);
+        IAUX_EXPECT_TRUE(maxError < 0.001);
+        IAUX_EXPECT_TRUE(maxDisplacementError < 0.005);
+    }
+}
+
+IAUX_TEST(WaterOceanTests, WaterComponentSampleHeightWithoutChopIsUnchanged)
+{
+    iWaterTestGuard guard;
+    iWaterComponent water;
+    water.setResolution(32);
+    water.setPatchSize(128.0);
+    water.setChoppiness(0.0);
+    IAUX_EXPECT_EQUAL(water.sampleHeight(3.0, -4.0), 0.0);
+    auto &sim = *(water.*getWaterTestAccess(WaterTestSimulationTag()));
+    sim.update(1.7);
+
+    iOceanParameters params;
+    params._resolution = 32;
+    params._patchSize = 128.0;
+    params._choppiness = 0.0;
+    iOceanSimulation reference(params);
+    reference.update(1.7);
+
+    float64 maxHeight = 0.0;
+    for (int i = 0; i < 100; ++i)
+    {
+        const float64 x = (i == 0) ? 0.0 : -450.25 + i * 9.371;
+        const float64 z = (i == 0) ? 128.0 : 301.75 - i * 6.113;
+        const float64 expected = waterTestDisplacement(reference, x, z)._y;
+        IAUX_EXPECT_EQUAL(water.sampleHeight(x, z), expected);
+        const iaVector3d displacement = water.sampleDisplacement(x, z);
+        IAUX_EXPECT_EQUAL(displacement._x, 0.0);
+        IAUX_EXPECT_EQUAL(displacement._y, expected);
+        IAUX_EXPECT_EQUAL(displacement._z, 0.0);
+        maxHeight = std::max(maxHeight, std::abs(expected));
+    }
+    IAUX_EXPECT_TRUE(maxHeight > 0.0);
+}
