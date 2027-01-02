@@ -171,7 +171,7 @@ namespace igor
         bool isCompatible(const iActionContext &context) override;
     };
 
-    /*! creates a new entity under a given entity
+    /*! creates a new entity under the first given entity or under the scene root if none is given
      */
     class iActionCreateEntity : public iAction
     {

@@ -2,6 +2,7 @@
 
 #include <igor/entities/iEntitySystemModule.h>
 #include <igor/entities/components/iPrefabComponent.h>
+#include <igor/entities/components/iTransformComponent.h>
 #include <igor/resources/project/iProject.h>
 
 #include <igor/ui/actions/context/iEntityActionContext.h>
@@ -238,18 +239,14 @@ namespace igor
     iActionCreateEntity::iActionCreateEntity()
         : iAction("igor:create_new_entity")
     {
-        setDescription("Create entity", "Creates a new entity");
+        setIcon("igor_icon_add");
+        setDescription("Create Entity", "Creates a new empty entity");
     }
 
     bool iActionCreateEntity::isCompatible(const iActionContext &context)
     {
         const iEntityActionContext *actionContext = dynamic_cast<const iEntityActionContext *>(&context);
         if (actionContext == nullptr)
-        {
-            return false;
-        }
-
-        if (actionContext->getEntities().size() != 1)
         {
             return false;
         }
@@ -268,11 +265,30 @@ namespace igor
         const iEntityActionContext *actionContext = static_cast<const iEntityActionContext *>(&context);
 
         auto projectScene = iEntitySystemModule::getInstance().getScene(actionContext->getSceneID());
-        auto dstEntity = projectScene->getEntity(actionContext->getEntities()[0]);
+        if (projectScene == nullptr)
+        {
+            return;
+        }
+
+        iEntityPtr dstEntity = projectScene->getRootEntity();
+        if (!actionContext->getEntities().empty())
+        {
+            dstEntity = projectScene->getEntity(actionContext->getEntities()[0]);
+        }
+
+        if (dstEntity == nullptr)
+        {
+            return;
+        }
 
         iEntityPtr entity = projectScene->createEntity("entity");
         entity->setActive(true);
-        entity->setParent(dstEntity);
+        if (dstEntity != projectScene->getRootEntity())
+        {
+            entity->setParent(dstEntity);
+        }
+        entity->addComponent(new iTransformComponent());
+        projectScene->setSelection({entity->getID()});
     }
 
     iActionDuplicateEntity::iActionDuplicateEntity()
