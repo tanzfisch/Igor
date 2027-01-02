@@ -7,10 +7,13 @@
 #include <igor/utils/iJsonUtil.h>
 #include <igor/entities/iEntitySystemModule.h>
 #include <igor/entities/components/iPrefabComponent.h>
+#include <igor/entities/systems/iCameraSystem.h>
+#include <igor/entities/systems/iSkyBoxSystem.h>
 #include <igor/entities/traversal/iEntityCopyTraverser.h>
 
 #include <iaux/system/iaPath.h>
 
+#include <algorithm>
 #include <filesystem>
 
 namespace igor
@@ -250,10 +253,25 @@ namespace igor
         if (projectSceneJson.contains("systems"))
         {
             const auto systems = projectSceneJson["systems"].get<std::vector<iaString>>();
+            const bool addSkyBox = std::find(systems.begin(), systems.end(), iSkyBoxSystem::getTypeName()) == systems.end();
+            bool skyBoxAdded = false;
             for (const auto &system : systems)
             {
                 _activeScene->addSystem(system);
+                if (addSkyBox && !skyBoxAdded && system == iCameraSystem::getTypeName())
+                {
+                    _activeScene->addSystem(iSkyBoxSystem::getTypeName());
+                    skyBoxAdded = true;
+                }
             }
+            if (addSkyBox && !skyBoxAdded)
+            {
+                _activeScene->addSystem(iSkyBoxSystem::getTypeName());
+            }
+        }
+        else
+        {
+            _activeScene->addSystem(iSkyBoxSystem::getTypeName());
         }
 
         if (projectSceneJson.contains("quadtree"))

@@ -41,6 +41,7 @@ Changelog                           {#changelog}
 - #512 mica context menu can create an empty entity
 - #514 mica sky box texture drag and drop and preview
 - #514 show sky box in mica edit mode with viewport toggle
+- #516 render sky boxes in loaded projects whose system list lacks the sky box system
 
 0.46.0
 ------

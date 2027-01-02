@@ -2164,3 +2164,225 @@ IAUX_TEST(SkyBoxControlTests, PreviewRendersAllFacesFromInsideAndFollowsMouseDra
     sky->setTexture(nullptr);
 }
 #endif
+
+
+
+#include <igor/entities/systems/iSkyBoxSystem.h>
+#include <igor/renderer/iView.h>
+
+namespace
+{
+    struct SkyBoxViewWindow
+    {
+        typedef void (iView::*type)(const iaRectanglei &);
+        friend type getTerrainEditorTestAccess(SkyBoxViewWindow);
+    };
+    template struct TerrainEditorTestAccess<SkyBoxViewWindow, &iView::updateWindowRect>;
+
+    struct SkyBoxViewRender
+    {
+        typedef void (iView::*type)();
+        friend type getTerrainEditorTestAccess(SkyBoxViewRender);
+    };
+    template struct TerrainEditorTestAccess<SkyBoxViewRender, &iView::onRender>;
+
+    iEntityPtr findSkyBoxTestEntity(iEntityPtr entity, const iaString &name)
+    {
+        if (entity == nullptr)
+        {
+            return nullptr;
+        }
+        if (entity->getName() == name)
+        {
+            return entity;
+        }
+        for (const auto child : entity->getChildren())
+        {
+            auto found = findSkyBoxTestEntity(child, name);
+            if (found != nullptr)
+            {
+                return found;
+            }
+        }
+        return nullptr;
+    }
+}
+
+IAUX_TEST(SkyBoxControlTests, ProjectRoundTripRendersSkyBoxInEditAndRuntimeMode)
+{
+    TerrainEditorTestGPU gpu;
+    PropertiesTaskManagerGuard taskManager;
+    TerrainEditorTestScope scope(gpu._available ? &gpu : nullptr, false);
+    SkyBoxTestResources textures;
+    auto &resources = iResourceManager::getInstance();
+    auto &project = iProject::getInstance();
+    if (project.isLoaded())
+    {
+        project.unload();
+    }
+
+    const auto dir = textures._dir / "project";
+    std::filesystem::create_directories(dir);
+    std::filesystem::copy_file(textures._dir / "first.png", dir / "sky.png");
+    {
+        std::ofstream(dir / "resource_dictionary.json") << R"([
+            {"alias": "sky_test_texture", "id": "1234-5678-9abc-def0", "source": "sky.png"},
+            {"alias": "sky_test_scene", "id": "1234-5678-9abc-def1", "source": "main.scene"}
+        ])";
+        std::ofstream(dir / "project_config.project") << R"({
+            "projectName": "Sky Box Test",
+            "projectScene": {
+                "id": "1234-5678-9abc-def2",
+                "systems": ["igor_transform_system", "igor_camera_system", "igor_mesh_render_system"]
+            },
+            "scenes": [{"active": true, "id": "1234-5678-9abc-def1", "name": "main"}]
+        })";
+        std::ofstream(dir / "main.scene") << R"({
+            "entityScene": {
+                "entities": [
+                    {
+                        "active": true,
+                        "id": "1234-5678-9abc-def3",
+                        "name": "sky",
+                        "components": [{"componentType": "skyBox", "texture": "1234-5678-9abc-def0", "boxSize": 120.0}]
+                    },
+                    {
+                        "active": true,
+                        "id": "1234-5678-9abc-def4",
+                        "name": "camera",
+                        "components": [{"clearColor":{"a":1.0,"b":0.4000000059604645,"g":0.4000000059604645,"r":0.4000000059604645},"clearColorActive":true,"clearDepth":1.0,"clearDepthActive":true,"clipFar":10000.0,"clipNear":0.009999999776482582,"componentType":"camera","fov":45.0,"orthoBottom":-1.0,"orthoLeft":-1.0,"orthoRight":1.0,"orthoTop":1.0,"perspective":true,"viewport":{"height":1.0,"width":1.0,"x":0.0,"y":0.0}},{"componentType":"transform","orientation":{"x":0.0,"y":0.0,"z":0.0},"position":{"x":0.0,"y":0.0,"z":0.0},"scale":{"x":1.0,"y":1.0,"z":1.0}}]
+                    }
+                ],
+                "id": "1234-5678-9abc-def5",
+                "name": "main"
+            }
+        })";
+    }
+
+    const iaString projectFile((dir / "project_config.project").string().c_str());
+    auto findSky = [&]() -> iSkyBoxComponentPtr
+    {
+        auto scene = project.getRootScene();
+        if (scene == nullptr)
+        {
+            return nullptr;
+        }
+        const auto begin = std::chrono::steady_clock::now();
+        while (std::chrono::steady_clock::now() - begin < std::chrono::seconds(10))
+        {
+            (scene->*getTerrainEditorTestAccess(TerrainEditorTestSceneFlush()))();
+            auto entity = findSkyBoxTestEntity(scene->getRootEntity(), "sky");
+            if (entity != nullptr && entity->getComponent<iSkyBoxComponent>() != nullptr)
+            {
+                return entity->getComponent<iSkyBoxComponent>();
+            }
+            scope.frame();
+            std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        }
+        return nullptr;
+    };
+
+    iRenderer *renderer = nullptr;
+    iRenderTargetID target = DEFAULT_RENDER_TARGET;
+    if (gpu._available)
+    {
+        scope.ensure<iRenderer>();
+        renderer = &iRenderer::getInstance();
+        target = renderer->createRenderTarget(64, 64, iColorFormat::RGBA, iRenderTargetType::ToRenderBuffer, true);
+        renderer->setRenderTarget(target);
+        resources.addSearchPath(iaString(findTerrainEditorFont().parent_path().parent_path().string().c_str()));
+    }
+
+    iView view;
+    view.setClearColorActive(true);
+    view.setClearColor(iaColor4f(0.0f, 0.0f, 1.0f, 1.0f));
+    (view.*getTerrainEditorTestAccess(SkyBoxViewWindow()))(iaRectanglei(0, 0, 64, 64));
+
+    auto render = [&]() -> std::vector<int>
+    {
+        renderer->setRenderTarget(target);
+        renderer->setViewport(0, 0, 64, 64);
+        renderer->clearColorBuffer(iaColor4f(0.0f, 0.0f, 1.0f, 1.0f));
+        (view.*getTerrainEditorTestAccess(SkyBoxViewRender()))();
+        renderer->flush();
+        uint8 pixel[4] = {0, 0, 0, 0};
+        renderer->setRenderTarget(target);
+        renderer->readPixels(32, 32, 1, 1, iColorFormat::RGBA, pixel);
+        return {pixel[0], pixel[1], pixel[2]};
+    };
+
+    auto check = [&](float64 expectedSize)
+    {
+        auto scene = project.getRootScene();
+        IAUX_EXPECT_TRUE(scene != nullptr);
+        auto sky = findSky();
+        IAUX_EXPECT_TRUE(sky != nullptr);
+        if (scene == nullptr || sky == nullptr)
+        {
+            return;
+        }
+
+        IAUX_EXPECT_TRUE(scene->getSystem<iSkyBoxSystem>() != nullptr);
+        size_t skySystems = 0;
+        for (const auto &system : scene->getSystems())
+        {
+            if (system == iSkyBoxSystem::getTypeName())
+            {
+                ++skySystems;
+            }
+        }
+        IAUX_EXPECT_EQUAL(skySystems, static_cast<size_t>(1));
+        IAUX_EXPECT_NEAR(sky->getBoxSize(), expectedSize, 1e-6);
+        IAUX_EXPECT_TRUE(sky->getTexture() != nullptr);
+        if (sky->getTexture() != nullptr)
+        {
+            IAUX_EXPECT_TRUE(sky->getTexture()->getID() == resources.getResourceID("sky_test_texture"));
+        }
+
+        view.setScene(scene);
+        iEntitySystemModule::getInstance().onUpdate(true);
+        scope.frame();
+        (scene->*getTerrainEditorTestAccess(TerrainEditorTestSceneFlush()))();
+
+        if (gpu._available)
+        {
+            const auto visible = render();
+            IAUX_EXPECT_TRUE(visible[0] < 30 && visible[1] > 220 && visible[2] < 30);
+            view.setSkyBoxVisible(false);
+            const auto hidden = render();
+            IAUX_EXPECT_TRUE(hidden[0] >= 95 && hidden[0] <= 110 && hidden[1] >= 95 && hidden[1] <= 110 && hidden[2] >= 95 && hidden[2] <= 110);
+            view.setSkyBoxVisible(true);
+            const auto restored = render();
+            IAUX_EXPECT_TRUE(restored[0] < 30 && restored[1] > 220 && restored[2] < 30);
+        }
+    };
+
+    IAUX_EXPECT_TRUE(view.isSkyBoxVisible());
+
+    project.load(projectFile, iProject::iMode::Edit);
+    check(120.0);
+    auto sky = findSky();
+    if (sky != nullptr)
+    {
+        sky->setBoxSize(300.0);
+    }
+    project.save();
+
+    project.load(projectFile, iProject::iMode::Runtime);
+    check(300.0);
+
+    project.load(projectFile, iProject::iMode::Edit);
+    check(300.0);
+    project.setMode(iProject::iMode::Runtime);
+    check(300.0);
+    project.setMode(iProject::iMode::Edit);
+    check(300.0);
+
+    project.unload();
+    if (gpu._available)
+    {
+        resources.removeSearchPath(iaString(findTerrainEditorFont().parent_path().parent_path().string().c_str()));
+        renderer->setRenderTarget();
+        renderer->destroyRenderTarget(target);
+    }
+}
