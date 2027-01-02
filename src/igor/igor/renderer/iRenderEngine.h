@@ -111,6 +111,16 @@ namespace igor
          */
         bool isOctreeVisible() const;
 
+        /*! defines if physics colliders are shown or not
+
+        \param colliders if true physics colliders are shown
+        */
+        void setPhysicsCollidersVisible(bool colliders = true);
+
+        /*! \returns true if physics colliders are shown
+         */
+        bool isPhysicsCollidersVisible() const;
+
         /*! renders the given octree
 
         \param octree the octree to render
@@ -197,6 +207,10 @@ namespace igor
         /*! flag if octree is drawn
          */
         bool _showOctree = false;
+
+        /*! if true physics colliders are shown
+         */
+        bool _showPhysicsColliders = false;
 
         /*! recursively draws octree nodes
 

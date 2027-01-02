@@ -58,6 +58,19 @@ namespace igor
 
     typedef iaDelegate<unsigned, iPhysicsBody *, iPhysicsCollision *, const void *> iRayPreFilterDelegate;
 
+    /*! line segment of a physics collider debug wireframe in world space
+     */
+    struct iPhysicsDebugLine
+    {
+        /*! start of the line segment
+         */
+        iaVector3d _start;
+
+        /*! end of the line segment
+         */
+        iaVector3d _end;
+    };
+
     /*! convex cast return info
     */
     struct IGOR_API iConvexCastReturnInfo
@@ -297,6 +310,18 @@ namespace igor
         /*! \returns true if id belongs to a body
         */
         bool isBody(uint64 bodyID);
+
+        /*! appends the world space edges of the collision shape of a body
+
+        used for debug drawing of physics colliders. primitives, compounds and mesh collisions (including voxel terrain
+        block colliders) are converted to polygons and each polygon edge becomes a line segment. existing entries in lines
+        are kept. waits for a running physics update to finish. must not be called from physics callbacks
+
+        \param bodyID body to extract the collider of
+        \param[out] lines receives the line segments
+        \returns true if the body exists
+        */
+        bool getCollisionDebugLines(iPhysicsBodyID bodyID, std::vector<iPhysicsDebugLine> &lines);
 
         /*! creates newton collision in shape of a box
 

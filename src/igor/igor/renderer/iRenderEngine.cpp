@@ -210,6 +210,16 @@ namespace igor
         return _showOctree;
     }
 
+    void iRenderEngine::setPhysicsCollidersVisible(bool colliders)
+    {
+        _showPhysicsColliders = colliders;
+    }
+
+    bool iRenderEngine::isPhysicsCollidersVisible() const
+    {
+        return _showPhysicsColliders;
+    }
+
     void iRenderEngine::renderOctree(const iOctreed &octree)
     {
         if (!_showOctree || octree.getRoot() == nullptr)

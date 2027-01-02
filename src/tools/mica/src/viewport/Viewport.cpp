@@ -552,6 +552,7 @@ bool Viewport::onKeyDown(const iEventKeyDown &event)
         return true;
 
     case iKeyCode::F9:
+        _viewportScene->getView().setPhysicsCollidersVisible(!_viewportScene->getView().isPhysicsCollidersVisible());
         return true;
 
     case iKeyCode::F10:

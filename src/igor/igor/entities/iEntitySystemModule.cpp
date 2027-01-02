@@ -19,6 +19,7 @@
 #include <igor/entities/systems/iParticleSimulationSystem.h>
 #include <igor/entities/systems/iParticleRenderSystem.h>
 #include <igor/entities/systems/iPhysicsSystem.h>
+#include <igor/entities/systems/iPhysicsDebugRenderSystem.h>
 #include <igor/entities/systems/iWaterSystem.h>
 
 #include <igor/entities/components/iQuadtreeComponent.h>
@@ -102,6 +103,7 @@ namespace igor
         registerSystemType(iParticleSimulationSystem::createInstance, iParticleSimulationSystem::getTypeName());
         registerSystemType(iParticleRenderSystem::createInstance, iParticleRenderSystem::getTypeName());
         registerSystemType(iPhysicsSystem::createInstance, iPhysicsSystem::getTypeName());
+        registerSystemType(iPhysicsDebugRenderSystem::createInstance, iPhysicsDebugRenderSystem::getTypeName());
         registerSystemType(iWaterSystem::createInstance, iWaterSystem::getTypeName());
 
         _simulationFrameTime = iTimer::getInstance().getTime();
@@ -170,6 +172,7 @@ namespace igor
         scene->addSystem(iSpriteRenderSystem::getTypeName()); // render
         scene->addSystem(iParticleRenderSystem::getTypeName());
         scene->addSystem(iWaterSystem::getTypeName());
+        scene->addSystem(iPhysicsDebugRenderSystem::getTypeName());
 
         return scene;
     }
