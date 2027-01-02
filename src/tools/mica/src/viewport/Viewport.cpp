@@ -27,6 +27,7 @@ Viewport::Viewport()
     iProject::getInstance().getProjectLoadedEvent().add(iProjectLoadedDelegate(this, &Viewport::onProjectLoaded));
     iProject::getInstance().getProjectUnloadedEvent().add(iProjectUnloadedDelegate(this, &Viewport::onProjectUnloaded));
     iProject::getInstance().getProjectReloadedEvent().add(iProjectReloadedDelegate(this, &Viewport::onProjectReloaded), false, iaExecuteType::NextFrameMainThread);
+    iProject::getInstance().getProjectReloadedEvent().add(iProjectReloadedDelegate(this, &Viewport::updateSkyBox));
 }
 
 void Viewport::onInitUI()
@@ -112,7 +113,7 @@ void Viewport::onInitUI()
     _buttonSkyBox->setMinSize(24, 24);
     _buttonSkyBox->getClickEvent().add(iClickDelegate(this, &Viewport::onSkyBoxClick));
     _buttonSkyBox->setCheckable(true);
-    _buttonSkyBox->setChecked(_viewportScene->getView().isSkyBoxVisible());
+    _buttonSkyBox->setChecked(_showSkyBox);
     buttonLayout->addWidget(_buttonSkyBox);
 
     boxLayout->addWidget(_viewportScene);
@@ -148,9 +149,15 @@ void Viewport::onBoundsClick(iWidgetPtr source)
 
 void Viewport::onSkyBoxClick(iWidgetPtr source)
 {
-    iView &view = _viewportScene->getView();
-    view.setSkyBoxVisible(!view.isSkyBoxVisible());
-    _buttonSkyBox->setChecked(view.isSkyBoxVisible());
+    _showSkyBox = !_showSkyBox;
+    _buttonSkyBox->setChecked(_showSkyBox);
+    updateSkyBox();
+}
+
+void Viewport::updateSkyBox()
+{
+    const bool runtime = iProject::getInstance().getMode() == iProject::iMode::Runtime;
+    _viewportScene->getView().setSkyBoxVisible(_showSkyBox || runtime);
 }
 
 void Viewport::onChangeCamera(iWidgetPtr source)
@@ -770,6 +777,8 @@ void Viewport::draw()
     {
         return;
     }
+
+    updateSkyBox();
 
     iRenderer::getInstance().drawFilledRectangleColored(getActualRect(), iaColor4f::black, iaColor4f::gray, iaColor4f::gray, iaColor4f::black);
 
