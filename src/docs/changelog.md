@@ -45,6 +45,7 @@ Changelog                           {#changelog}
 - #514 show sky box in mica edit mode with viewport toggle
 - #516 render sky boxes in loaded projects whose system list lacks the sky box system
 - #503 fixed project save tests using hardcoded paths
+- #515 vimes mesh checker and command line tool
 
 0.46.0
 ------

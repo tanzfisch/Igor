@@ -22,6 +22,7 @@ set(ENGINE_FOLDER "01 engine")
 set(EXAMPLES_FOLDER "02 examples")
 set(TOOLS_FOLDER "02 tools")
 set(TESTING_FOLDER "03 testing")
+option(IGOR_BUILD_VIMES "Build Vimes asset inspection library and CLI" ON)
 set(VENDOR_FOLDER "04 vendor")
 set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/lib)
 set(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/lib)
@@ -243,6 +244,29 @@ target_link_libraries(obj2ompf PRIVATE igor)
 set_property(TARGET obj2ompf PROPERTY FOLDER ${TOOLS_FOLDER})
 source_group_special("${OBJ2OMPF_SOURCES}" ${OBJ2OMPF_SRC_DIR})
 
+# Vimes (optional asset inspection library and CLI)
+if(IGOR_BUILD_VIMES)
+    add_subdirectory(src/vimes)
+
+    message(STATUS "vimes")
+    set(VIMES_CLI_SRC_DIR "${CMAKE_CURRENT_SOURCE_DIR}/src/tools/vimes/src/")
+    set(VIMES_CLI_HEADERS_DIR ${VIMES_CLI_SRC_DIR})
+    file(GLOB_RECURSE VIMES_CLI_SOURCES LIST_DIRECTORIES false "${VIMES_CLI_SRC_DIR}*.c*")
+    file(GLOB_RECURSE VIMES_CLI_HEADERS LIST_DIRECTORIES false "${VIMES_CLI_HEADERS_DIR}*.h*" "${VIMES_CLI_HEADERS_DIR}*.inl")
+    list(APPEND VIMES_CLI_SOURCES ${VIMES_CLI_HEADERS})
+    add_executable(vimes ${VIMES_CLI_SOURCES})
+
+    if(IS_GNU)
+        target_compile_definitions(vimes PRIVATE -D_cplusplus=201703L ${IGOR_GNU_BUILD_TYPE})
+        target_compile_options(vimes PRIVATE -std=c++20)
+    endif()
+
+    target_include_directories(vimes PRIVATE ${IGOR_HEADERS_DIR} ${IAUX_HEADERS_DIR})
+    target_link_libraries(vimes PRIVATE igor_vimes igor)
+    set_property(TARGET vimes PROPERTY FOLDER ${TOOLS_FOLDER})
+    source_group_special("${VIMES_CLI_SOURCES}" ${VIMES_CLI_SRC_DIR})
+endif()
+
 # Examples
 set(EXAMPLE_BASE_HEADERS_DIR
     "${CMAKE_CURRENT_SOURCE_DIR}/examples/00_ExampleBase/src/")
@@ -321,6 +345,9 @@ set(IGOR_TEST_HEADERS_DIR ${IGOR_TEST_SRC_DIR})
 file(GLOB_RECURSE IGOR_TEST_SOURCES LIST_DIRECTORIES false "${IGOR_TEST_SRC_DIR}*.c*") #TODO
 file(GLOB_RECURSE IGOR_TEST_HEADERS LIST_DIRECTORIES false "${IGOR_TEST_HEADERS_DIR}*.h*" "${IGOR_TEST_HEADERS_DIR}*.inl") #TODO
 list(APPEND IGOR_TEST_SOURCES ${IGOR_TEST_HEADERS})
+if(NOT IGOR_BUILD_VIMES)
+    list(FILTER IGOR_TEST_SOURCES EXCLUDE REGEX "Vimes\\.cpp$")
+endif()
 add_executable(igorTest ${IGOR_TEST_SOURCES})
 
 if(IS_GNU)
@@ -333,6 +360,9 @@ endif()
 
 target_include_directories(igorTest PRIVATE ${IGOR_TEST_HEADERS_DIR} ${IGOR_HEADERS_DIR})
 target_link_libraries(igorTest PRIVATE igor)
+if(IGOR_BUILD_VIMES)
+    target_link_libraries(igorTest PRIVATE igor_vimes)
+endif()
 set_property(TARGET igorTest PROPERTY FOLDER ${TESTING_FOLDER})
 
 # Igor system tests
