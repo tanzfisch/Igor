@@ -102,6 +102,7 @@ namespace igor
     void iWaterComponent::setChoppiness(float64 choppiness)
     {
         _parameters._choppiness = choppiness;
+        _spectrumDirty = true;
         increaseVersion();
     }
 

@@ -814,6 +814,41 @@ IAUX_TEST(WaterOceanTests, WaterComponentSampleHeightWithoutChopIsUnchanged)
     IAUX_EXPECT_TRUE(maxHeight > 0.0);
 }
 
+IAUX_TEST(WaterOceanTests, WaterComponentSetChoppinessAfterInitUpdatesSimulation)
+{
+    iWaterTestGuard guard;
+    iWaterComponent water;
+    water.setResolution(32);
+    water.setPatchSize(128.0);
+    water.setChoppiness(0.0);
+    water.sampleHeight(0.0, 0.0);
+
+    auto &sim = *(water.*getWaterTestAccess(WaterTestSimulationTag()));
+    IAUX_EXPECT_EQUAL(sim.getParameters()._choppiness, 0.0);
+
+    water.setChoppiness(1.5);
+    water.sampleDisplacement(0.0, 0.0);
+    IAUX_EXPECT_EQUAL(sim.getParameters()._choppiness, 1.5);
+
+    sim.update(2.1);
+    float64 maxHorizontal = 0.0;
+    for (int i = 0; i < 64; ++i)
+    {
+        const iaVector3d d = water.sampleDisplacement(i * 3.1, -i * 2.7);
+        maxHorizontal = std::max(maxHorizontal, std::hypot(d._x, d._z));
+    }
+    IAUX_EXPECT_TRUE(maxHorizontal > 0.01);
+
+    water.setChoppiness(0.0);
+    water.sampleDisplacement(0.0, 0.0);
+    IAUX_EXPECT_EQUAL(sim.getParameters()._choppiness, 0.0);
+
+    sim.update(2.1);
+    const iaVector3d flatChop = water.sampleDisplacement(12.3, -45.6);
+    IAUX_EXPECT_EQUAL(flatChop._x, 0.0);
+    IAUX_EXPECT_EQUAL(flatChop._z, 0.0);
+}
+
 #ifdef WATER_TEST_EGL
 namespace
 {
