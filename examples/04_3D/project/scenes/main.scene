@@ -5,6 +5,36 @@
                 "active": true,
                 "components": [
                     {
+                        "boxSize": 100.0,
+                        "componentType": "skyBox",
+                        "texture": "6cd5-53b0-e5bc-1642"
+                    },
+                    {
+                        "componentType": "transform",
+                        "orientation": {
+                            "x": 0.0,
+                            "y": 0.0,
+                            "z": 0.0
+                        },
+                        "position": {
+                            "x": 0.0,
+                            "y": 0.0,
+                            "z": 0.0
+                        },
+                        "scale": {
+                            "x": 1.0,
+                            "y": 1.0,
+                            "z": 1.0
+                        }
+                    }
+                ],
+                "id": "8329-a241-414c-6295",
+                "name": "Sky Box"
+            },
+            {
+                "active": true,
+                "components": [
+                    {
                         "clearColor": {
                             "a": 1.0,
                             "b": 0.4000000059604645,

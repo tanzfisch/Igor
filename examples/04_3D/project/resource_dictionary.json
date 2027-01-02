@@ -19,6 +19,10 @@
         "source": "models/cat/cat.ompf"
     },
     {
+        "id": "6cd5-53b0-e5bc-1642",
+        "source": "textures/skyboxes/debug.png"
+    },
+    {
         "alias": "example_model_crate",
         "id": "9886-1236-315c-cdf1",
         "source": "models/crate/crate.ompf"
