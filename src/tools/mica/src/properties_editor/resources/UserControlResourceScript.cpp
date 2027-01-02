@@ -36,7 +36,6 @@ void UserControlResourceScript::onUpdateResource()
 
     // TODO
 
-    iResourceManager::getInstance().saveResource(getResourceID());
 }
 
 void UserControlResourceScript::onUpdateUI()

@@ -51,6 +51,13 @@ namespace igor
         \param sprite the sprite to write
         */
         static bool write(const iaString &filename, iSpritePtr sprite);    
+
+        /*! serializes sprite to the text that write would store in its file
+
+        \param sprite the sprite to serialize
+        \returns the serialized sprite, empty on error
+        */
+        static iaString serialize(iSpritePtr sprite);
     };
 
 } // namespace igor

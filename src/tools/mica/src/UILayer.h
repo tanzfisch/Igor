@@ -38,6 +38,8 @@
 #include "settings/Settings.h"
 #include "voxel_terrain_editor/VoxelTerrainEditor.h"
 
+#include <igor/ui/dialogs/iDialogMessageBox.h>
+
 /*! ui layer handling all widget things
  */
 class UILayer : public iLayerWidgets
@@ -88,6 +90,80 @@ private:
     /*! file open/close dialog
      */
     iDialogFileSelect _fileDialog;
+
+    /*! dialog asking what to do with unsaved changes
+     */
+    iDialogMessageBox _unsavedChangesDialog;
+
+    /*! what to do once unsaved changes are saved or discarded
+     */
+    enum class PendingAction
+    {
+        None,
+        CloseProject,
+        Quit,
+        LoadProject,
+        CreateProject
+    };
+
+    /*! pending action waiting for the unsaved changes dialog
+     */
+    PendingAction _pendingAction = PendingAction::None;
+
+    /*! path of the project to load or create once unsaved changes are handled
+     */
+    iaString _pendingPath;
+
+    /*! mode of the project to load once unsaved changes are handled
+     */
+    iProject::iMode _pendingMode = iProject::iMode::Edit;
+
+    /*! true once quitting was approved, so the exit request is not asked again
+     */
+    bool _quitApproved = false;
+
+    /*! last title shown in the window
+     */
+    iaString _windowTitle;
+
+    /*! asks Save / Discard / Cancel if the project has unsaved changes
+
+    \param action the action to perform afterwards
+    \returns true if the action has to wait for the dialog
+    */
+    bool askUnsavedChanges(PendingAction action);
+
+    /*! performs the pending action
+     */
+    void performPendingAction();
+
+    /*! handles the answer of the unsaved changes dialog
+
+    \param dialog the dialog
+    */
+    void onUnsavedChangesDialogClosed(iDialogPtr dialog);
+
+    /*! called before loading a project replaces a loaded project with unsaved changes
+
+    \param path the project to load
+    \param mode the mode to load it in
+    \returns true, the load is taken over until the user decided
+    */
+    bool onLoadProjectRequest(const iaString &path, iProject::iMode mode);
+
+    /*! called before the application exits
+
+    \returns false if quitting has to wait for the unsaved changes dialog
+    */
+    bool onExitRequest();
+
+    /*! updates the window title to show the project and unsaved changes
+     */
+    void updateWindowTitle();
+
+    /*! called every frame
+     */
+    void onUpdate() override;
 
     /*! opens the create project dialog
      */

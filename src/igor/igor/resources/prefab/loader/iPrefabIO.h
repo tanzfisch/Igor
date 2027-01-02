@@ -29,6 +29,7 @@
 #ifndef IGOR_PREFABIO_H
 #define IGOR_PREFABIO_H
 
+#include <igor/entities/iEntityScene.h>
 #include <igor/resources/prefab/iPrefab.h>
 
 #include <igor/utils/iJsonUtil.h>
@@ -53,6 +54,20 @@ namespace igor
         \param prefab the prefab to use
         */
         static bool write(const iaString &filename, const iPrefabPtr &prefab);
+
+        /*! serializes prefab to the text that write would store in its file
+
+        \param prefab the prefab to serialize
+        \returns the serialized prefab, empty on error
+        */
+        static iaString serialize(const iPrefabPtr &prefab);
+
+        /*! serializes an entity scene to the text that write would store for a prefab of it
+
+        \param scene the scene to serialize
+        \returns the serialized scene, empty on error
+        */
+        static iaString serializeScene(iEntityScenePtr scene);
 
     private:
 

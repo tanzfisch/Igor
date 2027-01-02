@@ -23,7 +23,6 @@ void UserControlResourceSprite::onUpdateResource()
         sprite->setTexture(iResourceManager::getInstance().loadResource<iTexture>(id));
     }
 
-    iResourceManager::getInstance().saveResource(getResourceID());
 }
 
 void UserControlResourceSprite::onUpdateTexture(const iWidgetPtr source)

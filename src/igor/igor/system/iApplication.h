@@ -37,6 +37,7 @@
 using namespace iaux;
 
 #include <vector>
+#include <functional>
 #include <array>
 
 namespace igor
@@ -67,6 +68,14 @@ namespace igor
         \param exitCode optional exit code
         */
         void exit(int32 exitCode = 0);
+
+        /*! sets a callback that is asked before the application exits
+
+        returning false keeps the application running, e.g. to ask about unsaved changes first
+
+        \param callback the callback, or nullptr to remove it
+        */
+        void setExitRequestCallback(const std::function<bool()> &callback);
 
         /*! stops/pauses the engine
 
@@ -141,6 +150,10 @@ namespace igor
         iWindowPtr getWindow();
 
     private:
+        /*! callback asked before the application exits
+         */
+        std::function<bool()> _exitRequestCallback;
+
 
         /*! queue of events
         */

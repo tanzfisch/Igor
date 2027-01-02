@@ -186,6 +186,19 @@ void AssetBrowser::onUpdateGridView()
 
             UserControlResourceIcon *icon = new UserControlResourceIcon(relativePath, "", _gridView);
         }
+
+        for (const auto &resourceID : iResourceManager::getInstance().getDictionaryResourceIDs())
+        {
+            const iaString relativePath = iResourceManager::getInstance().getFilename(resourceID);
+            const iaPath resourcePath(iaPath::fixPath(projectDir.getAbsolutePath() + IGOR_PATHSEPARATOR + relativePath));
+            if (resourcePath.exists() ||
+                iaPath::fixPath(resourcePath.getParentPath()) != iaPath::fixPath(_currentPath))
+            {
+                continue;
+            }
+
+            UserControlResourceIcon *icon = new UserControlResourceIcon(relativePath, "", _gridView);
+        }
     }
     else
     {
