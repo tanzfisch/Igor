@@ -53,7 +53,17 @@ public:
     */
     void setSelectionResource(const iResourceID &resourceID);
 
+    /*! clears the properties if they display the deleted resource
+
+    \param resourceID the deleted resource
+     */
+    void onResourceDeleted(const iResourceID &resourceID);
+
 private:
+    /*! resource currently displayed, invalid if no resource is displayed
+     */
+    iResourceID _selectedResource;
+
     /*! scroll widget
      */
     iWidgetScrollPtr _scroll = nullptr;

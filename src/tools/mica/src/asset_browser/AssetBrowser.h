@@ -61,6 +61,12 @@ public:
      */
     const iaString &getProjectPath() const;
 
+    /*! refreshes the asset browser after a project resource was deleted
+
+    \param resourceID the deleted resource
+     */
+    void onResourceDeleted(const iResourceID &resourceID);
+
     /*! \returns resource selection changed event
      */
     ResourceSelectionChangedEvent &getResourceSelectionChangedEvent();
