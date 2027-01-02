@@ -1170,6 +1170,10 @@ namespace igor
         if (componentJson.contains("deepColor")) component->setDeepColor(componentJson["deepColor"].get<iaColor3f>());
         if (componentJson.contains("shallowColor")) component->setShallowColor(componentJson["shallowColor"].get<iaColor3f>());
         if (componentJson.contains("foamColor")) component->setFoamColor(componentJson["foamColor"].get<iaColor3f>());
+        if (componentJson.contains("colorAbsorptionDistance")) component->setColorAbsorptionDistance(componentJson["colorAbsorptionDistance"].get<float64>());
+        if (componentJson.contains("opacityAbsorptionDistance")) component->setOpacityAbsorptionDistance(componentJson["opacityAbsorptionDistance"].get<float64>());
+        if (componentJson.contains("shoreFoamWidth")) component->setShoreFoamWidth(componentJson["shoreFoamWidth"].get<float64>());
+        if (componentJson.contains("refractionStrength")) component->setRefractionStrength(componentJson["refractionStrength"].get<float64>());
         entity->addComponent(component);
     }
 
@@ -1190,6 +1194,10 @@ namespace igor
         componentJson["deepColor"] = component->getDeepColor();
         componentJson["shallowColor"] = component->getShallowColor();
         componentJson["foamColor"] = component->getFoamColor();
+        componentJson["colorAbsorptionDistance"] = component->getColorAbsorptionDistance();
+        componentJson["opacityAbsorptionDistance"] = component->getOpacityAbsorptionDistance();
+        componentJson["shoreFoamWidth"] = component->getShoreFoamWidth();
+        componentJson["refractionStrength"] = component->getRefractionStrength();
     }
 
     void iPrefabIO::connectEntity(iEntityScenePtr scene, const json &entityJson)

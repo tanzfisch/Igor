@@ -73,6 +73,34 @@ private:
      */
     iWidgetLineTextEditPtr _radialExponent = nullptr;
 
+    /*! color picker for deep water color
+     */
+    iUserControlColorPtr _deepColor = nullptr;
+
+    /*! color picker for shallow water color
+     */
+    iUserControlColorPtr _shallowColor = nullptr;
+
+    /*! color picker for foam color
+     */
+    iUserControlColorPtr _foamColor = nullptr;
+
+    /*! text field for shallow-to-deep color absorption distance
+     */
+    iWidgetLineTextEditPtr _colorAbsorptionDistance = nullptr;
+
+    /*! text field for underwater visibility absorption distance
+     */
+    iWidgetLineTextEditPtr _opacityAbsorptionDistance = nullptr;
+
+    /*! text field for shoreline contact foam width
+     */
+    iWidgetLineTextEditPtr _shoreFoamWidth = nullptr;
+
+    /*! text field for seafloor refraction strength
+     */
+    iWidgetLineTextEditPtr _refractionStrength = nullptr;
+
     void onValueChanged(iWidgetPtr source);
     void onDestroyComponent(iEntityPtr entity) override;
 };

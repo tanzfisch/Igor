@@ -125,6 +125,8 @@ namespace igor
     */
     static constexpr const char *UNIFORM_SOLIDCOLOR = "igor_solidColor";
     static constexpr const char *UNIFORM_EYE_POSITION = "igor_eyePosition";
+    static constexpr const char *UNIFORM_VIEWPORT = "igor_viewport";
+    static constexpr const char *UNIFORM_CAMERA_CLIP_PLANES = "igor_cameraClipPlanes";
 
     static constexpr const char *UNIFORM_LIGHT_ORIENTATION = "igor_lightOrientation";
     static constexpr const char *UNIFORM_LIGHT_AMBIENT = "igor_lightAmbient";
@@ -155,6 +157,9 @@ namespace igor
     static constexpr const char *SAMPLER_TEXTURE5 = "igor_matTexture5";
     static constexpr const char *SAMPLER_TEXTURE6 = "igor_matTexture6";
     static constexpr const char *SAMPLER_TEXTURE7 = "igor_matTexture7";
+
+    static constexpr const char *SAMPLER_SCENE_COLOR = "igor_sceneColor";
+    static constexpr const char *SAMPLER_SCENE_DEPTH = "igor_sceneDepth";
 
     /*! renderer utils shared across renderer, shader etc implementations
     */

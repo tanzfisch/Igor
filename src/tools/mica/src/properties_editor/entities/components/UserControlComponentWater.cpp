@@ -107,6 +107,48 @@ void UserControlComponentWater::onInit()
     _radialExponent->setTooltip(exponentTip);
     _radialExponent->setHorizontalAlignment(iHorizontalAlignment::Stretch);
     _radialExponent->getChangeEvent().add(iChangeDelegate(this, &UserControlComponentWater::onValueChanged));
+
+    const iaString deepColorTip("Water color at great depth.");
+    _deepColor = new iUserControlColor(addRow("Deep Color", deepColorTip));
+    _deepColor->setTooltip(deepColorTip);
+    _deepColor->setHorizontalAlignment(iHorizontalAlignment::Stretch);
+    _deepColor->getChangeEvent().add(iChangeDelegate(this, &UserControlComponentWater::onValueChanged));
+
+    const iaString shallowColorTip("Water color in shallow areas over sandbanks and reefs.");
+    _shallowColor = new iUserControlColor(addRow("Shallow Color", shallowColorTip));
+    _shallowColor->setTooltip(shallowColorTip);
+    _shallowColor->setHorizontalAlignment(iHorizontalAlignment::Stretch);
+    _shallowColor->getChangeEvent().add(iChangeDelegate(this, &UserControlComponentWater::onValueChanged));
+
+    const iaString foamColorTip("Color of wave crest and shoreline contact foam.");
+    _foamColor = new iUserControlColor(addRow("Foam Color", foamColorTip));
+    _foamColor->setTooltip(foamColorTip);
+    _foamColor->setHorizontalAlignment(iHorizontalAlignment::Stretch);
+    _foamColor->getChangeEvent().add(iChangeDelegate(this, &UserControlComponentWater::onValueChanged));
+
+    const iaString colorAbsTip("Depth in meters over which water transitions from shallow to deep color.");
+    _colorAbsorptionDistance = new iWidgetLineTextEdit(addRow("Color Depth", colorAbsTip));
+    _colorAbsorptionDistance->setTooltip(colorAbsTip);
+    _colorAbsorptionDistance->setHorizontalAlignment(iHorizontalAlignment::Stretch);
+    _colorAbsorptionDistance->getChangeEvent().add(iChangeDelegate(this, &UserControlComponentWater::onValueChanged));
+
+    const iaString opacityAbsTip("Depth in meters over which the underwater seafloor fades from view (water clarity).");
+    _opacityAbsorptionDistance = new iWidgetLineTextEdit(addRow("Clarity (m)", opacityAbsTip));
+    _opacityAbsorptionDistance->setTooltip(opacityAbsTip);
+    _opacityAbsorptionDistance->setHorizontalAlignment(iHorizontalAlignment::Stretch);
+    _opacityAbsorptionDistance->getChangeEvent().add(iChangeDelegate(this, &UserControlComponentWater::onValueChanged));
+
+    const iaString shoreFoamTip("Water depth in meters within which shoreline contact foam appears (0 disables shoreline foam).");
+    _shoreFoamWidth = new iWidgetLineTextEdit(addRow("Shore Foam", shoreFoamTip));
+    _shoreFoamWidth->setTooltip(shoreFoamTip);
+    _shoreFoamWidth->setHorizontalAlignment(iHorizontalAlignment::Stretch);
+    _shoreFoamWidth->getChangeEvent().add(iChangeDelegate(this, &UserControlComponentWater::onValueChanged));
+
+    const iaString refractTip("Seafloor refraction offset strength driven by surface normals (0 disables refraction).");
+    _refractionStrength = new iWidgetLineTextEdit(addRow("Refraction", refractTip));
+    _refractionStrength->setTooltip(refractTip);
+    _refractionStrength->setHorizontalAlignment(iHorizontalAlignment::Stretch);
+    _refractionStrength->getChangeEvent().add(iChangeDelegate(this, &UserControlComponentWater::onValueChanged));
 }
 
 void UserControlComponentWater::onValueChanged(iWidgetPtr source)
@@ -142,6 +184,13 @@ void UserControlComponentWater::onUpdateUI()
     _radialRings->setText(iaString::toString(comp->getRadialRings()));
     _angularSegments->setText(iaString::toString(comp->getAngularSegments()));
     _radialExponent->setText(iaString::toString(comp->getRadialExponent(), 2));
+    _deepColor->setColor(comp->getDeepColor());
+    _shallowColor->setColor(comp->getShallowColor());
+    _foamColor->setColor(comp->getFoamColor());
+    _colorAbsorptionDistance->setText(iaString::toString(comp->getColorAbsorptionDistance(), 2));
+    _opacityAbsorptionDistance->setText(iaString::toString(comp->getOpacityAbsorptionDistance(), 2));
+    _shoreFoamWidth->setText(iaString::toString(comp->getShoreFoamWidth(), 2));
+    _refractionStrength->setText(iaString::toString(comp->getRefractionStrength(), 3));
     _ignoreUpdate = false;
 }
 
@@ -173,6 +222,16 @@ void UserControlComponentWater::onUpdateComponent()
     {
         comp->setRadialExponent(std::max(1.0, iaString::toFloat(_radialExponent->getText())));
     }
+    const iaColor4f deep = _deepColor->getColor();
+    comp->setDeepColor(iaColor3f(deep._r, deep._g, deep._b));
+    const iaColor4f shallow = _shallowColor->getColor();
+    comp->setShallowColor(iaColor3f(shallow._r, shallow._g, shallow._b));
+    const iaColor4f foam = _foamColor->getColor();
+    comp->setFoamColor(iaColor3f(foam._r, foam._g, foam._b));
+    comp->setColorAbsorptionDistance(std::max(0.01, iaString::toFloat(_colorAbsorptionDistance->getText())));
+    comp->setOpacityAbsorptionDistance(std::max(0.01, iaString::toFloat(_opacityAbsorptionDistance->getText())));
+    comp->setShoreFoamWidth(std::max(0.0, iaString::toFloat(_shoreFoamWidth->getText())));
+    comp->setRefractionStrength(std::max(0.0, iaString::toFloat(_refractionStrength->getText())));
 }
 
 void UserControlComponentWater::onDestroyComponent(iEntityPtr entity)

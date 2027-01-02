@@ -62,6 +62,10 @@ namespace igor
          */
         static const int32 RENDER_ORDER_MIN = 0;
 
+        /*! transparent pass render order value
+         */
+        static const int32 RENDER_ORDER_TRANSPARENT = 300;
+
         /*! max render order value
          */
         static const int32 RENDER_ORDER_MAX = 400;
@@ -140,6 +144,26 @@ namespace igor
          */
         bool hasVelocityOrientedConfig() const;
 
+        /*! \returns true if shader samples the opaque scene color copy
+         */
+        bool hasSceneColor() const;
+
+        /*! \returns true if shader samples the opaque scene depth copy
+         */
+        bool hasSceneDepth() const;
+
+        /*! \returns true if shader requires a copy of the opaque scene buffers
+         */
+        bool needsSceneCopy() const;
+
+        /*! \returns true if shader declares viewport uniform
+         */
+        bool hasViewport() const;
+
+        /*! \returns true if shader declares camera clip planes uniform
+         */
+        bool hasCameraClipPlanes() const;
+
         /*! \returns true if given texture unit is used
 
         \param texUnit the given texture unit
@@ -212,6 +236,22 @@ namespace igor
         /*! if true shader usese verlocity oriented property
          */
         bool _hasConfigVelocityOriented = false;
+
+        /*! if true shader samples opaque scene color copy
+         */
+        bool _hasSceneColor = false;
+
+        /*! if true shader samples opaque scene depth copy
+         */
+        bool _hasSceneDepth = false;
+
+        /*! if true shader uses viewport uniform
+         */
+        bool _hasViewport = false;
+
+        /*! if true shader uses camera clip planes uniform
+         */
+        bool _hasCameraClipPlanes = false;
 
         /*! list of avail able texture units in shader
          */

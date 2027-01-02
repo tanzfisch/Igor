@@ -138,11 +138,26 @@ namespace igor
 
         /*! bilinearly samples wave elevation at given world XZ coordinates
 
+        samples the displacement field directly at the undisplaced coordinates;
+        use sampleSurfaceDisplacement to account for horizontal chop
+
         \param worldX world X coordinate
         \param worldZ world Z coordinate
         \returns wave height offset in meters
         */
         float64 sampleHeight(float64 worldX, float64 worldZ) const;
+
+        /*! samples the displacement of the visible ocean surface at given world XZ coordinates
+
+        inverts the horizontal chop displacement with a fixed number of Newton iterations
+        to find the undisplaced point whose displaced position matches the given coordinates.
+        With zero choppiness the height is sampled directly and the horizontal components are zero
+
+        \param worldX world X coordinate of the visible surface
+        \param worldZ world Z coordinate of the visible surface
+        \returns displacement offset in meters
+        */
+        iaVector3d sampleSurfaceDisplacement(float64 worldX, float64 worldZ) const;
 
         /*! evaluates the JONSWAP frequency spectrum S(omega)
 

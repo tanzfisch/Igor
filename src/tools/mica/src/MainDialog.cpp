@@ -3,6 +3,7 @@
 // see copyright notice in corresponding header file
 
 #include "MainDialog.h"
+#include "outliner/WriteProtection.h"
 
 #include <codecvt>
 #include <filesystem>
@@ -16,6 +17,15 @@ MainDialog::MainDialog()
 
     iProject::getInstance().getProjectLoadedEvent().add(iProjectLoadedDelegate(this, &MainDialog::onProjectLoaded));
     iProject::getInstance().getProjectUnloadedEvent().add(iProjectUnloadedDelegate(this, &MainDialog::onProjectUnloaded));
+}
+
+MainDialog::~MainDialog()
+{
+    if (iProject::isInstantiated())
+    {
+        iProject::getInstance().getProjectLoadedEvent().remove(iProjectLoadedDelegate(this, &MainDialog::onProjectLoaded));
+        iProject::getInstance().getProjectUnloadedEvent().remove(iProjectUnloadedDelegate(this, &MainDialog::onProjectUnloaded));
+    }
 }
 
 void MainDialog::onInitUI()
@@ -119,6 +129,10 @@ iWidgetMenuBarPtr MainDialog::createMenu()
     iWidgetMenuPtr viewMenu = new iWidgetMenu("View");
     // TODO move viewport buttons in here
     menuBar->addMenu(viewMenu);
+
+    iWidgetMenuPtr createMenu = new iWidgetMenu("Create");
+    createMenu->getPreMenuOpenEvent().add(iPreMenuOpenDelegate(this, &MainDialog::onCreateMenuOpen));
+    menuBar->addMenu(createMenu);
 
     iWidgetMenuPtr projectMenu = new iWidgetMenu("Project");
     projectMenu->addCallback(iClickDelegate(this, &MainDialog::onSaveProjectTree), "Save Project Tree", "Saves the current project tree to a text file");
@@ -260,6 +274,55 @@ void MainDialog::onSaveProjectTreeDialogClosed(iDialogPtr dialog)
     else
     {
         con_err("can't write project tree to \"" << path << "\"");
+    }
+}
+
+static std::shared_ptr<iEntityActionContext> getMainCreateEntityContext()
+{
+    iProject &project = iProject::getInstance();
+    iEntityScenePtr scene = project.isLoaded() ? project.getRootScene() : nullptr;
+    if (scene == nullptr)
+    {
+        return nullptr;
+    }
+
+    iEntityPtr parent = scene->getRootEntity();
+    for (const auto &entityID : scene->getSelection())
+    {
+        iEntityPtr selected = scene->getEntity(entityID);
+        if (selected != nullptr)
+        {
+            parent = selected;
+            break;
+        }
+    }
+
+    return std::make_shared<iEntityActionContext>(scene->getID(), std::vector<iEntityID>{parent->getID()});
+}
+
+void MainDialog::onCreateMenuOpen(iWidgetMenuPtr menu)
+{
+    menu->clear();
+
+    auto context = getMainCreateEntityContext();
+    if (context == nullptr)
+    {
+        iActionPtr action = iActionManager::getInstance().getAction("igor:create_new_entity");
+        menu->addCallback(iClickDelegate(this, &MainDialog::onCreateEntity), action->getBrief(), action->getDescription(), action->getIcon(), false);
+        return;
+    }
+
+    const bool editable = !WriteProtection::getInstance().isAnyWriteProtected(context->getSceneID(), context->getEntities());
+    menu->getDialogMenu()->addAction("igor:create_new_entity", context, editable);
+}
+
+void MainDialog::onCreateEntity(const iWidgetPtr source)
+{
+    auto context = getMainCreateEntityContext();
+    if (context != nullptr &&
+        !WriteProtection::getInstance().isAnyWriteProtected(context->getSceneID(), context->getEntities()))
+    {
+        iActionManager::getInstance().getAction("igor:create_new_entity")->execute(*context);
     }
 }
 

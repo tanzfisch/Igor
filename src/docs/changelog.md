@@ -36,6 +36,11 @@ Changelog                           {#changelog}
 - #484 finite voxel terrain can extend below zero
 - #499 configurable water disc ring distribution
 - #498 fixed mica crash when loading a project while another is loaded
+- #500 water height sampling accounts for horizontal chop displacement
+- #502 fixed water vertex swimming when the camera moves
+- #511 fixed water component setChoppiness not updating simulation
+- #512 mica context menu can create an empty entity
+- #493 depth-aware see-through water with refraction and shoreline foam
 
 0.46.0
 ------

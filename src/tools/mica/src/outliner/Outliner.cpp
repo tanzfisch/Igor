@@ -72,6 +72,8 @@ void Outliner::onInitUI()
 
     auto layout = new iWidgetBoxLayout(iWidgetBoxLayoutType::Vertical, this);
     layout->setVerticalAlignment(iVerticalAlignment::Stretch);
+    layout->getContextMenuEvent().add(iContextMenuDelegate(this, &Outliner::onContextMenuTreeView));
+    getContextMenuEvent().add(iContextMenuDelegate(this, &Outliner::onContextMenuTreeView));
     layout->setHorizontalAlignment(iHorizontalAlignment::Stretch);
     layout->setStretchIndex(1);
 
@@ -228,14 +230,13 @@ void Outliner::onTreeViewSelectionChanged(const iWidgetPtr source)
 
 void Outliner::onContextMenuTreeView(const iWidgetPtr source)
 {
-    auto projectScene = iProject::getInstance().getRootScene();
-    if (projectScene == nullptr)
+    if (source == nullptr)
     {
         return;
     }
 
-    if (!source->getUserData().hasValue() ||
-        source->getUserData().getType() != iAnyType::iItemPath)
+    auto projectScene = iProject::getInstance().getRootScene();
+    if (projectScene == nullptr)
     {
         return;
     }
@@ -245,9 +246,19 @@ void Outliner::onContextMenuTreeView(const iWidgetPtr source)
     bool isScene = false;
 
     std::vector<iItemPath> selectedItemPaths = _treeView->getSelectedItemPaths();
-    const iItemPath itemPath = source->getUserData().getValue<iItemPath>();
-    selectedItemPaths.erase(std::remove(selectedItemPaths.begin(), selectedItemPaths.end(), itemPath), selectedItemPaths.end());
-    selectedItemPaths.insert(selectedItemPaths.begin(), itemPath);
+    if (!source->getUserData().hasValue() ||
+        source->getUserData().getType() != iAnyType::iItemPath)
+    {
+        isRoot = true;
+        entities.push_back(projectScene->getRootEntity()->getID());
+        selectedItemPaths.clear();
+    }
+    else
+    {
+        const iItemPath itemPath = source->getUserData().getValue<iItemPath>();
+        selectedItemPaths.erase(std::remove(selectedItemPaths.begin(), selectedItemPaths.end(), itemPath), selectedItemPaths.end());
+        selectedItemPaths.insert(selectedItemPaths.begin(), itemPath);
+    }
 
     for (const auto &selectedItemPath : selectedItemPaths)
     {
@@ -308,21 +319,17 @@ void Outliner::onContextMenuTreeView(const iWidgetPtr source)
 
     if (!entities.empty())
     {
-        if (isRoot)
+        _contextMenu.addAction("igor:create_new_entity", actionContext, editable);
+        _contextMenu.addCallback(iClickDelegate(this, &Outliner::onCreateSkyBoxEntity), "Create Sky Box", "Creates an entity with a Sky Box component.", "", editable, actionContext);
+        _contextMenu.addCallback(iClickDelegate(this, &Outliner::onCreateWaterEntity), "Create Water", "Creates an entity with an FFT Ocean Water component.", "", editable, actionContext);
+        _contextMenu.addCallback(iClickDelegate(this, &Outliner::onCreateParticleSystemEntity), "Create Particle System", "Creates an entity with a 3D Particle System component.", "", editable, actionContext);
+        _contextMenu.addCallback(iClickDelegate(this, &Outliner::onCreateParticleEmitterEntity), "Create Particle Emitter", "Creates an entity with a Particle Emitter component.", "", editable, actionContext);
+        _contextMenu.addCallback(iClickDelegate(this, &Outliner::onCreatePhysicsBodyEntity), "Create Physics Body", "Creates an entity with a Physics Body component.", "", editable, actionContext);
+        _contextMenu.addCallback(iClickDelegate(this, &Outliner::onCreateAudioSourceEntity), "Create Audio Source", "Creates an entity with a Positional Audio Source component.", "", editable, actionContext);
+        _contextMenu.addCallback(iClickDelegate(this, &Outliner::onCreateAudioListenerEntity), "Create Audio Listener", "Creates an entity with an Audio Listener component.", "", editable, actionContext);
+        _contextMenu.addCallback(iClickDelegate(this, &Outliner::onCreateLODSwitchEntity), "Create LOD Switch", "Creates an entity with a Distance LOD Switch component.", "", editable, actionContext);
+        if (!isRoot)
         {
-            // TODO
-        }
-        else
-        {
-            _contextMenu.addAction("igor:create_new_entity", actionContext, editable);
-            _contextMenu.addCallback(iClickDelegate(this, &Outliner::onCreateSkyBoxEntity), "Create Sky Box", "Creates an entity with a Sky Box component.", "", editable, actionContext);
-            _contextMenu.addCallback(iClickDelegate(this, &Outliner::onCreateWaterEntity), "Create Water", "Creates an entity with an FFT Ocean Water component.", "", editable, actionContext);
-            _contextMenu.addCallback(iClickDelegate(this, &Outliner::onCreateParticleSystemEntity), "Create Particle System", "Creates an entity with a 3D Particle System component.", "", editable, actionContext);
-            _contextMenu.addCallback(iClickDelegate(this, &Outliner::onCreateParticleEmitterEntity), "Create Particle Emitter", "Creates an entity with a Particle Emitter component.", "", editable, actionContext);
-            _contextMenu.addCallback(iClickDelegate(this, &Outliner::onCreatePhysicsBodyEntity), "Create Physics Body", "Creates an entity with a Physics Body component.", "", editable, actionContext);
-            _contextMenu.addCallback(iClickDelegate(this, &Outliner::onCreateAudioSourceEntity), "Create Audio Source", "Creates an entity with a Positional Audio Source component.", "", editable, actionContext);
-            _contextMenu.addCallback(iClickDelegate(this, &Outliner::onCreateAudioListenerEntity), "Create Audio Listener", "Creates an entity with an Audio Listener component.", "", editable, actionContext);
-            _contextMenu.addCallback(iClickDelegate(this, &Outliner::onCreateLODSwitchEntity), "Create LOD Switch", "Creates an entity with a Distance LOD Switch component.", "", editable, actionContext);
             _contextMenu.addAction("igor:delete_entity", actionContext, removable);
             _contextMenu.addSeparator();
 

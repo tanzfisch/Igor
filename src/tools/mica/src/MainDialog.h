@@ -47,9 +47,9 @@ public:
      */
     MainDialog();
 
-    /*! does nothing
+    /*! unregisters from project events
      */
-    ~MainDialog() = default;
+    ~MainDialog();
 
     /*! \returns create project event
      */
@@ -159,6 +159,18 @@ private:
     /*! on play button pressed
      */
     void onPlayStop(iWidgetPtr source);
+
+    /*! populates the create menu for the current project and selection
+
+    \param menu the create menu
+    */
+    void onCreateMenuOpen(iWidgetMenuPtr menu);
+
+    /*! executes the create entity action for the current project and selection
+
+    \param source the event source
+    */
+    void onCreateEntity(const iWidgetPtr source);
 
     /*! on project loaded event
 

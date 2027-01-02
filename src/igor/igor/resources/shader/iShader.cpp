@@ -38,14 +38,23 @@ namespace igor
 
         _shaderProgram = shaderProgram;
 
+        _hasDirectionalLight = false;
+        _hasEyePosition = false;
+        _hasModelViewProjectionMatrix = false;
+        _hasModelMatrix = false;
+        _hasModelViewMatrix = false;
+        _hasViewProjectionMatrix = false;
+        _hasSurfaceProperties = false;
+        _hasSolidColor = false;
+        _hasConfigTiling = false;
+        _hasConfigVelocityOriented = false;
+        _hasSceneColor = false;
+        _hasSceneDepth = false;
+        _hasViewport = false;
+        _hasCameraClipPlanes = false;
+
         if (_shaderProgram == nullptr)
         {
-            _hasDirectionalLight = false;
-            _hasEyePosition = false;
-            _hasModelViewProjectionMatrix = false;
-            _hasModelMatrix = false;
-            _hasSurfaceProperties = false;
-            _hasSolidColor = false;
             return;
         }
 
@@ -107,6 +116,11 @@ namespace igor
             _hasSolidColor = true;
         }
 
+        _hasSceneColor = _shaderProgram->hasUniformLocation(SAMPLER_SCENE_COLOR);
+        _hasSceneDepth = _shaderProgram->hasUniformLocation(SAMPLER_SCENE_DEPTH);
+        _hasViewport = _shaderProgram->hasUniformLocation(UNIFORM_VIEWPORT);
+        _hasCameraClipPlanes = _shaderProgram->hasUniformLocation(UNIFORM_CAMERA_CLIP_PLANES);
+
         for (int i = 0; i < MAX_TEXTURE_UNITS; ++i)
         {
             std::stringstream shaderProperty;
@@ -163,6 +177,31 @@ namespace igor
     bool iShader::hasVelocityOrientedConfig() const
     {
         return _hasConfigVelocityOriented;
+    }
+
+    bool iShader::hasSceneColor() const
+    {
+        return _hasSceneColor;
+    }
+
+    bool iShader::hasSceneDepth() const
+    {
+        return _hasSceneDepth;
+    }
+
+    bool iShader::needsSceneCopy() const
+    {
+        return _hasSceneColor || _hasSceneDepth;
+    }
+
+    bool iShader::hasViewport() const
+    {
+        return _hasViewport;
+    }
+
+    bool iShader::hasCameraClipPlanes() const
+    {
+        return _hasCameraClipPlanes;
     }
 
     bool iShader::hasTextureUnit(uint32 texUnit) const
