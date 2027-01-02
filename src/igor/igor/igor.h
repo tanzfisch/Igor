@@ -102,6 +102,7 @@
 #include <igor/entities/components/iCameraComponent.h>
 #include <igor/entities/components/iCircleComponent.h>
 #include <igor/entities/components/iMeshRenderComponent.h>
+#include <igor/entities/iMaterialAssignment.h>
 #include <igor/entities/components/iMeshReferenceComponent.h>
 #include <igor/entities/components/iOctreeComponent.h>
 #include <igor/entities/components/iQuadtreeComponent.h>

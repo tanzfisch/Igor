@@ -61,6 +61,7 @@ Changelog                           {#changelog}
 - #528 tunable water edge fade without pale waterline
 - #528 seafloor tint distance independent of water color absorption
 - #528 water sky reflection color and skybox reflections
+- #527 added dockable materials panel to mica with drag and drop material assignment
 
 0.46.0
 ------

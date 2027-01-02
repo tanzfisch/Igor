@@ -4,6 +4,7 @@
 
 #include "Viewport.h"
 #include "../outliner/WriteProtection.h"
+#include "../materials/MaterialDrop.h"
 
 #include "overlay/TransformOverlay.h"
 #include "overlay/LightOverlay.h"
@@ -778,6 +779,24 @@ void Viewport::draw()
     }
 }
 
+iEntityPtr Viewport::getEntityAt(const iaVector2f &mousePos)
+{
+    const iaRectanglef rect = _viewportScene->getActualRect();
+    if (mousePos._x < rect._x || mousePos._x >= rect._x + rect._width ||
+        mousePos._y < rect._y || mousePos._y >= rect._y + rect._height)
+    {
+        return nullptr;
+    }
+
+    iEntityID entityID = getEntityIDAt(static_cast<int32>(mousePos._x), static_cast<int32>(mousePos._y));
+    iEntityScenePtr scene = iEntitySystemModule::getInstance().getScene(_viewportScene->getView().getSceneID());
+    if (entityID.isValid() && scene != nullptr)
+    {
+        return scene->getEntity(entityID);
+    }
+    return nullptr;
+}
+
 void Viewport::onDragMove(iDrag &drag, const iaVector2f &mousePos)
 {
     const iMimeData &mimeData = drag.getMimeData();
@@ -793,6 +812,19 @@ void Viewport::onDragMove(iDrag &drag, const iaVector2f &mousePos)
     if (resourceType == IGOR_RESOURCE_MODEL)
     {
         drag.accept();
+        return;
+    }
+
+    if (resourceType == IGOR_RESOURCE_MATERIAL)
+    {
+        if (MaterialDrop::canDrop(getEntityAt(mousePos), id))
+        {
+            drag.accept();
+        }
+        else
+        {
+            drag.reject();
+        }
         return;
     }
 
@@ -823,4 +855,9 @@ void Viewport::onDrop(const iDrag &drag, const iaVector2f &mousePos)
         return;
     }
 
+    const iResourceID id = mimeData.getResourceID();
+    if (iResourceManager::getInstance().getType(id) == IGOR_RESOURCE_MATERIAL)
+    {
+        MaterialDrop::drop(getEntityAt(mousePos), id);
+    }
 }

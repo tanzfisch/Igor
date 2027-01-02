@@ -37,6 +37,7 @@ IGOR_EVENT_DEFINITION_NO_ARGS(LoadProject);
 IGOR_EVENT_DEFINITION_NO_ARGS(SaveProject);
 IGOR_EVENT_DEFINITION_NO_ARGS(CloseProject);
 IGOR_EVENT_DEFINITION_NO_ARGS(OpenSettings);
+IGOR_EVENT_DEFINITION_NO_ARGS(ToggleMaterials);
 
 /*! main dialog
  */
@@ -71,7 +72,25 @@ public:
      */
     CloseProjectEvent &getOpenSettingsEvent();
 
+    /*! \returns event to show or hide the materials panel
+     */
+    ToggleMaterialsEvent &getToggleMaterialsEvent();
+
+    /*! sets whether the materials panel is open
+
+    \param open true if the materials panel is open
+     */
+    void setMaterialsPanelOpen(bool open);
+
 private:
+    /*! event to show or hide the materials panel
+     */
+    ToggleMaterialsEvent _toggleMaterials;
+
+    /*! true if the materials panel is open
+     */
+    bool _materialsPanelOpen = false;
+
     /*! create project event
      */
     CreateProjectEvent _createProject;
@@ -131,6 +150,18 @@ private:
     /*! triggers open settings event
      */
     void onOpenSettings(const iWidgetPtr source);
+
+    /*! rebuilds the view menu
+
+    \param menu the view menu
+     */
+    void onViewMenuOpen(iWidgetMenuPtr menu);
+
+    /*! shows or hides the materials panel
+
+    \param source the event source
+     */
+    void onToggleMaterials(const iWidgetPtr source);
 
     /*! creates main application menu
 
