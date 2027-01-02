@@ -361,6 +361,13 @@ namespace igor
         */
         void addToDictionary(const iaString &filename, const iaString &alias = "", const iaUUID &uuid = iaUUID::getInvalid());
 
+        /*! changes the filename of a project resource and updates its loaded instance
+
+        \param resourceID the given resource id
+        \param filename the new filename
+        */
+        void setFilenameInDictionary(const iResourceID &resourceID, const iaString &filename);
+
         /*! removes given resource from dictionary
 
         \param resourceID the given resource id

@@ -112,6 +112,13 @@ namespace igor
         */
         const iResourceID addResource(const iaString &filename, const iaString &alias = "", bool internal = false);
 
+        /*! changes the filename of a project resource while keeping its id and alias
+
+        \param resourceID the given resource id
+        \param filename the new filename
+        */
+        void setFilename(iResourceID resourceID, const iaString &filename);
+
         /*! removes resource with given id
 
         \param resourceID the given resource id

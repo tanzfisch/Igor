@@ -4,6 +4,8 @@ Changelog                           {#changelog}
 0.47.0
 ------
 
+- #535 added project folder context menu to mica asset browser
+- #535 redesigned icon for showing non-registered project files
 - #533 mica asset browser list view and wrapped grid filenames
 - #519 added emitter select box to particle system properties in mica and generic entity dragging from the outliner
 - #460 mica splash screen
