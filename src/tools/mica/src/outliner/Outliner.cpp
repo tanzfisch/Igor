@@ -4,6 +4,7 @@
 
 #include "Outliner.h"
 #include "WriteProtection.h"
+#include "../materials/MaterialDrop.h"
 
 Outliner::Outliner()
 {
@@ -530,6 +531,13 @@ void Outliner::onDragMove(iDrag &drag, const iaVector2f &mousePos)
         return;
     }
 
+    if (resourceType == IGOR_RESOURCE_MATERIAL &&
+        MaterialDrop::canDrop(getItemEntity(_treeView->getItemAt(mousePos)), id))
+    {
+        drag.accept();
+        return;
+    }
+
     drag.reject();
 }
 
@@ -551,6 +559,11 @@ void Outliner::onDrop(const iDrag &drag, const iaVector2f &mousePos)
         iProject::getInstance().addScene(id, name);
         refresh();
         return;
+    }
+
+    if (resourceType == IGOR_RESOURCE_MATERIAL)
+    {
+        MaterialDrop::drop(getItemEntity(_treeView->getItemAt(mousePos)), id);
     }
 }
 

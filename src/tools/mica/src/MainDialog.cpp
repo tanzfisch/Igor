@@ -128,6 +128,8 @@ iWidgetMenuBarPtr MainDialog::createMenu()
 
     iWidgetMenuPtr viewMenu = new iWidgetMenu("View");
     // TODO move viewport buttons in here
+    viewMenu->getPreMenuOpenEvent().add(iPreMenuOpenDelegate(this, &MainDialog::onViewMenuOpen));
+    onViewMenuOpen(viewMenu);
     menuBar->addMenu(viewMenu);
 
     iWidgetMenuPtr createMenu = new iWidgetMenu("Create");
@@ -164,6 +166,34 @@ CloseProjectEvent &MainDialog::getCloseProjectEvent()
 CloseProjectEvent &MainDialog::getOpenSettingsEvent()
 {
     return _openSettings;
+}
+
+void MainDialog::onViewMenuOpen(iWidgetMenuPtr menu)
+{
+    menu->clear();
+    if (_materialsPanelOpen)
+    {
+        menu->addCallback(iClickDelegate(this, &MainDialog::onToggleMaterials), "Hide Materials", "Close the Materials panel");
+    }
+    else
+    {
+        menu->addCallback(iClickDelegate(this, &MainDialog::onToggleMaterials), "Show Materials", "Open the Materials panel");
+    }
+}
+
+void MainDialog::onToggleMaterials(const iWidgetPtr source)
+{
+    _toggleMaterials();
+}
+
+ToggleMaterialsEvent &MainDialog::getToggleMaterialsEvent()
+{
+    return _toggleMaterials;
+}
+
+void MainDialog::setMaterialsPanelOpen(bool open)
+{
+    _materialsPanelOpen = open;
 }
 
 void MainDialog::onCreateProject(const iWidgetPtr source)

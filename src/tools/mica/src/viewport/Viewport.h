@@ -213,6 +213,10 @@ private:
     */
     void onDrop(const iDrag &drag, const iaVector2f &mousePos) override;
 
+    /*! \returns entity under the given window position or nullptr
+     */
+    iEntityPtr getEntityAt(const iaVector2f &mousePos);
+
     /*! called when a resource was loaded
      */
     void onResourceLoaded(const iResourceID resourceID);

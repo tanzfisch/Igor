@@ -58,6 +58,7 @@ Changelog                           {#changelog}
 - #504 underwater fog distance setting in mica and prefabs
 - #518 mica asset browser shows built-in igor assets in a separate read-only tree
 - #520 restored material preview spheres in mica properties and asset browser
+- #527 added dockable materials panel to mica with drag and drop material assignment
 
 0.46.0
 ------
