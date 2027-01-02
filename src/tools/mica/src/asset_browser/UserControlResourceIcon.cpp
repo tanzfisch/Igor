@@ -5,6 +5,7 @@
 #include "UserControlResourceIcon.h"
 
 #include <igor/resources/texture/iThumbnailCache.h>
+#include <igor/resources/shader/iShaderUtils.h>
 #include <iaux/system/iaFile.h>
 
 UserControlResourceIcon::UserControlResourceIcon(const iaString &filename, const iaString &referencePath, const iWidgetPtr parent)
@@ -85,6 +86,11 @@ void UserControlResourceIcon::OnContextMenu(iWidgetPtr source)
 
 void UserControlResourceIcon::onRefresh()
 {
+    if (_material != nullptr)
+    {
+        return;
+    }
+
     iaFile file(iResourceManager::getInstance().resolvePath(_filename));
     iTexturePtr texture = iThumbnailCache::getInstance().getThumbnail(file.getFullFileName());
 
@@ -169,6 +175,12 @@ void UserControlResourceIcon::updateUI()
     }
 
     _picture->setTexture(texture);
+
+    if (_material == nullptr || _material->getID() != _resourceID)
+    {
+        _material = nullptr;
+        _materialRequested = false;
+    }
 }
 
 void UserControlResourceIcon::draw()
@@ -176,6 +188,37 @@ void UserControlResourceIcon::draw()
     if (!isVisible())
     {
         return;
+    }
+
+    if (_resourceID.isValid())
+    {
+        iResourceManager &resources = iResourceManager::getInstance();
+        if (!_materialRequested)
+        {
+            _materialRequested = true;
+            if (resources.getType(_resourceID) == IGOR_RESOURCE_MATERIAL)
+            {
+                _material = resources.getResource<iMaterial>(_resourceID);
+                if (_material == nullptr)
+                {
+                    _material = resources.requestResource<iMaterial>(_resourceID, iResourceCacheMode::Free);
+                }
+            }
+        }
+        if (_material != nullptr)
+        {
+            iMaterialPtr current = resources.getResource<iMaterial>(_resourceID);
+            if (current != nullptr)
+            {
+                _material = current;
+            }
+            iTexturePtr preview = iShaderUtils::getMaterialPreview(_material, true);
+            if (preview != nullptr)
+            {
+                _picture->setCheckerBoard(false);
+                _picture->setTexture(preview);
+            }
+        }
     }
 
     if (isSelected())

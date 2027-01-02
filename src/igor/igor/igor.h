@@ -185,6 +185,7 @@
 #include <igor/ui/widgets/iWidgetMenuBar.h>
 #include <igor/ui/widgets/iWidgetNumberChooser.h>
 #include <igor/ui/widgets/iWidgetPicture.h>
+#include <igor/ui/widgets/iWidgetMaterialPreview.h>
 #include <igor/ui/widgets/iWidgetScroll.h>
 #include <igor/ui/widgets/iWidgetSelectBox.h>
 #include <igor/ui/widgets/iWidgetSlider.h>

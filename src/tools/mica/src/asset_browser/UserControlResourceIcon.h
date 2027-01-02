@@ -90,6 +90,14 @@ private:
     */
     iResourceID _resourceID;
 
+    /*! material shown as a preview sphere
+     */
+    iMaterialPtr _material;
+
+    /*! true once the icon checked whether it represents a material
+     */
+    bool _materialRequested = false;
+
     /*! init ui
      */
     void onInitUI();

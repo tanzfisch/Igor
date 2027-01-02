@@ -53,6 +53,7 @@ Changelog                           {#changelog}
 - #510 physics shape cast queries for spheres, capsules and boxes
 - #508 shared colliders for physics bodies with identical shapes
 - #508 compound sub collisions are released after the compound is built
+- #520 restored material preview spheres in mica properties and asset browser
 
 0.46.0
 ------
