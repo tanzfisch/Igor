@@ -32,6 +32,7 @@ Changelog                           {#changelog}
 - collapsible group box and taller terrain editor layout in mica
 - entity water component
 - entity ompf loader
+- #484 finite voxel terrain can extend below zero
 
 0.46.0
 ------

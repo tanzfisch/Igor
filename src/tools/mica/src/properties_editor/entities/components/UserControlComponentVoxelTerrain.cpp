@@ -37,6 +37,21 @@ void UserControlComponentVoxelTerrain::onInit()
     labelSize->setTooltip(sizeTip);
     _size->getChangeEvent().add(iChangeDelegate(this, &UserControlComponentVoxelTerrain::onValueChanged));
 
+    iWidgetBoxLayoutPtr minLayout = new iWidgetBoxLayout(iWidgetBoxLayoutType::Horizontal, _layout);
+    minLayout->setHorizontalAlignment(iHorizontalAlignment::Stretch);
+    minLayout->setStretchIndex(1);
+    iWidgetLabelPtr labelMin = new iWidgetLabel(minLayout);
+    labelMin->setText("Min (blocks)");
+    labelMin->setMinWidth(MICA_REGULAR_LABEL_SIZE);
+    labelMin->setHorizontalAlignment(iHorizontalAlignment::Left);
+
+    _min = new iUserControlVector(3, minLayout);
+    _min->setHorizontalAlignment(iHorizontalAlignment::Stretch);
+    const iaString minTip("Lower boundary of the terrain in lowest-LOD blocks along X, Y and Z, below the size on each axis. Negative values let the terrain extend below its origin, e.g. for a seafloor.");
+    _min->setTooltip(minTip);
+    labelMin->setTooltip(minTip);
+    _min->getChangeEvent().add(iChangeDelegate(this, &UserControlComponentVoxelTerrain::onValueChanged));
+
     iWidgetBoxLayoutPtr discoveryLayout = new iWidgetBoxLayout(iWidgetBoxLayoutType::Horizontal, _layout);
     discoveryLayout->setHorizontalAlignment(iHorizontalAlignment::Stretch);
     discoveryLayout->setStretchIndex(1);
@@ -146,6 +161,11 @@ void UserControlComponentVoxelTerrain::onUpdateUI()
     _size->setValue(1, static_cast<float64>(bounds._y));
     _size->setValue(2, static_cast<float64>(bounds._z));
 
+    const iaVector3I &minBounds = component->getMinDiscoveryBoundaries();
+    _min->setValue(0, static_cast<float64>(minBounds._x));
+    _min->setValue(1, static_cast<float64>(minBounds._y));
+    _min->setValue(2, static_cast<float64>(minBounds._z));
+
     const iaVector3I &discovery = component->getDiscoveryDistance();
     _discoveryDistance->setValue(0, static_cast<float64>(discovery._x));
     _discoveryDistance->setValue(1, static_cast<float64>(discovery._y));
@@ -183,18 +203,36 @@ void UserControlComponentVoxelTerrain::onUpdateComponent()
         return;
     }
 
-    const auto clampAxis = [](float64 v) -> int64
+    const iaVector3I &currentMinBounds = component->getMinDiscoveryBoundaries();
+    const auto clampAxis = [](float64 v, int64 currentMin) -> int64
     {
         const int64 rounded = static_cast<int64>(std::llround(v));
-        return std::clamp<int64>(rounded, 1, iVoxelTerrainComponent::INFINITE_DISCOVERY_BOUNDARY);
+        return std::clamp<int64>(rounded, std::max<int64>(1, currentMin + 1), iVoxelTerrainComponent::INFINITE_DISCOVERY_BOUNDARY);
     };
-    const iaVector3I newBounds(clampAxis(_size->getValue(0)),
-                               clampAxis(_size->getValue(1)),
-                               clampAxis(_size->getValue(2)));
+    const iaVector3I newBounds(clampAxis(_size->getValue(0), currentMinBounds._x),
+                               clampAxis(_size->getValue(1), currentMinBounds._y),
+                               clampAxis(_size->getValue(2), currentMinBounds._z));
     const iaVector3I &currentBounds = component->getMaxDiscoveryBoundaries();
     if (newBounds._x != currentBounds._x || newBounds._y != currentBounds._y || newBounds._z != currentBounds._z)
     {
         component->setMaxDiscoveryBoundaries(newBounds);
+    }
+
+    const iaVector3I &maxBounds = component->getMaxDiscoveryBoundaries();
+    const auto clampMinAxis = [](float64 v, int64 max) -> int64
+    {
+        if (!std::isfinite(v))
+        {
+            return 0;
+        }
+        return static_cast<int64>(std::llround(std::clamp<float64>(v, -static_cast<float64>(iVoxelTerrainComponent::INFINITE_DISCOVERY_BOUNDARY), static_cast<float64>(max - 1))));
+    };
+    const iaVector3I newMinBounds(clampMinAxis(_min->getValue(0), maxBounds._x),
+                                  clampMinAxis(_min->getValue(1), maxBounds._y),
+                                  clampMinAxis(_min->getValue(2), maxBounds._z));
+    if (newMinBounds._x != currentMinBounds._x || newMinBounds._y != currentMinBounds._y || newMinBounds._z != currentMinBounds._z)
+    {
+        component->setMinDiscoveryBoundaries(newMinBounds);
     }
 
     const auto clampDiscovery = [](float64 v) -> int64
