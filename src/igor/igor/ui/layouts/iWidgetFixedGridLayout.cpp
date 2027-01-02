@@ -3,6 +3,7 @@
 // see copyright notice in corresponding header file
 
 #include <igor/ui/layouts/iWidgetFixedGridLayout.h>
+#include <algorithm>
 
 namespace igor
 {
@@ -31,17 +32,61 @@ namespace igor
         return _minCellSpacing;
     }
 
+    void iWidgetFixedGridLayout::setVerticalCellSpacing(float32 spacing)
+    {
+        _verticalCellSpacing = spacing;
+    }
+
+    void iWidgetFixedGridLayout::setScaled(bool scaled)
+    {
+        _scaled = scaled;
+    }
+
+    void iWidgetFixedGridLayout::setListLayout(bool list)
+    {
+        _listLayout = list;
+    }
+
     void iWidgetFixedGridLayout::calcMinSize()
     {
         if (getParent() != nullptr &&
             !getChildren().empty())
         {
-            float32 width = getParent()->getActualWidth() - _minCellSpacing;
-            float32 iconCountX = std::floor(width / (_cellSize._x + _minCellSpacing));
+            const float32 scale = _scaled ? getScale() : 1.0f;
+            const float32 spacing = _minCellSpacing * scale;
+            const float32 verticalSpacing = (_verticalCellSpacing >= 0.0f ? _verticalCellSpacing : _minCellSpacing) * scale;
+            float32 cellWidth = _cellSize._x * scale;
+            const float32 cellHeight = _cellSize._y * scale;
+
+            if (_listLayout)
+            {
+                const float32 available = std::max(0.0f, getParent()->getActualWidth() - 2.0f * spacing - 20.0f);
+                cellWidth = std::max(cellWidth, available);
+                for (const auto child : getChildren())
+                {
+                    cellWidth = std::max(cellWidth, static_cast<float32>(child->getMinWidth()));
+                }
+                updateMinSize(cellWidth + 2.0f * spacing,
+                              (cellHeight + verticalSpacing) * getChildren().size() + 2.0f * spacing);
+                return;
+            }
+
+            float32 rowHeight = cellHeight;
+            if (_scaled)
+            {
+                rowHeight = 0.0f;
+                for (const auto child : getChildren())
+                {
+                    rowHeight = std::max(rowHeight, static_cast<float32>(child->getMinHeight()));
+                }
+            }
+
+            float32 width = getParent()->getActualWidth() - spacing - (_scaled ? 20.0f : 0.0f);
+            float32 iconCountX = std::max(1.0f, std::floor(width / (cellWidth + spacing)));
             float32 iconCountY = std::ceil((float32)getChildren().size() / iconCountX);
 
-            updateMinSize((_cellSize._x + _minCellSpacing) * iconCountX + _minCellSpacing,
-                          (_cellSize._y + _minCellSpacing) * iconCountY + _minCellSpacing);
+            updateMinSize((cellWidth + spacing) * iconCountX + spacing,
+                          (rowHeight + verticalSpacing) * iconCountY + spacing);
         }
         else
         {
@@ -54,35 +99,61 @@ namespace igor
         const auto &children = getChildren();
         offsets.reserve(children.size());
 
+        const float32 scale = _scaled ? getScale() : 1.0f;
+        const float32 spacing = _minCellSpacing * scale;
+        const float32 verticalSpacing = (_verticalCellSpacing >= 0.0f ? _verticalCellSpacing : _minCellSpacing) * scale;
+        float32 cellWidth = _cellSize._x * scale;
+        const float32 cellHeight = _cellSize._y * scale;
+
+        if (_listLayout)
+        {
+            cellWidth = std::max(cellWidth, getActualWidth() - 2.0f * spacing);
+            float32 y = spacing;
+            for (size_t i = 0; i < children.size(); ++i)
+            {
+                offsets.push_back(iaRectanglef(spacing, y, cellWidth, cellHeight));
+                y += cellHeight + verticalSpacing;
+            }
+            return;
+        }
+
         float32 width = getActualWidth();
         if (getParent() != nullptr)
         {
-            width = getParent()->getActualWidth();
+            width = getParent()->getActualWidth() - (_scaled ? 20.0f : 0.0f);
         }
 
-        const float32 iconCountX = std::floor(width / (_cellSize._x + _minCellSpacing));
-        const float32 noneContentWidth = width - (iconCountX * _cellSize._x);
-        const float32 cellSpacing = std::max(_minCellSpacing, noneContentWidth / (iconCountX + 1.0f));
+        float32 rowHeight = cellHeight;
+        if (_scaled)
+        {
+            rowHeight = 0.0f;
+            for (const auto child : children)
+            {
+                rowHeight = std::max(rowHeight, static_cast<float32>(child->getMinHeight()));
+            }
+        }
+        const float32 iconCountX = std::max(1.0f, std::floor(width / (cellWidth + spacing)));
+        const float32 noneContentWidth = width - (iconCountX * cellWidth);
+        const float32 cellSpacing = std::max(spacing, noneContentWidth / (iconCountX + 1.0f));
 
-        iaRectanglef clientRect(0, 0, _cellSize._x, _cellSize._y);
+        iaRectanglef clientRect(0, 0, cellWidth, rowHeight);
         float32 x = cellSpacing;
-        float32 y = _minCellSpacing;
+        float32 y = spacing;
 
-        for (const auto child : children)
+        for (size_t i = 0; i < children.size(); ++i)
         {
             clientRect.setX(x);
             clientRect.setY(y);
-
             offsets.push_back(clientRect);
 
-            if (x + cellSpacing + _cellSize._x * 2.0 > width)
+            if ((i + 1) % static_cast<size_t>(iconCountX) == 0)
             {
                 x = cellSpacing;
-                y += _cellSize._y + _minCellSpacing;
+                y += rowHeight + verticalSpacing;
             }
             else
             {
-                x += _cellSize._x + cellSpacing;
+                x += cellWidth + cellSpacing;
             }
         }
     }

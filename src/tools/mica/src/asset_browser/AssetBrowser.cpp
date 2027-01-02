@@ -6,6 +6,9 @@
 
 #include "UserControlResourceIcon.h"
 
+#include <algorithm>
+#include <cmath>
+
 AssetBrowser::AssetBrowser()
 {
     _itemData = std::make_unique<iItemData>();
@@ -52,6 +55,22 @@ void AssetBrowser::initUI()
     _showFilesButton->getClickEvent().add(iClickDelegate(this, &AssetBrowser::onClickShowAssetsButton));
     updateContentModeButton();
     buttonLayout->addWidget(_showFilesButton);
+
+    _gridViewButton = new iWidgetButton();
+    _gridViewButton->setCheckable(true);
+    _gridViewButton->setMinSize(50, 30);
+    _gridViewButton->setText("Grid");
+    _gridViewButton->setTooltip("Show assets as a grid");
+    _gridViewButton->getClickEvent().add(iClickDelegate(this, &AssetBrowser::onClickGridView));
+    buttonLayout->addWidget(_gridViewButton);
+
+    _listViewButton = new iWidgetButton();
+    _listViewButton->setCheckable(true);
+    _listViewButton->setMinSize(50, 30);
+    _listViewButton->setText("List");
+    _listViewButton->setTooltip("Show assets as a list");
+    _listViewButton->getClickEvent().add(iClickDelegate(this, &AssetBrowser::onClickListView));
+    buttonLayout->addWidget(_listViewButton);
 
     auto splitter = new iWidgetSplitter(false);
     splitter->setOrientation(iSplitterOrientation::Vertical);
@@ -112,13 +131,69 @@ void AssetBrowser::initUI()
     _gridView = new iWidgetFixedGridLayout();
     _gridView->setVerticalAlignment(iVerticalAlignment::Top);
     _gridView->setHorizontalAlignment(iHorizontalAlignment::Left);
-    _gridView->setCellSize(iaVector2f(150, 150));
+    _gridView->setScaled(true);
+    if (iConfig::isInstantiated() && iConfig::getInstance().hasValue("mica.assetBrowser.view"))
+    {
+        _listView = iConfig::getInstance().getValue("mica.assetBrowser.view") == "list";
+    }
+    updateViewLayout();
     _gridView->getSelectionChangedEvent().add(iSelectionChangedDelegate(this, &AssetBrowser::onSelectionChangedGrid));
 
     iWidgetScrollPtr scroll = new iWidgetScroll();
     scroll->getContextMenuEvent().add(iContextMenuDelegate(this, &AssetBrowser::OnContextMenu));
     scroll->addWidget(_gridView);
     splitter->addWidget(scroll);
+}
+
+void AssetBrowser::onClickGridView(iWidgetPtr source)
+{
+    setListView(false);
+}
+
+void AssetBrowser::onClickListView(iWidgetPtr source)
+{
+    setListView(true);
+}
+
+void AssetBrowser::setListView(bool listView)
+{
+    _listView = listView;
+    updateViewLayout();
+
+    for (auto child : _gridView->getChildren())
+    {
+        auto icon = static_cast<UserControlResourceIcon *>(child);
+        icon->setListView(_listView);
+    }
+
+    if (iConfig::isInstantiated())
+    {
+        iConfig::getInstance().setValue("mica.assetBrowser.view", _listView ? "list" : "grid");
+        iConfig::getInstance().write();
+    }
+}
+
+void AssetBrowser::updateViewLayout()
+{
+    _gridViewButton->setChecked(!_listView);
+    _listViewButton->setChecked(_listView);
+    _gridView->setListLayout(_listView);
+    if (_listView)
+    {
+        _gridView->setCellSize(iaVector2f(200, 36));
+        _gridView->setMinCellSpacing(8);
+        _gridView->setVerticalCellSpacing(2);
+    }
+    else
+    {
+        auto theme = iWidgetManager::getInstance().getTheme();
+        const float32 fontSize = theme != nullptr ? theme->getFontSize() / std::max(0.01f, iWidget::getScale()) : 14.0f;
+        const float32 lineHeight = std::ceil(fontSize * 1.2f);
+        const float32 lines = _hasReferencePaths ? 4.0f : 3.0f;
+        _gridView->setCellSize(iaVector2f(180, 10.0f + 128.0f + 10.0f + lines * lineHeight + 12.0f));
+        _gridView->setMinCellSpacing(20);
+        _gridView->setVerticalCellSpacing(22);
+    }
 }
 
 void AssetBrowser::OnContextMenu(iWidgetPtr source)
@@ -196,6 +271,8 @@ void AssetBrowser::updateContentModeButton()
 void AssetBrowser::onUpdateGridView()
 {
     _gridView->clear();
+    _hasReferencePaths = false;
+    updateViewLayout();
 
     iUserControlTreeViewPtr treeView = _showingEngineAssets ? _engineTreeView : _treeView;
     iItemData *itemData = _showingEngineAssets ? _engineItemData.get() : _itemData.get();
@@ -247,6 +324,7 @@ void AssetBrowser::onUpdateGridView()
             }
 
             UserControlResourceIcon *icon = new UserControlResourceIcon(relativePath, "", _gridView, _showingEngineAssets);
+            icon->setListView(_listView);
         }
 
         const auto resourceIDs = _showingEngineAssets ? resources.getEngineResourceIDs() : resources.getDictionaryResourceIDs();
@@ -261,6 +339,7 @@ void AssetBrowser::onUpdateGridView()
             }
 
             UserControlResourceIcon *icon = new UserControlResourceIcon(relativePath, "", _gridView, _showingEngineAssets);
+            icon->setListView(_listView);
         }
     }
     else
@@ -275,6 +354,8 @@ void AssetBrowser::onUpdateGridView()
 
         const iaString relativePath = iaPath::getRelativePath(projectDir.getAbsolutePath(), file.getFullFileName());
         _currentFocussedResource = _showingEngineAssets ? resources.getEngineResourceID(relativePath) : resources.getResourceID(relativePath);
+        _hasReferencePaths = true;
+        updateViewLayout();
         iModelPtr model = iResourceManager::getInstance().requestResource<iModel>(_currentFocussedResource);
         if (model->isValid())
         {
@@ -284,6 +365,7 @@ void AssetBrowser::onUpdateGridView()
             for (const auto &path : meshPaths)
             {
                 UserControlResourceIcon *icon = new UserControlResourceIcon(relativePath, path, _gridView, _showingEngineAssets);
+                icon->setListView(_listView);
             }
         }
     }
