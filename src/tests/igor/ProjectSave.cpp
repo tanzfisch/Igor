@@ -4,6 +4,7 @@
 #include <igor/entities/iEntityScene.h>
 #include <igor/entities/iEntitySystemModule.h>
 #include <igor/entities/components/iPrefabComponent.h>
+#include <igor/entities/components/iParticleSystemComponent.h>
 #include <igor/resources/config/iConfig.h>
 #include <igor/resources/iResourceManager.h>
 #include <igor/resources/material/iMaterial.h>
@@ -13,6 +14,7 @@
 #include <igor/ui/actions/context/iFilesystemActionContext.h>
 
 #include <filesystem>
+#include <functional>
 #include <fstream>
 #include <map>
 #include <sstream>
@@ -295,4 +297,91 @@ IAUX_TEST(ProjectSaveTests, NewMaterialIsWrittenOnSave)
     IAUX_EXPECT_EQUAL(created.size(), (size_t)0);
     IAUX_EXPECT_EQUAL(saved.size(), (size_t)2);
     IAUX_EXPECT_FALSE(modifiedAfterSave);
+}
+
+IAUX_TEST(ProjectSaveTests, EveryParticleParameterEditMarksProjectModified)
+{
+    createModules();
+    const std::filesystem::path projectFolder = prepareProject("igor_project_save_particle_parameters");
+    const iaString projectFile((projectFolder / "project_config.project").string().c_str());
+
+    iResourceManager::getInstance().setLoadMode(iResourceManagerLoadMode::Synchronized);
+    auto &project = iProject::getInstance();
+    project.load(projectFile, iProject::iMode::Edit);
+    instantiateScenes();
+    iMaterialPtr material = iResourceManager::getInstance().loadResource<iMaterial>(iResourceID("1111-2222-3333-4444"));
+
+    iEntityPtr sceneEntity = findSceneEntity();
+    IAUX_EXPECT_TRUE(sceneEntity != nullptr && !sceneEntity->getChildren().empty());
+    if (sceneEntity != nullptr && !sceneEntity->getChildren().empty())
+    {
+        auto component = sceneEntity->getChildren()[0]->addComponent(new iParticleSystemComponent());
+        project.save();
+        IAUX_EXPECT_FALSE(project.isModified());
+
+        iaKeyFrameGraphColor4f colors;
+        colors.setValue(0.0, iaColor4f(1, 0, 0, 1));
+        iaKeyFrameGraphf scalars;
+        scalars.setValue(0.0, 2.5f);
+        iaKeyFrameGraphVector2f ranges;
+        ranges.setValue(0.0, iaVector2f(1.5f, 2.5f));
+
+        const std::vector<std::function<void(iParticleSystemComponent &)>> edits = {
+            [&](iParticleSystemComponent &c) { c.setMaterial(material); },
+            [](iParticleSystemComponent &c) { c.setEmitter(iEntityID(iaUUID("1234-5678-9abc-def0"))); },
+            [](iParticleSystemComponent &c) { c.setMaxParticleCount(200); },
+            [](iParticleSystemComponent &c) { c.setLoop(!c.isLooped()); },
+            [](iParticleSystemComponent &c) { c.getParticleSystem().setPeriodTime(4.0f); },
+            [](iParticleSystemComponent &c) { c.getParticleSystem().setAirDrag(0.7f); },
+            [](iParticleSystemComponent &c) { c.getParticleSystem().setVelocityOriented(true); },
+            [](iParticleSystemComponent &c) { c.getParticleSystem().setTextureTiling(2, 4); },
+            [](iParticleSystemComponent &c) { c.getParticleSystem().setTileIncrement(0.3f); },
+            [](iParticleSystemComponent &c) { c.getParticleSystem().setSecondTextureRotation(0.2f); },
+            [](iParticleSystemComponent &c) { c.getParticleSystem().setThirdTextureRotation(-0.2f); },
+            [](iParticleSystemComponent &c) { c.getParticleSystem().setVortexTorque(1.0f, 2.0f); },
+            [](iParticleSystemComponent &c) { c.getParticleSystem().setVortexRange(3.0f, 4.0f); },
+            [](iParticleSystemComponent &c) { c.getParticleSystem().setVortexCheckRange(5); },
+            [](iParticleSystemComponent &c) { c.getParticleSystem().setVortexToParticleRate(0.3f); },
+            [](iParticleSystemComponent &c) { c.getParticleSystem().setVorticityConfinement(0.4f); },
+            [&](iParticleSystemComponent &c) { c.getParticleSystem().setColorGradient(colors); },
+            [&](iParticleSystemComponent &c) { c.getParticleSystem().setEmissionGradient(scalars); },
+            [&](iParticleSystemComponent &c) { c.getParticleSystem().setSizeScaleGradient(scalars); },
+            [&](iParticleSystemComponent &c) { c.getParticleSystem().setStartAgeGradient(ranges); },
+            [&](iParticleSystemComponent &c) { c.getParticleSystem().setStartSizeGradient(ranges); },
+            [&](iParticleSystemComponent &c) { c.getParticleSystem().setStartVelocityGradient(ranges); },
+            [&](iParticleSystemComponent &c) { c.getParticleSystem().setStartLiftGradient(ranges); },
+            [&](iParticleSystemComponent &c) { c.getParticleSystem().setStartOrientationGradient(ranges); },
+            [&](iParticleSystemComponent &c) { c.getParticleSystem().setStartOrientationRateGradient(ranges); }};
+
+        for (const auto &edit : edits)
+        {
+            edit(*component);
+            IAUX_EXPECT_TRUE(project.isModified());
+            project.save();
+            IAUX_EXPECT_FALSE(project.isModified());
+        }
+
+        component->getParticleSystem().setTileIncrement(0.9f);
+        project.unload();
+        project.load(projectFile, iProject::iMode::Edit);
+        instantiateScenes();
+        IAUX_EXPECT_FALSE(project.isModified());
+
+        sceneEntity = findSceneEntity();
+        iParticleSystemComponent *loaded = nullptr;
+        if (sceneEntity != nullptr && !sceneEntity->getChildren().empty())
+        {
+            loaded = sceneEntity->getChildren()[0]->getComponent<iParticleSystemComponent>();
+        }
+        IAUX_EXPECT_TRUE(loaded != nullptr);
+        if (loaded != nullptr)
+        {
+            IAUX_EXPECT_TRUE(loaded->getMaterial() != nullptr && loaded->getMaterial()->getID() == iResourceID("1111-2222-3333-4444"));
+            IAUX_EXPECT_NEAR(loaded->getParticleSystem().getTileIncrement(), 0.3f, 1e-6f);
+        }
+    }
+
+    project.unload();
+    material.reset();
+    std::filesystem::remove_all(projectFolder);
 }

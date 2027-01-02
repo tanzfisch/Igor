@@ -1052,6 +1052,47 @@ namespace igor
         componentJson["size"] = component->getSize();
     }
 
+    template <typename T>
+    static void writeParticleGradient(json &componentJson, const char *name, const iaKeyFrameGraph<T> &gradient)
+    {
+        json values = json::array();
+        for (const auto &value : gradient.getValues())
+        {
+            json entry;
+            entry["time"] = value.first;
+            entry["value"] = value.second;
+            values.push_back(entry);
+        }
+        json gradientJson;
+        gradientJson["interpolation"] = gradient.getInterpolationMode() == iInterpolationMode::None ? "none" : "linear";
+        gradientJson["values"] = values;
+        componentJson[name] = gradientJson;
+    }
+
+    template <typename T>
+    static bool readParticleGradient(const json &componentJson, const char *name, iaKeyFrameGraph<T> &gradient)
+    {
+        if (!componentJson.contains(name))
+        {
+            return false;
+        }
+        const json &gradientJson = componentJson[name];
+        iaKeyFrameGraph<T> result;
+        if (gradientJson.contains("interpolation") && gradientJson["interpolation"].get<std::string>() == "none")
+        {
+            result.setInterpolationMode(iInterpolationMode::None);
+        }
+        if (gradientJson.contains("values"))
+        {
+            for (const auto &entry : gradientJson["values"])
+            {
+                result.setValue(entry["time"].get<float64>(), entry["value"].get<T>());
+            }
+        }
+        gradient = result;
+        return true;
+    }
+
     static void readParticleSystem(iEntityPtr entity, const json &componentJson)
     {
         auto component = new iParticleSystemComponent();
@@ -1075,6 +1116,127 @@ namespace igor
                 component->setMaterial(iResourceManager::getInstance().loadResource<iMaterial>(matID));
             }
         }
+        iParticleSystem &ps = component->getParticleSystem();
+        if (componentJson.contains("periodTime"))
+        {
+            ps.setPeriodTime(componentJson["periodTime"].get<float32>());
+        }
+        if (componentJson.contains("airDrag"))
+        {
+            ps.setAirDrag(componentJson["airDrag"].get<float32>());
+        }
+        if (componentJson.contains("tileIncrement"))
+        {
+            ps.setTileIncrement(componentJson["tileIncrement"].get<float32>());
+        }
+        if (componentJson.contains("secondTextureRotation"))
+        {
+            ps.setSecondTextureRotation(componentJson["secondTextureRotation"].get<float32>());
+        }
+        if (componentJson.contains("thirdTextureRotation"))
+        {
+            ps.setThirdTextureRotation(componentJson["thirdTextureRotation"].get<float32>());
+        }
+        if (componentJson.contains("vortexToParticleRate"))
+        {
+            ps.setVortexToParticleRate(componentJson["vortexToParticleRate"].get<float32>());
+        }
+        if (componentJson.contains("vorticityConfinement"))
+        {
+            ps.setVorticityConfinement(componentJson["vorticityConfinement"].get<float32>());
+        }
+        if (componentJson.contains("velocityOriented"))
+        {
+            ps.setVelocityOriented(componentJson["velocityOriented"].get<bool>());
+        }
+        if (componentJson.contains("vortexCheckRange"))
+        {
+            ps.setVortexCheckRange(componentJson["vortexCheckRange"].get<uint8>());
+        }
+        if (componentJson.contains("textureColumns") || componentJson.contains("textureRows"))
+        {
+            const int32 columns = componentJson.contains("textureColumns") ? componentJson["textureColumns"].get<int32>() : ps.getTextureColumns();
+            const int32 rows = componentJson.contains("textureRows") ? componentJson["textureRows"].get<int32>() : ps.getTextureRows();
+            if (columns > 0 && columns <= 255 && rows > 0 && rows <= 255)
+            {
+                ps.setTextureTiling(static_cast<uint8>(columns), static_cast<uint8>(rows));
+            }
+        }
+        if (componentJson.contains("vortexTorqueMin") || componentJson.contains("vortexTorqueMax"))
+        {
+            const float32 minimum = componentJson.contains("vortexTorqueMin") ? componentJson["vortexTorqueMin"].get<float32>() : ps.getVortexTorqueMin();
+            const float32 maximum = componentJson.contains("vortexTorqueMax") ? componentJson["vortexTorqueMax"].get<float32>() : ps.getVortexTorqueMax();
+            ps.setVortexTorque(minimum, maximum);
+        }
+        if (componentJson.contains("vortexRangeMin") || componentJson.contains("vortexRangeMax"))
+        {
+            const float32 minimum = componentJson.contains("vortexRangeMin") ? componentJson["vortexRangeMin"].get<float32>() : ps.getVortexRangeMin();
+            const float32 maximum = componentJson.contains("vortexRangeMax") ? componentJson["vortexRangeMax"].get<float32>() : ps.getVortexRangeMax();
+            ps.setVortexRange(minimum, maximum);
+        }
+        {
+            iaKeyFrameGraphColor4f gradient;
+            if (readParticleGradient(componentJson, "colorGradient", gradient))
+            {
+                ps.setColorGradient(gradient);
+            }
+        }
+        {
+            iaKeyFrameGraphf gradient;
+            if (readParticleGradient(componentJson, "emissionGradient", gradient))
+            {
+                ps.setEmissionGradient(gradient);
+            }
+        }
+        {
+            iaKeyFrameGraphf gradient;
+            if (readParticleGradient(componentJson, "sizeScaleGradient", gradient))
+            {
+                ps.setSizeScaleGradient(gradient);
+            }
+        }
+        {
+            iaKeyFrameGraphVector2f gradient;
+            if (readParticleGradient(componentJson, "startAgeGradient", gradient))
+            {
+                ps.setStartAgeGradient(gradient);
+            }
+        }
+        {
+            iaKeyFrameGraphVector2f gradient;
+            if (readParticleGradient(componentJson, "startSizeGradient", gradient))
+            {
+                ps.setStartSizeGradient(gradient);
+            }
+        }
+        {
+            iaKeyFrameGraphVector2f gradient;
+            if (readParticleGradient(componentJson, "startVelocityGradient", gradient))
+            {
+                ps.setStartVelocityGradient(gradient);
+            }
+        }
+        {
+            iaKeyFrameGraphVector2f gradient;
+            if (readParticleGradient(componentJson, "startLiftGradient", gradient))
+            {
+                ps.setStartLiftGradient(gradient);
+            }
+        }
+        {
+            iaKeyFrameGraphVector2f gradient;
+            if (readParticleGradient(componentJson, "startOrientationGradient", gradient))
+            {
+                ps.setStartOrientationGradient(gradient);
+            }
+        }
+        {
+            iaKeyFrameGraphVector2f gradient;
+            if (readParticleGradient(componentJson, "startOrientationRateGradient", gradient))
+            {
+                ps.setStartOrientationRateGradient(gradient);
+            }
+        }
         entity->addComponent(component);
     }
 
@@ -1089,6 +1251,63 @@ namespace igor
         if (component->getMaterial() != nullptr && component->getMaterial()->getID().isValid())
         {
             componentJson["material"] = component->getMaterial()->getID();
+        }
+        iParticleSystem &ps = component->getParticleSystem();
+        componentJson["periodTime"] = ps.getPeriodTime();
+        componentJson["airDrag"] = ps.getAirDrag();
+        componentJson["velocityOriented"] = ps.getVelocityOriented();
+        componentJson["textureColumns"] = ps.getTextureColumns();
+        componentJson["textureRows"] = ps.getTextureRows();
+        componentJson["tileIncrement"] = ps.getTileIncrement();
+        componentJson["secondTextureRotation"] = ps.getSecondTextureRotation();
+        componentJson["thirdTextureRotation"] = ps.getThirdTextureRotation();
+        componentJson["vortexTorqueMin"] = ps.getVortexTorqueMin();
+        componentJson["vortexTorqueMax"] = ps.getVortexTorqueMax();
+        componentJson["vortexRangeMin"] = ps.getVortexRangeMin();
+        componentJson["vortexRangeMax"] = ps.getVortexRangeMax();
+        componentJson["vortexCheckRange"] = ps.getVortexCheckRange();
+        componentJson["vortexToParticleRate"] = ps.getVortexToParticleRate();
+        componentJson["vorticityConfinement"] = ps.getVorticityConfinement();
+        writeParticleGradient(componentJson, "colorGradient", ps.getColorGradient());
+        {
+            iaKeyFrameGraphf gradient;
+            ps.getEmissionGradient(gradient);
+            writeParticleGradient(componentJson, "emissionGradient", gradient);
+        }
+        {
+            iaKeyFrameGraphf gradient;
+            ps.getSizeScaleGradient(gradient);
+            writeParticleGradient(componentJson, "sizeScaleGradient", gradient);
+        }
+        {
+            iaKeyFrameGraphVector2f gradient;
+            ps.getStartAgeGradient(gradient);
+            writeParticleGradient(componentJson, "startAgeGradient", gradient);
+        }
+        {
+            iaKeyFrameGraphVector2f gradient;
+            ps.getStartSizeGradient(gradient);
+            writeParticleGradient(componentJson, "startSizeGradient", gradient);
+        }
+        {
+            iaKeyFrameGraphVector2f gradient;
+            ps.getStartVelocityGradient(gradient);
+            writeParticleGradient(componentJson, "startVelocityGradient", gradient);
+        }
+        {
+            iaKeyFrameGraphVector2f gradient;
+            ps.getStartLiftGradient(gradient);
+            writeParticleGradient(componentJson, "startLiftGradient", gradient);
+        }
+        {
+            iaKeyFrameGraphVector2f gradient;
+            ps.getStartOrientationGradient(gradient);
+            writeParticleGradient(componentJson, "startOrientationGradient", gradient);
+        }
+        {
+            iaKeyFrameGraphVector2f gradient;
+            ps.getStartOrientationRateGradient(gradient);
+            writeParticleGradient(componentJson, "startOrientationRateGradient", gradient);
         }
     }
 
