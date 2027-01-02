@@ -22,6 +22,26 @@ void UserControlComponentVoxelTerrain::onInit()
 
     setHorizontalAlignment(iHorizontalAlignment::Stretch);
 
+    iWidgetBoxLayoutPtr shapeLayout = new iWidgetBoxLayout(iWidgetBoxLayoutType::Horizontal, _layout);
+    shapeLayout->setHorizontalAlignment(iHorizontalAlignment::Stretch);
+    shapeLayout->setStretchIndex(1);
+    iWidgetLabelPtr labelShape = new iWidgetLabel(shapeLayout);
+    labelShape->setText("Base Shape");
+    labelShape->setMinWidth(MICA_REGULAR_LABEL_SIZE);
+    labelShape->setHorizontalAlignment(iHorizontalAlignment::Left);
+
+    _shapeType = new iWidgetSelectBox(shapeLayout);
+    _shapeType->addItem("Height Field", iVoxelShapeType::HeightField);
+    _shapeType->addItem("Planet", iVoxelShapeType::Planet);
+    _shapeType->addItem("Asteroid", iVoxelShapeType::Asteroid);
+    _shapeType->addItem("Floating Islands", iVoxelShapeType::FloatingIslands);
+    _shapeType->setSelection(static_cast<uint32>(0));
+    _shapeType->setHorizontalAlignment(iHorizontalAlignment::Stretch);
+    const iaString shapeTip("Base shape of the terrain: a height field, a planet, an asteroid or floating islands. Shape parameters are edited in the terrain editor.");
+    _shapeType->setTooltip(shapeTip);
+    labelShape->setTooltip(shapeTip);
+    _shapeType->getChangeEvent().add(iChangeDelegate(this, &UserControlComponentVoxelTerrain::onValueChanged));
+
     iWidgetBoxLayoutPtr sizeLayout = new iWidgetBoxLayout(iWidgetBoxLayoutType::Horizontal, _layout);
     sizeLayout->setHorizontalAlignment(iHorizontalAlignment::Stretch);
     sizeLayout->setStretchIndex(1);
@@ -190,6 +210,11 @@ void UserControlComponentVoxelTerrain::onUpdateUI()
 
     _ignoreUpdate = true;
 
+    if (component->getTerrainGenerator() != nullptr)
+    {
+        _shapeType->setSelection(static_cast<uint32>(component->getTerrainGenerator()->getSettings()._shapeType));
+    }
+
     const iaVector3I &bounds = component->getMaxDiscoveryBoundaries();
     _size->setValue(0, static_cast<float64>(bounds._x));
     _size->setValue(1, static_cast<float64>(bounds._y));
@@ -302,6 +327,19 @@ void UserControlComponentVoxelTerrain::onUpdateComponent()
 
     component->setCollisionEnabled(_collisionEnabled->isChecked());
     component->setCollisionRadius(static_cast<uint32>(std::clamp<int32>(static_cast<int32>(std::lround(_collisionRadius->getValue())), 1, 64)));
+
+    const std::any shapeTypeData = _shapeType->getSelectedUserData();
+    if (shapeTypeData.has_value() && component->getTerrainGenerator() != nullptr)
+    {
+        iVoxelTerrainGeneratorSettings settings = component->getTerrainGenerator()->getSettings();
+        const iVoxelShapeType shapeType = std::any_cast<iVoxelShapeType>(shapeTypeData);
+        if (shapeType != settings._shapeType)
+        {
+            settings._shapeType = shapeType;
+            component->getTerrainGenerator()->setSettings(settings);
+            component->reset();
+        }
+    }
 
     const float64 iso = std::clamp<float64>(iaString::toFloat(_isoLevel->getText()), 0.01, 0.99);
     if (std::abs(iso - component->getIsoLevel()) > 1e-6)

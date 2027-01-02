@@ -3,6 +3,8 @@ Changelog                           {#changelog}
 0.47.0
 ------
 
+- #536 voxel shape generator with planet, asteroid and floating islands base shapes
+- #536 base shape selector and shape parameters in mica terrain editor and terrain properties
 - #521 kinematic physics bodies driven by the entity transform
 - #509 kinematic character controller component with slope limit, steps, ground snapping and moving platforms
 - #538 particle emitters emit at their inherited world position independent of the particle system transform
