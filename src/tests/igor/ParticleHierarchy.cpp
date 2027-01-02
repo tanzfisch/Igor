@@ -353,7 +353,7 @@ IAUX_TEST(ParticleHierarchyTests, ReparentingAndEditModeUpdateChildEmitter)
     auto descendantTransform = descendant->addComponent(new iTransformComponent(iaVector3d(2.0, 0.0, 0.0)));
     f.emit(false);
 
-    f._emitterEntity->removeParent();
+    f._emitterEntity->setParent(f._scene->getRootEntity());
     f.checkPoints(_ok, false);
     const iaVector3d expectedDescendant = (f._emitter->getTransform().getMatrix() * descendantTransform->getTransform().getMatrix())._pos;
     IAUX_EXPECT_NEAR(descendantTransform->getWorldPosition().distance(expectedDescendant), 0.0, 1e-6);
