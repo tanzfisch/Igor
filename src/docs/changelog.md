@@ -32,6 +32,7 @@ Changelog                           {#changelog}
 - collapsible group box and taller terrain editor layout in mica
 - entity water component
 - entity ompf loader
+- #498 fixed mica crash when loading a project while another is loaded
 
 0.46.0
 ------

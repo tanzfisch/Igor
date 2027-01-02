@@ -129,6 +129,7 @@ IAUX_TEST(VoxelTerrainPreviewTests, DensityModeShowsOverhangsAndIsDeterministic)
 #include <condition_variable>
 #include <cstring>
 #include <filesystem>
+#include <fstream>
 #include <functional>
 #include <future>
 #include <mutex>
@@ -583,7 +584,7 @@ namespace
         VoxelTerrainEditor *_editor = nullptr;
         TerrainEditorTestGPU *_gpu = nullptr;
 
-        TerrainEditorTestScope(TerrainEditorTestGPU *gpu = nullptr)
+        TerrainEditorTestScope(TerrainEditorTestGPU *gpu = nullptr, bool openEditor = true)
             : _gpu(gpu)
         {
             ensure<iTimer>();
@@ -621,7 +622,10 @@ namespace
             (_scene->*getTerrainEditorTestAccess(TerrainEditorTestSceneFlush()))();
 
             _editor = new VoxelTerrainEditor();
-            _editor->open(_scene->getID(), _entity->getID());
+            if (openEditor)
+            {
+                _editor->open(_scene->getID(), _entity->getID());
+            }
         }
 
         ~TerrainEditorTestScope()
@@ -1344,6 +1348,129 @@ IAUX_TEST(VoxelTerrainEditorTests, CollapsibleGroupBoxHeaderClicksAndEvents)
 
     layout->removeWidget(group);
     delete group;
+}
+
+namespace
+{
+    struct TerrainEditorTestProjects
+    {
+        std::filesystem::path _root = std::filesystem::temp_directory_path() / "igor_terrain_editor_reload_test";
+
+        TerrainEditorTestProjects()
+        {
+            std::filesystem::remove_all(_root);
+            for (const char *name : {"2D Project", "3D Project"})
+            {
+                std::filesystem::create_directories(_root / name);
+                std::ofstream file(_root / name / "project_config.project");
+                file << "{ \"projectName\": \"" << name << "\" }";
+            }
+        }
+
+        ~TerrainEditorTestProjects()
+        {
+            iProject::getInstance().unload();
+            std::filesystem::remove_all(_root);
+        }
+
+        iEntityScenePtr load(const char *name)
+        {
+            iProject::getInstance().load(iaString((_root / name / "project_config.project").string().c_str()), iProject::iMode::Edit);
+            return iProject::getInstance().getRootScene();
+        }
+    };
+
+    struct TerrainEditorTestTarget
+    {
+        typedef iEntityID VoxelTerrainEditor::*type;
+        friend type getTerrainEditorTestAccess(TerrainEditorTestTarget);
+    };
+    template struct TerrainEditorTestAccess<TerrainEditorTestTarget, &VoxelTerrainEditor::_entityID>;
+
+    iEntityPtr addTerrainEditorTestTerrain(iEntityScenePtr scene)
+    {
+        iEntityPtr entity = scene->createEntity("terrain");
+        entity->setParent(scene->getRootEntity());
+        entity->addComponent(new iVoxelTerrainComponent());
+        (scene->*getTerrainEditorTestAccess(TerrainEditorTestSceneFlush()))();
+        return entity;
+    }
+}
+
+IAUX_TEST(VoxelTerrainEditorTests, LoadingAnotherProjectWithEditorNeverOpened)
+{
+    TerrainEditorTestScope scope(nullptr, false);
+    TerrainEditorTestProjects projects;
+    auto editor = scope._editor;
+
+    IAUX_EXPECT_FALSE(editor->isOpen());
+    auto first = projects.load("2D Project");
+    IAUX_EXPECT_TRUE(first != nullptr);
+    if (first == nullptr)
+    {
+        return;
+    }
+    first->initializeQuadtree(iaRectangled(-100.0, -100.0, 200.0, 200.0));
+    IAUX_EXPECT_TRUE(first->getEntitySelectionChangeEvent().hasDelegates());
+
+    for (const char *name : {"3D Project", "2D Project"})
+    {
+        iEntityScenePtr next = projects.load(name);
+        IAUX_EXPECT_TRUE(next != nullptr && iProject::getInstance().isLoaded());
+        if (next == nullptr)
+        {
+            return;
+        }
+        IAUX_EXPECT_FALSE(editor->isOpen());
+        IAUX_EXPECT_TRUE(next->getEntitySelectionChangeEvent().hasDelegates());
+        IAUX_EXPECT_FALSE((editor->*getTerrainEditorTestAccess(TerrainEditorTestTarget())).isValid());
+    }
+
+    iEntityScenePtr scene = iProject::getInstance().getRootScene();
+    iEntityPtr terrain = addTerrainEditorTestTerrain(scene);
+    editor->open(scene->getID(), scene->getRootEntity()->getID());
+    scene->setSelection({terrain->getID()});
+    IAUX_EXPECT_TRUE(editor->*getTerrainEditorTestAccess(TerrainEditorTestTarget()) == terrain->getID());
+}
+
+IAUX_TEST(VoxelTerrainEditorTests, LoadingAnotherProjectClosesOpenEditor)
+{
+    TerrainEditorTestScope scope(nullptr, false);
+    TerrainEditorTestProjects projects;
+    auto editor = scope._editor;
+
+    auto first = projects.load("3D Project");
+    IAUX_EXPECT_TRUE(first != nullptr);
+    if (first == nullptr)
+    {
+        return;
+    }
+    iEntityPtr terrain = addTerrainEditorTestTerrain(first);
+    editor->open(first->getID(), terrain->getID());
+    IAUX_EXPECT_TRUE(editor->isOpen());
+
+    auto second = projects.load("2D Project");
+    IAUX_EXPECT_TRUE(second != nullptr);
+    IAUX_EXPECT_FALSE(editor->isOpen());
+    IAUX_EXPECT_FALSE((editor->*getTerrainEditorTestAccess(TerrainEditorTestTarget())).isValid());
+}
+
+IAUX_TEST(VoxelTerrainEditorTests, DestroyingEditorRemovesSelectionListener)
+{
+    TerrainEditorTestScope scope(nullptr, false);
+    TerrainEditorTestProjects projects;
+
+    auto scene = projects.load("3D Project");
+    IAUX_EXPECT_TRUE(scene != nullptr);
+    if (scene == nullptr)
+    {
+        return;
+    }
+    IAUX_EXPECT_TRUE(scene->getEntitySelectionChangeEvent().hasDelegates());
+
+    delete scope._editor;
+    scope._editor = new VoxelTerrainEditor();
+    IAUX_EXPECT_FALSE(scene->getEntitySelectionChangeEvent().hasDelegates());
 }
 
 #include "../../tools/mica/src/properties_editor/entities/components/UserControlComponentAnimation.cpp"
