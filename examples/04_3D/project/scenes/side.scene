@@ -36,9 +36,157 @@
                 "active": true,
                 "components": [
                     {
+                        "airDrag": 1.0,
+                        "colorGradient": {
+                            "interpolation": "linear",
+                            "values": [
+                                {
+                                    "time": 0.0,
+                                    "value": {
+                                        "a": 0.0,
+                                        "b": 1.0,
+                                        "g": 1.0,
+                                        "r": 1.0
+                                    }
+                                },
+                                {
+                                    "time": 0.20000000298023224,
+                                    "value": {
+                                        "a": 1.0,
+                                        "b": 1.0,
+                                        "g": 1.0,
+                                        "r": 1.0
+                                    }
+                                },
+                                {
+                                    "time": 0.5,
+                                    "value": {
+                                        "a": 1.0,
+                                        "b": 1.0,
+                                        "g": 1.0,
+                                        "r": 1.0
+                                    }
+                                },
+                                {
+                                    "time": 1.0,
+                                    "value": {
+                                        "a": 0.0,
+                                        "b": 1.0,
+                                        "g": 1.0,
+                                        "r": 1.0
+                                    }
+                                }
+                            ]
+                        },
                         "componentType": "particleSystem",
+                        "emissionGradient": {
+                            "interpolation": "linear",
+                            "values": [
+                                {
+                                    "time": 0.0,
+                                    "value": 0.3333333432674408
+                                }
+                            ]
+                        },
+                        "emitter": "6850-bdc9-053c-8003",
                         "loop": true,
-                        "maxParticleCount": 100
+                        "material": "e8d2-1944-a61a-0ac7",
+                        "maxParticleCount": 100,
+                        "periodTime": 2.0,
+                        "secondTextureRotation": 0.009999999776482582,
+                        "sizeScaleGradient": {
+                            "interpolation": "linear",
+                            "values": [
+                                {
+                                    "time": 0.0,
+                                    "value": 1.0
+                                }
+                            ]
+                        },
+                        "startAgeGradient": {
+                            "interpolation": "linear",
+                            "values": [
+                                {
+                                    "time": 0.0,
+                                    "value": {
+                                        "x": 2.5,
+                                        "y": 3.5
+                                    }
+                                }
+                            ]
+                        },
+                        "startLiftGradient": {
+                            "interpolation": "linear",
+                            "values": [
+                                {
+                                    "time": 0.0,
+                                    "value": {
+                                        "x": 0.0,
+                                        "y": 0.0
+                                    }
+                                }
+                            ]
+                        },
+                        "startOrientationGradient": {
+                            "interpolation": "linear",
+                            "values": [
+                                {
+                                    "time": 0.0,
+                                    "value": {
+                                        "x": 0.0,
+                                        "y": 0.0
+                                    }
+                                }
+                            ]
+                        },
+                        "startOrientationRateGradient": {
+                            "interpolation": "linear",
+                            "values": [
+                                {
+                                    "time": 0.0,
+                                    "value": {
+                                        "x": 0.0,
+                                        "y": 0.0
+                                    }
+                                }
+                            ]
+                        },
+                        "startSizeGradient": {
+                            "interpolation": "linear",
+                            "values": [
+                                {
+                                    "time": 0.0,
+                                    "value": {
+                                        "x": 0.10000000149011612,
+                                        "y": 0.30000001192092896
+                                    }
+                                }
+                            ]
+                        },
+                        "startVelocityGradient": {
+                            "interpolation": "linear",
+                            "values": [
+                                {
+                                    "time": 0.0,
+                                    "value": {
+                                        "x": 0.009999999776482582,
+                                        "y": 0.019999999552965164
+                                    }
+                                }
+                            ]
+                        },
+                        "textureColumns": 1,
+                        "textureRows": 1,
+                        "thirdTextureRotation": -0.009999999776482582,
+                        "tileIncrement": 0.0,
+                        "velocityOriented": false,
+                        "vortexCheckRange": 20,
+                        "vortexRangeMax": 40.0,
+                        "vortexRangeMin": 20.0,
+                        "vortexToParticleRate": 0.0,
+                        "vortexTorqueMax": 0.699999988079071,
+                        "vortexTorqueMin": 0.5,
+                        "vorticityConfinement": 0.05000000074505806
                     },
                     {
                         "componentType": "transform",

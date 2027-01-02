@@ -1,5 +1,9 @@
 [
     {
+        "id": "01cf-da74-7a13-bb19",
+        "source": "textures/octave1.png"
+    },
+    {
         "alias": "example_model_teapot",
         "id": "0d93-0cfa-6f04-9a1c",
         "source": "models/teapot/teapot.ompf"
@@ -8,6 +12,14 @@
         "alias": "example_main_scene",
         "id": "25a6-8c9b-0130-d191",
         "source": "scenes/main.scene"
+    },
+    {
+        "id": "2618-03cb-ef59-114c",
+        "source": "textures/particleFlame.png"
+    },
+    {
+        "id": "37ab-e826-c737-326c",
+        "source": "textures/octave2.png"
     },
     {
         "id": "3ad6-26e0-30f7-8ab0",
@@ -19,8 +31,24 @@
         "source": "models/cat/cat.ompf"
     },
     {
+        "id": "65ad-f349-432d-eb2d",
+        "source": "textures/particleGem.png"
+    },
+    {
+        "id": "6961-abc5-8362-db48",
+        "source": "textures/particleKreuzHerzPikKaro.png"
+    },
+    {
         "id": "6cd5-53b0-e5bc-1642",
         "source": "textures/skyboxes/debug.png"
+    },
+    {
+        "id": "6d31-50d3-4dc7-ac26",
+        "source": "textures/particleFire.png"
+    },
+    {
+        "id": "6e77-e020-a856-6490",
+        "source": "textures/particleTrail.png"
     },
     {
         "alias": "example_model_crate",
@@ -31,6 +59,10 @@
         "alias": "example_texture_cat_diff",
         "id": "a705-8a12-0733-9228",
         "source": "models/cat/cat_diff.png"
+    },
+    {
+        "id": "c833-478a-d13e-ca0a",
+        "source": "textures/particleDot.png"
     },
     {
         "id": "d6f2-62b1-6fb8-cba8",
@@ -47,6 +79,10 @@
     {
         "id": "dd34-3293-b957-9e59",
         "source": "models/cat/cat_spec.png"
+    },
+    {
+        "id": "e8d2-1944-a61a-0ac7",
+        "source": "materials/particles.mat"
     },
     {
         "alias": "example_side_scene",
