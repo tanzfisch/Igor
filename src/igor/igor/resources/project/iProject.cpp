@@ -8,6 +8,7 @@
 #include <igor/entities/iEntitySystemModule.h>
 #include <igor/entities/components/iPrefabComponent.h>
 #include <igor/entities/systems/iCameraSystem.h>
+#include <igor/entities/systems/iPhysicsDebugRenderSystem.h>
 #include <igor/entities/systems/iSkyBoxSystem.h>
 #include <igor/entities/traversal/iEntityCopyTraverser.h>
 #include <igor/resources/prefab/iPrefab.h>
@@ -690,6 +691,11 @@ namespace igor
         else
         {
             _activeScene->addSystem(iSkyBoxSystem::getTypeName());
+        }
+
+        if (_activeScene->getSystem(iPhysicsDebugRenderSystem::getTypeName()) == nullptr)
+        {
+            _activeScene->addSystem(iPhysicsDebugRenderSystem::getTypeName());
         }
 
         if (projectSceneJson.contains("quadtree"))

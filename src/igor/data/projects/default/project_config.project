@@ -11,7 +11,8 @@
             "igor_skybox_system",
             "igor_mesh_render_system",
             "igor_light_system",
-            "igor_sprite_render_system"
+            "igor_sprite_render_system",
+            "igor_physics_debug_render_system"
         ]
     }
 }
