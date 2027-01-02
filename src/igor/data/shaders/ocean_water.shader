@@ -1,9 +1,10 @@
 <?xml version="1.0"?>
 <Igor>
-	<ShaderMaterial name="igor.ocean_water" visibility="Public">
+	<ShaderMaterial name="igor.ocean_water" order="300" visibility="Public">
 		<States>
 			<DepthTest>On</DepthTest>
-			<Blend>Off</Blend>
+			<DepthMask>On</DepthMask>
+			<Blend>On</Blend>
 		</States>
 		<Program>
 			<Vertex>
@@ -47,7 +48,13 @@ in vec2 WaterUV;
 layout(location = 0) out vec4 out_color;
 
 uniform sampler2D igor_matTexture1;
+uniform sampler2D igor_sceneColor;
+uniform sampler2D igor_sceneDepth;
+
 uniform vec3 igor_eyePosition;
+uniform vec4 igor_viewport;
+uniform vec2 igor_cameraClipPlanes;
+uniform vec4 igor_waterDepthParams;
 
 uniform vec3 igor_matAmbient;
 uniform vec3 igor_matDiffuse;
@@ -59,11 +66,17 @@ uniform vec3 igor_lightAmbient;
 uniform vec3 igor_lightDiffuse;
 uniform vec3 igor_lightSpecular;
 
+float linearizeDepth(float depthSample, float nearPlane, float farPlane)
+{
+	float zNdc = depthSample * 2.0 - 1.0;
+	return (2.0 * nearPlane * farPlane) / (farPlane + nearPlane - zNdc * (farPlane - nearPlane));
+}
+
 void main()
 {
 	vec4 normalFoam = texture(igor_matTexture1, WaterUV);
 	vec3 N = normalize(normalFoam.rgb * 2.0 - 1.0);
-	float foam = normalFoam.a;
+	float crestFoam = normalFoam.a;
 
 	vec3 V = normalize(igor_eyePosition - VertexWorld);
 	vec3 L = normalize(igor_lightOrientation);
@@ -72,22 +85,64 @@ void main()
 	float NdotV = max(dot(N, V), 0.0);
 	float fresnel = 0.02 + 0.98 * pow(1.0 - NdotV, 5.0);
 
+	float colorAbsorption = max(igor_waterDepthParams.x, 0.01);
+	float opacityAbsorption = max(igor_waterDepthParams.y, 0.01);
+	float shoreFoamWidth = max(igor_waterDepthParams.z, 0.0);
+	float refractionStrength = max(igor_waterDepthParams.w, 0.0);
+
+	vec2 screenUV = (gl_FragCoord.xy - igor_viewport.xy) / max(igor_viewport.zw, vec2(1.0));
+	float nearPlane = max(igor_cameraClipPlanes.x, 0.0001);
+	float farPlane = max(igor_cameraClipPlanes.y, nearPlane + 0.01);
+
+	float sceneLinearDepth = linearizeDepth(texture(igor_sceneDepth, screenUV).r, nearPlane, farPlane);
+	float waterLinearDepth = linearizeDepth(gl_FragCoord.z, nearPlane, farPlane);
+	float waterDepth = max(sceneLinearDepth - waterLinearDepth, 0.0);
+
+	float refractScale = clamp(waterDepth / opacityAbsorption, 0.0, 1.0);
+	vec2 refractUV = clamp(screenUV + N.xz * refractionStrength * refractScale, vec2(0.001), vec2(0.999));
+	float refractedSceneDepth = linearizeDepth(texture(igor_sceneDepth, refractUV).r, nearPlane, farPlane);
+	float refractedWaterDepth = refractedSceneDepth - waterLinearDepth;
+	if (refractedWaterDepth <= 0.0)
+	{
+		refractUV = screenUV;
+		refractedWaterDepth = waterDepth;
+	}
+
+	float effectiveDepth = max(refractedWaterDepth, 0.0);
+	vec3 underwaterColor = texture(igor_sceneColor, refractUV).rgb;
+
 	vec3 deepColor = igor_matAmbient;
 	vec3 shallowColor = igor_matDiffuse;
 	vec3 skyReflect = igor_lightDiffuse * 0.8 + vec3(0.2, 0.35, 0.55);
 
-	vec3 waterBase = mix(deepColor, shallowColor, clamp(NdotV, 0.0, 1.0));
+	float colorFactor = 1.0 - exp(-effectiveDepth / colorAbsorption);
+	vec3 waterBase = mix(shallowColor, deepColor, clamp(colorFactor, 0.0, 1.0));
 	float diffuseFactor = max(dot(N, L), 0.0);
 	vec3 litWater = waterBase * (igor_lightAmbient * 0.4 + igor_lightDiffuse * diffuseFactor * 0.6);
-	vec3 surfaceColor = mix(litWater, skyReflect, fresnel * 0.75);
+
+	float underwaterVisibility = exp(-effectiveDepth / opacityAbsorption);
+	vec3 shallowTint = mix(vec3(1.0), shallowColor * 1.4 + vec3(0.35), clamp(colorFactor * 0.5, 0.0, 1.0));
+	vec3 bodyColor = mix(litWater, underwaterColor * shallowTint, underwaterVisibility);
+	vec3 surfaceColor = mix(bodyColor, skyReflect, fresnel * 0.75);
 
 	float spec = pow(max(dot(N, H), 0.0), 128.0);
 	vec3 specular = igor_matSpecular * igor_lightSpecular * spec;
 
-	vec3 foamColor = igor_matEmissive;
-	vec3 finalColor = mix(surfaceColor + specular, foamColor, clamp(foam * 0.75, 0.0, 1.0));
+	float shoreFoam = 0.0;
+	if (shoreFoamWidth > 0.0)
+	{
+		float edgeFactor = 1.0 - smoothstep(0.0, shoreFoamWidth, waterDepth);
+		float waveMod = clamp(0.65 + 0.35 * (N.x + N.z) + crestFoam * 0.5, 0.3, 1.0);
+		shoreFoam = edgeFactor * waveMod;
+	}
+	float totalFoam = clamp(max(crestFoam * 0.75, shoreFoam), 0.0, 1.0);
 
-	out_color = vec4(finalColor, 1.0);
+	vec3 foamColor = igor_matEmissive;
+	vec3 finalColor = mix(surfaceColor + specular, foamColor, totalFoam);
+
+	float edgeAlpha = smoothstep(0.0, 0.08, waterDepth);
+	float finalAlpha = clamp(max(edgeAlpha, totalFoam), 0.0, 1.0);
+	out_color = vec4(finalColor, finalAlpha);
 }
 ]]>
 			</Fragment>

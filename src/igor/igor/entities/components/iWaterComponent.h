@@ -221,6 +221,54 @@ namespace igor
          */
         const iaColor3f &getFoamColor() const;
 
+        /*! sets depth absorption distance in meters for shallow-to-deep color transition
+
+        values below 0.01 are clamped to 0.01, non-finite values are ignored
+
+        \param distance color absorption distance in meters (default 12.0)
+        */
+        void setColorAbsorptionDistance(float64 distance);
+
+        /*! \returns depth absorption distance in meters for shallow-to-deep color transition
+         */
+        float64 getColorAbsorptionDistance() const;
+
+        /*! sets depth absorption distance in meters for underwater seafloor visibility
+
+        values below 0.01 are clamped to 0.01, non-finite values are ignored
+
+        \param distance opacity absorption distance in meters (default 6.0)
+        */
+        void setOpacityAbsorptionDistance(float64 distance);
+
+        /*! \returns depth absorption distance in meters for underwater seafloor visibility
+         */
+        float64 getOpacityAbsorptionDistance() const;
+
+        /*! sets shoreline contact foam width in meters of water depth
+
+        values below 0 are clamped to 0 (disables shoreline foam), non-finite values are ignored
+
+        \param width shoreline foam width in meters (default 1.5)
+        */
+        void setShoreFoamWidth(float64 width);
+
+        /*! \returns shoreline contact foam width in meters
+         */
+        float64 getShoreFoamWidth() const;
+
+        /*! sets seafloor refraction offset strength driven by surface normals
+
+        values below 0 are clamped to 0 (disables refraction), non-finite values are ignored
+
+        \param strength refraction UV offset strength (default 0.03)
+        */
+        void setRefractionStrength(float64 strength);
+
+        /*! \returns seafloor refraction offset strength
+         */
+        float64 getRefractionStrength() const;
+
         /*! samples ocean surface elevation at given world XZ coordinates
 
         accounts for the horizontal chop displacement of the rendered surface
@@ -290,6 +338,22 @@ namespace igor
         /*! crest foam color
          */
         iaColor3f _foamColor = iaColor3f(0.92f, 0.96f, 1.0f);
+
+        /*! depth absorption distance in meters for shallow-to-deep color transition
+         */
+        float64 _colorAbsorptionDistance = 12.0;
+
+        /*! depth absorption distance in meters for underwater visibility
+         */
+        float64 _opacityAbsorptionDistance = 6.0;
+
+        /*! shoreline contact foam width in meters
+         */
+        float64 _shoreFoamWidth = 1.5;
+
+        /*! seafloor refraction offset strength
+         */
+        float64 _refractionStrength = 0.03;
 
         /*! true when spectrum needs rebuild
          */

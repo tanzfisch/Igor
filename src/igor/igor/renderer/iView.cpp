@@ -283,6 +283,8 @@ namespace igor
             return;
         }
 
+        iRenderer::getInstance().invalidateSceneCopy();
+
         auto scene = iEntitySystemModule::getInstance().getScene(_entitySceneID);
         if (scene != nullptr)
         {
@@ -330,6 +332,7 @@ namespace igor
 
         _renderEvent();
         iRenderer::getInstance().flush();
+        iRenderer::getInstance().invalidateSceneCopy();
     }
 
     iEntityID iView::pickEntityID(const iaVector2i &pos)
