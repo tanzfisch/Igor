@@ -7,6 +7,7 @@
 #include <igor/entities/iEntityScene.h>
 #include <igor/entities/components/iMeshRenderComponent.h>
 #include <igor/entities/components/iTransformComponent.h>
+#include <igor/entities/components/iOctreeComponent.h>
 #include <igor/renderer/iRenderEngine.h>
 
 #include <iaux/math/iaMatrix.h>
@@ -17,6 +18,7 @@ namespace igor
 	iMeshRenderSystem::iMeshRenderSystem()
 	{
 		_componentMask = iEntity::calcComponentMask({typeid(iTransformComponent), typeid(iMeshRenderComponent)});
+		_view = createView<iTransformComponent, iMeshRenderComponent>();
 	}
 
     iEntitySystemPtr iMeshRenderSystem::createInstance()
@@ -38,6 +40,14 @@ namespace igor
 	void iMeshRenderSystem::onUpdate(const iEntitySceneUpdateContext &context)
 	{
 		auto scene = context._scene;
+
+		for (auto entity : _view->getEntities())
+		{
+			if (entity->getComponent<iOctreeComponent>() == nullptr)
+			{
+				context._renderEngine->addMesh(entity);
+			}
+		}
 		if (!scene->hasOctree())
 		{
 			return;

@@ -35,6 +35,9 @@ namespace igor
 {
 
 	/*! mesh render system
+
+	Entities with an octree component are frustum culled through the scene octree.
+	Active mesh entities without an octree component are rendered directly.
 	*/
 	class iMeshRenderSystem : public iEntitySystem
 	{
@@ -66,6 +69,10 @@ namespace igor
 		/*! component mask to filter entities
 		*/
 		iEntityComponentMask _componentMask;
+
+		/*! view of mesh entities
+		*/
+		iEntityViewPtr _view = nullptr;
 
 	};
 

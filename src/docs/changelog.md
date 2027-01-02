@@ -16,6 +16,7 @@ Changelog                           {#changelog}
 - reworking widget theme
 - improving tree view
 - #464 mica support for voxel terrain
+- #485 meshes render without octree component
 
 0.46.0
 ------
