@@ -58,6 +58,8 @@ void PropertiesEditor::onSelectionChanged(const iEntitySceneID &sceneID, const s
 
 void PropertiesEditor::deinitProperties()
 {
+    _selectedResource = iResourceID::getInvalid();
+
     if (_userControlProperties != nullptr)
     {
         _scroll->removeWidget(_userControlProperties);
@@ -75,5 +77,14 @@ void PropertiesEditor::setSelectionResource(const iResourceID &resourceID)
         return;
     }
 
+    _selectedResource = resourceID;
     _userControlProperties = new UserControlProperties(UserControlProperties::PropertyType::Resource, {resourceID}, _scroll);
+}
+
+void PropertiesEditor::onResourceDeleted(const iResourceID &resourceID)
+{
+    if (resourceID.isValid() && _selectedResource == resourceID)
+    {
+        deinitProperties();
+    }
 }

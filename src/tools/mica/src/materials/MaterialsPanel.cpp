@@ -5,8 +5,15 @@
 #include "MaterialsPanel.h"
 
 #include <igor/data/iMimeData.h>
+#include <igor/entities/components/iParticleSystemComponent.h>
+#include <igor/entities/components/iVoxelTerrainComponent.h>
 
 #include <algorithm>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
+#include <string>
+#include <vector>
 
 namespace
 {
@@ -28,6 +35,297 @@ namespace
         }
         splitter->setRatio(ratio);
     }
+
+    iaString pathToString(const std::filesystem::path &path)
+    {
+        return iaString(path.wstring().c_str());
+    }
+
+    std::filesystem::path normalizedProjectPath(const iaString &filename)
+    {
+        std::error_code ec;
+        const auto root = std::filesystem::absolute(std::filesystem::path(iProject::getInstance().getProjectPath().getData()), ec).lexically_normal();
+        return (root / std::filesystem::path(filename.getData())).lexically_normal();
+    }
+
+    bool isProjectMaterial(const iResourceID &id)
+    {
+        auto &resources = iResourceManager::getInstance();
+        return id.isValid() && !resources.isEngineResource(id) &&
+               !resources.getFilename(id).isEmpty() &&
+               resources.getType(id) == IGOR_RESOURCE_MATERIAL;
+    }
+
+    bool resolveDeletableMaterial(const iResourceID &id, std::filesystem::path &target, iaString &error)
+    {
+        namespace fs = std::filesystem;
+        auto &project = iProject::getInstance();
+        auto &resources = iResourceManager::getInstance();
+        error = "This material cannot be deleted.";
+
+        if (!project.isLoaded() || project.getMode() != iProject::iMode::Edit ||
+            project.getProjectPath().isEmpty() || !isProjectMaterial(id))
+        {
+            return false;
+        }
+
+        const iaString filename = resources.getFilename(id);
+        std::error_code ec;
+        const fs::path root = fs::absolute(fs::path(project.getProjectPath().getData()), ec).lexically_normal();
+        if (ec)
+        {
+            return false;
+        }
+
+        fs::path relative(filename.getData());
+        if (relative.is_absolute())
+        {
+            relative = relative.lexically_normal().lexically_relative(root);
+        }
+        if (relative.empty() || relative.has_root_path())
+        {
+            return false;
+        }
+
+        target = root;
+        bool hasFile = false;
+        for (const auto &part : relative)
+        {
+            if (part.empty() || part == ".")
+            {
+                continue;
+            }
+            if (part == "..")
+            {
+                return false;
+            }
+            target /= part;
+            hasFile = true;
+            ec.clear();
+            const auto status = fs::symlink_status(target, ec);
+            if (status.type() == fs::file_type::not_found)
+            {
+                continue;
+            }
+            if (ec || fs::is_symlink(status))
+            {
+                return false;
+            }
+        }
+
+        if (!hasFile || resources.isInEngineDataFolder(pathToString(target)))
+        {
+            return false;
+        }
+
+        ec.clear();
+        const auto status = fs::symlink_status(target, ec);
+        if (fs::exists(status))
+        {
+            if (!fs::is_regular_file(status))
+            {
+                return false;
+            }
+        }
+        else
+        {
+            const iaString resolved = resources.resolvePath(filename);
+            if (resolved != filename || fs::path(resolved.getData()).is_absolute())
+            {
+                ec.clear();
+                const fs::path resolvedPath(resolved.getData());
+                if (fs::exists(resolvedPath, ec) &&
+                    resolvedPath.lexically_normal() != target &&
+                    !resources.isInEngineDataFolder(resolved))
+                {
+                    error = iaString("The material file is outside the expected project location: ") + resolved;
+                    return false;
+                }
+            }
+        }
+
+        for (const auto &other : resources.getDictionaryResourceIDs())
+        {
+            if (other != id && normalizedProjectPath(resources.getFilename(other)) == target)
+            {
+                error = "Another registered asset uses the same file.";
+                return false;
+            }
+        }
+
+        error = "";
+        return true;
+    }
+
+    bool containsReference(const std::wstring &content, const std::vector<std::wstring> &references)
+    {
+        for (const auto &reference : references)
+        {
+            if (!reference.empty() && content.find(reference) != std::wstring::npos)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    std::wstring readMaterialReferenceFile(const std::filesystem::path &path)
+    {
+        std::ifstream stream(path, std::ios::binary);
+        if (!stream.is_open())
+        {
+            return std::wstring();
+        }
+        const std::string content((std::istreambuf_iterator<char>(stream)), std::istreambuf_iterator<char>());
+        return std::wstring(iaString(content.c_str()).getData());
+    }
+
+    bool entityUsesMaterial(iEntityPtr entity, const iResourceID &id)
+    {
+        std::vector<iMaterialPtr> materials;
+        if (auto mesh = entity->getComponent<iMeshRenderComponent>())
+        {
+            materials.push_back(mesh->getMaterialOverride());
+        }
+        if (auto particles = entity->getComponent<iParticleSystemComponent>())
+        {
+            materials.push_back(particles->getMaterial());
+        }
+        if (auto terrain = entity->getComponent<iVoxelTerrainComponent>())
+        {
+            materials.push_back(terrain->getMaterial());
+        }
+        for (const auto &material : materials)
+        {
+            if (material != nullptr && material->getID() == id)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    bool sceneUsesMaterial(iEntityScenePtr scene, const iResourceID &id)
+    {
+        if (scene == nullptr)
+        {
+            return false;
+        }
+        for (const auto entity : scene->getEntities())
+        {
+            if (entityUsesMaterial(entity, id))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    bool rootEntityUsesMaterial(iEntityPtr entity, const iResourceID &id)
+    {
+        if (entity == nullptr)
+        {
+            return false;
+        }
+        if (entityUsesMaterial(entity, id))
+        {
+            return true;
+        }
+        for (const auto child : entity->getChildren())
+        {
+            if (rootEntityUsesMaterial(child, id))
+            {
+                return true;
+            }
+        }
+        for (const auto child : entity->getInactiveChildren())
+        {
+            if (rootEntityUsesMaterial(child, id))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    std::vector<iaString> findMaterialReferences(const iResourceID &id)
+    {
+        auto &resources = iResourceManager::getInstance();
+        auto &project = iProject::getInstance();
+        const iaString idString = id.toString();
+        const iaString alias = resources.getAlias(id);
+        std::vector<std::wstring> references = {std::wstring(idString.getData())};
+        if (!alias.isEmpty())
+        {
+            references.emplace_back(alias.getData());
+        }
+
+        std::vector<iaString> result;
+        auto addResult = [&](const iaString &name) {
+            if (std::find(result.begin(), result.end(), name) == result.end())
+            {
+                result.push_back(name);
+            }
+        };
+
+        const auto root = project.getRootScene();
+        if (root != nullptr && root->getRootEntity() != nullptr)
+        {
+            std::vector<iEntityPtr> children = root->getRootEntity()->getChildren();
+            const auto &inactive = root->getRootEntity()->getInactiveChildren();
+            children.insert(children.end(), inactive.begin(), inactive.end());
+            for (const auto child : children)
+            {
+                if (rootEntityUsesMaterial(child, id))
+                {
+                    auto prefabComponent = child->getComponent<iPrefabComponent>();
+                    auto prefab = prefabComponent != nullptr ? prefabComponent->getPrefab() : nullptr;
+                    const iaString filename = prefab != nullptr ? resources.getFilename(prefab->getID()) : iaString();
+                    addResult(filename.isEmpty() ? child->getName() : filename);
+                }
+            }
+        }
+
+        for (const auto &other : resources.getDictionaryResourceIDs())
+        {
+            const iaString type = resources.getType(other);
+            if (type != IGOR_RESOURCE_PREFAB && type != IGOR_RESOURCE_SCRIPT)
+            {
+                continue;
+            }
+
+            const iaString filename = resources.getFilename(other);
+            bool referenced = containsReference(readMaterialReferenceFile(normalizedProjectPath(filename)), references);
+            auto resource = resources.getResource(other);
+            if (!referenced && resource != nullptr && resource->isValid())
+            {
+                if (type == IGOR_RESOURCE_PREFAB)
+                {
+                    auto prefab = std::dynamic_pointer_cast<iPrefab>(resource);
+                    if (prefab != nullptr)
+                    {
+                        referenced = sceneUsesMaterial(iEntitySystemModule::getInstance().getScene(prefab->getSceneID()), id);
+                    }
+                }
+                else
+                {
+                    auto script = std::dynamic_pointer_cast<iScript>(resource);
+                    if (script != nullptr && script->getScript() != nullptr)
+                    {
+                        const iaString content(script->getScript());
+                        referenced = containsReference(std::wstring(content.getData()), references);
+                    }
+                }
+            }
+
+            if (referenced)
+            {
+                addResult(filename);
+            }
+        }
+        return result;
+    }
+
 }
 
 MaterialPanelItem::MaterialPanelItem(const iResourceID &id, iWidgetPtr parent)
@@ -213,6 +511,11 @@ void MaterialsPanel::setDockAnchor(iDialogPtr anchor)
     _dockAnchor = anchor;
 }
 
+MaterialDeletedEvent &MaterialsPanel::getMaterialDeletedEvent()
+{
+    return _materialDeleted;
+}
+
 ResourceSelectionChangedEvent &MaterialsPanel::getResourceSelectionChangedEvent()
 {
     return _resourceSelectionChanged;
@@ -268,6 +571,7 @@ void MaterialsPanel::dock()
         }
     }
 
+    setStickySize();
     replaceSplitterChild(parentSplitter, _dockAnchor, splitter);
     splitter->addWidget(_dockAnchor);
     splitter->addWidget(this);
@@ -452,11 +756,114 @@ void MaterialsPanel::onContextMenu(iWidgetPtr source)
     iActionContextPtr actionContext = std::make_shared<iFilesystemActionContext>(project.getProjectPath() + IGOR_PATHSEPARATOR + "materials");
     _contextMenu.setPos(iMouse::getInstance().getPosition());
     _contextMenu.addAction("igor:create_material", actionContext);
+
+    _contextMaterial = iResourceID::getInvalid();
+    auto item = dynamic_cast<MaterialPanelItem *>(source);
+    if (item != nullptr && item->getParent() == _projectList && isProjectMaterial(item->getResourceID()))
+    {
+        _contextMaterial = item->getResourceID();
+        _contextMenu.addCallback(iClickDelegate(this, &MaterialsPanel::onDeleteMaterial), "Delete material", "Delete this material from the project");
+    }
     _contextMenu.open();
+}
+
+void MaterialsPanel::onDeleteMaterial(iWidgetPtr source)
+{
+    iProject &project = iProject::getInstance();
+    std::filesystem::path target;
+    iaString error;
+    if (!resolveDeletableMaterial(_contextMaterial, target, error))
+    {
+        _deleteErrorDialog.open(error, iMessageBoxButtons::Ok);
+        return;
+    }
+
+    _deleteMaterial = _contextMaterial;
+    _deleteFilename = iResourceManager::getInstance().getFilename(_deleteMaterial);
+    _deleteProject = project.getProjectPath();
+
+    iaString message = iaString("Do you really want to delete the material \"") + _deleteFilename + "\"?";
+    const auto references = findMaterialReferences(_deleteMaterial);
+    if (!references.empty())
+    {
+        message += " It is still referenced by ";
+        const size_t count = std::min<size_t>(references.size(), 5);
+        for (size_t i = 0; i < count; ++i)
+        {
+            if (i > 0)
+            {
+                message += ", ";
+            }
+            message += references[i];
+        }
+        if (references.size() > count)
+        {
+            message += " and others";
+        }
+        message += ". These references will no longer find the material.";
+    }
+
+    _deleteDialog.open(message, iMessageBoxButtons::YesNo, iDialogCloseDelegate(this, &MaterialsPanel::onDeleteMaterialClosed));
+}
+
+void MaterialsPanel::onDeleteMaterialClosed(iDialogPtr dialog)
+{
+    const iResourceID id = _deleteMaterial;
+    const iaString filename = _deleteFilename;
+    const iaString projectPath = _deleteProject;
+    _deleteMaterial = iResourceID::getInvalid();
+    _deleteFilename = "";
+    _deleteProject = "";
+
+    auto &resources = iResourceManager::getInstance();
+    auto &project = iProject::getInstance();
+    if (dialog->getReturnState() != iDialogReturnState::Yes || !id.isValid() ||
+        !project.isLoaded() || project.getProjectPath() != projectPath ||
+        resources.getFilename(id) != filename)
+    {
+        return;
+    }
+
+    std::filesystem::path target;
+    iaString error;
+    if (!resolveDeletableMaterial(id, target, error))
+    {
+        _deleteErrorDialog.open(error, iMessageBoxButtons::Ok);
+        return;
+    }
+
+    std::error_code ec;
+    std::filesystem::remove(target, ec);
+    if (ec)
+    {
+        _deleteErrorDialog.open(iaString("Could not delete the material: ") + iaString(ec.message().c_str()), iMessageBoxButtons::Ok);
+        return;
+    }
+
+    resources.removeFromDictionary(id);
+    const bool wasSelected = _selected == id;
+    if (wasSelected)
+    {
+        _selected = iResourceID::getInvalid();
+    }
+    refresh(true);
+
+    if (wasSelected)
+    {
+        _resourceSelectionChanged(iResourceID::getInvalid());
+    }
+    _materialDeleted(id);
 }
 
 void MaterialsPanel::onProjectUnloaded()
 {
+    _contextMaterial = iResourceID::getInvalid();
+    _deleteMaterial = iResourceID::getInvalid();
+    if (_deleteDialog.isOpen())
+    {
+        _deleteDialog.close();
+    }
+
     _selected = iResourceID::getInvalid();
     refresh(true);
 }
