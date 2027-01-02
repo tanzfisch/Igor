@@ -69,7 +69,39 @@ namespace igor
          */
         float32 getMinCellSpacing() const;
 
+        /*! sets separate vertical spacing between rows
+
+        \param spacing vertical spacing, or a negative value to use the minimum cell spacing
+        */
+        void setVerticalCellSpacing(float32 spacing);
+
+        /*! sets whether cell sizes and spacing follow the UI scale
+
+        When enabled, grid rows also use the height required by their children.
+
+        \param scaled true to apply the UI scale
+        */
+        void setScaled(bool scaled);
+
+        /*! sets whether children are shown as a list with one full-width row per child
+
+        \param list true for list layout
+        */
+        void setListLayout(bool list);
+
     private:
+        /*! vertical spacing between rows
+         */
+        float32 _verticalCellSpacing = -1.0f;
+
+        /*! true if sizes follow the UI scale
+         */
+        bool _scaled = false;
+
+        /*! true if children are arranged in one column
+         */
+        bool _listLayout = false;
+
         /*! cell size
          */
         iaVector2f _cellSize = {100.0f, 100.0f};

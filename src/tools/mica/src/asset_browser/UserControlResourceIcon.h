@@ -30,6 +30,9 @@
 #define USERCONTROL_RESOURCE_ICON_H
 
 #include <igor/igor.h>
+
+#include <array>
+#include <string>
 using namespace igor;
 
 /*! an icon that represents a resource
@@ -58,7 +61,29 @@ public:
     */
     const iaString& getReferencePath() const;
 
+    /*! switches this asset between a grid tile and a list row
+
+    \param listView true to show a list row
+    */
+    void setListView(bool listView);
+
 private:
+    /*! true if this asset is shown as a list row
+     */
+    bool _listView = false;
+
+    /*! displayed filename in UTF-8
+     */
+    std::string _displayName;
+
+    /*! width used for the last text layout
+     */
+    float32 _layoutWidth = -1.0f;
+
+    /*! font size used for the last text layout
+     */
+    float32 _layoutFontSize = -1.0f;
+
     /*! true if this icon represents a read-only built-in engine asset
      */
     bool _engineAsset = false;
@@ -81,9 +106,21 @@ private:
 
     /*! label with filename
      */
-    iWidgetLabelPtr _labelFilename;
+    std::array<iWidgetLabelPtr, 3> _labelFilename = {nullptr, nullptr, nullptr};
 
-    /*! label with filename
+    /*! lock overlay for read-only engine assets
+     */
+    iWidgetPicturePtr _lockPicture = nullptr;
+
+    /*! complete type and alias shown in list view
+     */
+    std::string _details;
+
+    /*! label with type and alias in list view
+     */
+    iWidgetLabelPtr _labelDetails = nullptr;
+
+    /*! label with reference path
      */
     iWidgetLabelPtr _labelReferencePath;
 
@@ -132,6 +169,20 @@ private:
     /*! updates the visual dictionary state
     */
     void updateDictionaryState();
+
+    /*! updates the displayed filename lines if the layout changed
+     */
+    void updateTextLayout();
+
+    /*! updates size based on content
+     */
+    void calcMinSize() override;
+
+    /*! calculates childrens offsets relative to their parent
+
+    \param[out] offsets vector to be filled with childrens offsets
+     */
+    void calcChildOffsets(std::vector<iaRectanglef> &offsets) override;
 
     /*! draws the widget
         */
