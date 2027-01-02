@@ -8,6 +8,7 @@
 #include <igor/resources/model/loader/iModelDataIOOBJ.h>
 #include <igor/resources/iResourceManager.h>
 #include <igor/entities/iEntitySystemModule.h>
+#include <igor/entities/components/iMeshRenderComponent.h>
 
 #include <iaux/system/iaFile.h>
 
@@ -36,6 +37,42 @@ namespace igor
     iResourcePtr iModelFactory::createResource(const iParameters &parameters)
     {
         return iResourcePtr(new iModel(parameters), iModelDeleter());
+    }
+
+    namespace
+    {
+        void collectModelMeshes(iEntityPtr entity, std::vector<iMeshPtr> &meshes)
+        {
+            if (entity == nullptr)
+            {
+                return;
+            }
+
+            auto *meshRender = entity->getComponent<iMeshRenderComponent>();
+            if (meshRender != nullptr)
+            {
+                for (const auto &ref : meshRender->getMeshReferences())
+                {
+                    meshes.push_back(ref._mesh);
+                }
+            }
+
+            for (auto child : entity->getChildren())
+            {
+                collectModelMeshes(child, meshes);
+            }
+        }
+
+        std::vector<iMeshPtr> collectSceneMeshes(const iEntitySceneID &sceneID)
+        {
+            std::vector<iMeshPtr> meshes;
+            iEntityScenePtr scene = iEntitySystemModule::getInstance().getScene(sceneID);
+            if (scene != nullptr)
+            {
+                collectModelMeshes(scene->getRootEntity(), meshes);
+            }
+            return meshes;
+        }
     }
 
     bool iModelFactory::loadResource(iResourcePtr resource)
@@ -86,7 +123,74 @@ namespace igor
 
         iModelPtr model = std::dynamic_pointer_cast<iModel>(resource);
         model->setSceneID(sceneID);
+
+        const auto meshes = collectSceneMeshes(sceneID);
+        const size_t meshCount = meshes.size();
+        for (size_t i = 0; i < meshCount; ++i)
+        {
+            if (meshes[i] != nullptr && !meshes[i]->_restoreRawData)
+            {
+                meshes[i]->_restoreRawData = [parameters, formatIdentifier, i, meshCount](iMesh &mesh)
+                {
+                    return iModelFactory::restoreMeshData(mesh, parameters, formatIdentifier, i, meshCount);
+                };
+            }
+        }
+
         return true;
+    }
+
+    bool iModelFactory::restoreMeshData(iMesh &mesh, const iParameters &parameters, const iaString &formatIdentifier, size_t meshIndex, size_t meshCount)
+    {
+        if (!iEntitySystemModule::isInstantiated() || !iResourceManager::isInstantiated())
+        {
+            return false;
+        }
+
+        auto modelDataIO = getModelDataIO(formatIdentifier);
+        if (modelDataIO == nullptr)
+        {
+            con_err("can't restore mesh data, unknown loader " << formatIdentifier);
+            return false;
+        }
+
+        iParameters reloadParameters = parameters;
+        reloadParameters.setParameter(IGOR_RESOURCE_PARAM_KEEP_MESH, true);
+
+        iEntitySceneID sceneID = modelDataIO->importData(reloadParameters);
+        if (!sceneID.isValid())
+        {
+            con_err("can't restore mesh data from " << parameters.getParameterValue<iaString>(IGOR_RESOURCE_PARAM_SOURCE, ""));
+            return false;
+        }
+
+        bool restored = false;
+        const auto meshes = collectSceneMeshes(sceneID);
+        if (meshes.size() == meshCount && meshIndex < meshes.size() && meshes[meshIndex] != nullptr && meshes[meshIndex]->hasRawData())
+        {
+            const iMeshPtr &source = meshes[meshIndex];
+            if (source->_indexDataSize == mesh._indexDataSize &&
+                source->_vertexDataSize == mesh._vertexDataSize &&
+                source->getIndexCount() == mesh.getIndexCount() &&
+                source->getLayout().getStride() == mesh.getLayout().getStride())
+            {
+                delete[] mesh._indexData;
+                delete[] mesh._vertexData;
+                mesh._indexData = source->_indexData;
+                mesh._vertexData = source->_vertexData;
+                source->_indexData = nullptr;
+                source->_vertexData = nullptr;
+                restored = true;
+            }
+        }
+
+        if (!restored)
+        {
+            con_err("can't restore mesh data, model changed: " << parameters.getParameterValue<iaString>(IGOR_RESOURCE_PARAM_SOURCE, ""));
+        }
+
+        iEntitySystemModule::getInstance().destroyScene(sceneID);
+        return restored;
     }
 
     void iModelFactory::unloadResource(iResourcePtr resource)

@@ -131,7 +131,7 @@ namespace igor
             return;
         }
 
-        if (!mesh->hasRawData())
+        if (!mesh->retainRawData())
         {
             con_err("no mesh data");
             return;

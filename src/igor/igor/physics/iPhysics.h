@@ -335,6 +335,8 @@ namespace igor
 
         /*! creates a collision shape based on a mesh
 
+        keeps the mesh data in CPU memory and reloads it from the source model if it was already discarded
+
         \param mesh the mesh
         \param faceAttribute an integer attribute associated with the faces
         \param offset local offset matrix
@@ -610,6 +612,8 @@ namespace igor
         iPhysicsCollision *createBox(float64 width, float64 height, float64 depth, const iaMatrixd &offset, uint64 worldID);
 
         /*! creates a collision shape based on a mesh
+
+        keeps the mesh data in CPU memory and reloads it from the source model if it was already discarded
 
         \param mesh the mesh 
         \param faceAttribute an integer attribute associated with the faces
