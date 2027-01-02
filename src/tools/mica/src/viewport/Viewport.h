@@ -129,7 +129,7 @@ private:
     /*! if true render the sky box in edit mode
     in runtime mode the sky box is always rendered according to the scene
      */
-    bool _showSkyBox = true;
+    bool _showSkyBox = false;
 
     /*! handles pressed key event
 

@@ -39,8 +39,8 @@ void AssetBrowser::initUI()
 {
     setTitle("Asset Browser");
     setDockable(true);
-    setMinWidth(100);
-    setMinHeight(100);
+    setMinWidth(200);
+    setMinHeight(200);
 
     auto vboxLayout = new iWidgetBoxLayout(iWidgetBoxLayoutType::Vertical, this);
     vboxLayout->setVerticalAlignment(iVerticalAlignment::Stretch);
