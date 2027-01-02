@@ -31,6 +31,7 @@
 
 #include "outliner/Outliner.h"
 #include "asset_browser/AssetBrowser.h"
+#include "materials/MaterialsPanel.h"
 #include "MainDialog.h"
 #include "SplashDialog.h"
 #include "properties_editor/PropertiesEditor.h"
@@ -78,6 +79,10 @@ private:
     /*! the asset browser
      */
     AssetBrowser *_assetBrowser = nullptr;
+
+    /*! the materials panel
+     */
+    MaterialsPanel *_materialsPanel = nullptr;
 
     /*! view port dialog
      */
@@ -184,6 +189,10 @@ private:
     /*! opens settings dialog
     */
     void onOpenSettings();
+
+    /*! shows or hides the materials panel
+     */
+    void onToggleMaterials();
 
     /*! handles closing the create project dialog
 

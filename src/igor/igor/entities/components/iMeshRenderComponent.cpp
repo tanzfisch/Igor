@@ -44,6 +44,7 @@ namespace igor
     {
         iMeshRenderComponent *component = new iMeshRenderComponent();
         component->_meshReferences = _meshReferences;
+        component->_materialOverride = _materialOverride;
         return component;
     }
 
@@ -96,7 +97,7 @@ namespace igor
         increaseVersion();
     }
 
-    bool iMeshRenderComponent::onLoad(iEntityPtr entity, bool &asyncLoad)
+    bool iMeshRenderComponent::loadMeshes(iEntityPtr entity, bool &asyncLoad)
     {
         asyncLoad = false; // stop trying
 
@@ -205,13 +206,32 @@ namespace igor
         return _meshReferences;
     }
 
+    bool iMeshRenderComponent::onLoad(iEntityPtr entity, bool &asyncLoad)
+    {
+        const bool loaded = loadMeshes(entity, asyncLoad);
+        if (_materialOverride != nullptr)
+        {
+            for (auto &reference : _meshReferences)
+            {
+                reference._material = _materialOverride;
+            }
+        }
+        return loaded;
+    }
+
     void iMeshRenderComponent::setMaterial(iMaterialPtr material)
     {
+        _materialOverride = material;
         for (auto &reference : _meshReferences)
         {
             reference._material = material;
         }
         increaseVersion();
+    }
+
+    iMaterialPtr iMeshRenderComponent::getMaterialOverride() const
+    {
+        return _materialOverride;
     }
 
     iAABoxd iMeshRenderComponent::getBoundingBox() const

@@ -723,6 +723,38 @@ namespace igor
         _selectionChanged(this);
     }
 
+    iItemPtr iUserControlTreeView::getItemAt(const iaVector2f &position) const
+    {
+        if (_scroll == nullptr || !isVisible())
+        {
+            return nullptr;
+        }
+
+        const int32 scrollX = _scroll->getActualPosX();
+        const int32 scrollY = _scroll->getActualPosY();
+        if (position._x < scrollX || position._x >= scrollX + _scroll->getActualWidth() ||
+            position._y < scrollY || position._y >= scrollY + _scroll->getActualHeight())
+        {
+            return nullptr;
+        }
+
+        for (size_t i = 0; i < _activeRowCount && i < _rowPool.size(); ++i)
+        {
+            const RowWidget &row = _rowPool[i];
+            if (row._layout == nullptr || !row._layout->isVisible() || row._rowIndex >= _flatRows.size())
+            {
+                continue;
+            }
+
+            const int32 y = row._layout->getActualPosY();
+            if (position._y >= y && position._y < y + row._layout->getActualHeight())
+            {
+                return _flatRows[row._rowIndex]._item;
+            }
+        }
+        return nullptr;
+    }
+
     void iUserControlTreeView::setDragProvider(const std::function<bool(iItemPtr, iMimeData &)> &provider)
     {
         _dragProvider = provider;

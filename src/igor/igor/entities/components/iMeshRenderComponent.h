@@ -115,10 +115,18 @@ namespace igor
          */
         std::vector<iaString> getInfo() const override;
 
+        /*! \returns material overriding the materials of all meshes, or nullptr if the meshes use their original materials
+         */
+        iMaterialPtr getMaterialOverride() const;
+
     private:
         /*! list of mesh references
          */
         std::vector<iMeshReference> _meshReferences;
+
+        /*! material overriding the original materials of all meshes
+         */
+        iMaterialPtr _materialOverride;
 
         /*! callback for loading component
 
@@ -143,6 +151,14 @@ namespace igor
         \param node the current node to traverse
         */
         void findAndAddMeshes(iEntityPtr entity, const iaMatrixd &parentMatrix);
+
+        /*! loads the meshes of the referenced model
+
+        \param entity the entity this component relates to
+        \param[out] asyncLoad if true try again if unsuccessful
+        \returns true if meshes were loaded
+        */
+        bool loadMeshes(iEntityPtr entity, bool &asyncLoad);
     };
 
     /*! mesh render component pointer definition

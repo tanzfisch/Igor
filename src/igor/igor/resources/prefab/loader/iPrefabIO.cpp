@@ -358,7 +358,16 @@ namespace igor
 
     static void readMeshRender(iEntityPtr entity, const json &componentJson)
     {
-        entity->addComponent(new iMeshRenderComponent());
+        iMeshRenderComponent *component = new iMeshRenderComponent();
+        if (componentJson.contains("material"))
+        {
+            const iResourceID materialID = componentJson["material"].get<iResourceID>();
+            if (materialID.isValid())
+            {
+                component->setMaterial(iResourceManager::getInstance().requestResource<iMaterial>(materialID));
+            }
+        }
+        entity->addComponent(component);
     }
 
     static void readMeshReference(iEntityPtr entity, const json &componentJson)
@@ -1382,7 +1391,11 @@ namespace igor
             {
                 json componentJson;
                 componentJson["componentType"] = "meshRender";
-                // nothing else to write here
+                iMaterialPtr material = meshRender->getMaterialOverride();
+                if (material != nullptr && material->getID().isValid())
+                {
+                    componentJson["material"] = material->getID();
+                }
                 componentsJson.push_back(componentJson);
                 continue;
             }

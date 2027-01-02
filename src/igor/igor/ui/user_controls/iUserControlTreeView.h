@@ -130,6 +130,12 @@ namespace igor
          */
         iContextMenuTreeViewEvent &getContextMenuTreeViewEvent();
 
+        /*! \returns the visible item at the given window position or nullptr if there is none
+
+        \param position position in window coordinates
+         */
+        iItemPtr getItemAt(const iaVector2f &position) const;
+
         /*! adds an optional column at the end of every row
 
         clicking the column does not change the selection
