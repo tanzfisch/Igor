@@ -449,7 +449,7 @@ void MaterialsPanel::onContextMenu(iWidgetPtr source)
         return;
     }
 
-    iActionContextPtr actionContext = std::make_shared<iFilesystemActionContext>(project.getProjectPath());
+    iActionContextPtr actionContext = std::make_shared<iFilesystemActionContext>(project.getProjectPath() + IGOR_PATHSEPARATOR + "materials");
     _contextMenu.setPos(iMouse::getInstance().getPosition());
     _contextMenu.addAction("igor:create_material", actionContext);
     _contextMenu.open();

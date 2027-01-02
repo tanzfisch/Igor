@@ -390,7 +390,7 @@ namespace igor
         */
         const iaString getType(const iResourceID &resourceID) const;
 
-        /*! saves a resource to the filesystem
+        /*! saves a resource to the filesystem and creates missing parent directories
 
         \param resource the given resource to save (must be valid and have a valid source/filename)
         \param filename optional filename if resource is to be saved in a new location
@@ -398,7 +398,7 @@ namespace igor
         */
         bool saveResource(iResourcePtr resource, const iaString &filename = "");
 
-        /*! saves a resource to the filesystem
+        /*! saves a resource to the filesystem and creates missing parent directories
 
         \param resourceID the given resource ID to save (must be valid and have a valid source/filename)
         \param filename optional filename if resource is to be saved in a new location
