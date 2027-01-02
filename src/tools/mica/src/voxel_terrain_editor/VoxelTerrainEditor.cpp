@@ -848,6 +848,35 @@ void VoxelTerrainEditor::init()
     _caveEntranceStrength = addLineEdit(cavesLayout, "Entrance Strength");
     _caveSeedOffset = addLineEdit(cavesLayout, "Cave Seed Offset");
 
+    iWidgetBoxLayoutPtr shapeLayout = addSection(sections, "Base Shape");
+    _shapeType = new iWidgetSelectBox(addRow(shapeLayout, "Base Shape"));
+    _shapeType->addItem("Height Field", iVoxelShapeType::HeightField);
+    _shapeType->addItem("Planet", iVoxelShapeType::Planet);
+    _shapeType->addItem("Asteroid", iVoxelShapeType::Asteroid);
+    _shapeType->addItem("Floating Islands", iVoxelShapeType::FloatingIslands);
+    _shapeType->setSelection(static_cast<uint32>(0));
+    _shapeType->setHorizontalAlignment(iHorizontalAlignment::Stretch);
+    _shapeCenterX = addLineEdit(shapeLayout, "Shape Center X");
+    _shapeCenterY = addLineEdit(shapeLayout, "Shape Center Y");
+    _shapeCenterZ = addLineEdit(shapeLayout, "Shape Center Z");
+    _shapeRadius = addLineEdit(shapeLayout, "Shape Radius");
+    _shapeRadiiX = addLineEdit(shapeLayout, "Asteroid Axis X");
+    _shapeRadiiY = addLineEdit(shapeLayout, "Asteroid Axis Y");
+    _shapeRadiiZ = addLineEdit(shapeLayout, "Asteroid Axis Z");
+    _shapeDisplacement = addLineEdit(shapeLayout, "Shape Displacement");
+    _craterStrength = addLineEdit(shapeLayout, "Crater Strength");
+    _islandRadius = addLineEdit(shapeLayout, "Island Radius");
+    _islandThickness = addLineEdit(shapeLayout, "Island Thickness");
+    _islandCount = new iWidgetNumberChooser(addRow(shapeLayout, "Island Count"));
+    _islandCount->setMinMaxNumber(1.0f, 64.0f);
+    _islandCount->setAfterPoint(0);
+    _islandCount->setStepping(1.0f, 1.0f);
+    _islandCount->setSteppingWheel(1.0f, 1.0f);
+    _islandCount->setHorizontalAlignment(iHorizontalAlignment::Stretch);
+    _islandSpacing = addLineEdit(shapeLayout, "Island Spacing");
+    _islandBandCenter = addLineEdit(shapeLayout, "Island Band Center");
+    _islandBandHeight = addLineEdit(shapeLayout, "Island Band Height");
+
     iWidgetBoxLayoutPtr texturingLayout = addSection(sections, "Texturing", 8);
     _texturingMode = new iWidgetSelectBox(addRow(texturingLayout, "Mode"));
     _texturingMode->addItem("Triplanar", iVoxelTerrainTexturingMode::Triplanar);
@@ -950,6 +979,23 @@ iVoxelTerrainComponentPtr VoxelTerrainEditor::getTerrainComponent() const
 
 void VoxelTerrainEditor::populateGeneratorFields(const iVoxelTerrainGeneratorSettings &gs)
 {
+    _shapeType->setSelection(static_cast<uint32>(gs._shapeType));
+    _shapeCenterX->setText(iaString::toString(gs._shapeCenter._x, 2));
+    _shapeCenterY->setText(iaString::toString(gs._shapeCenter._y, 2));
+    _shapeCenterZ->setText(iaString::toString(gs._shapeCenter._z, 2));
+    _shapeRadius->setText(iaString::toString(gs._shapeRadius, 2));
+    _shapeRadiiX->setText(iaString::toString(gs._shapeRadii._x, 3));
+    _shapeRadiiY->setText(iaString::toString(gs._shapeRadii._y, 3));
+    _shapeRadiiZ->setText(iaString::toString(gs._shapeRadii._z, 3));
+    _shapeDisplacement->setText(iaString::toString(gs._shapeDisplacement, 3));
+    _craterStrength->setText(iaString::toString(gs._craterStrength, 3));
+    _islandRadius->setText(iaString::toString(gs._islandRadius, 2));
+    _islandThickness->setText(iaString::toString(gs._islandThickness, 2));
+    _islandCount->setValue(static_cast<float32>(gs._islandCount));
+    _islandSpacing->setText(iaString::toString(gs._islandSpacing, 2));
+    _islandBandCenter->setText(iaString::toString(gs._islandBandCenter, 2));
+    _islandBandHeight->setText(iaString::toString(gs._islandBandHeight, 2));
+
     _seed->setText(iaString::toString(gs._seed));
     _noiseMode->setSelection(static_cast<uint32>(gs._noiseMode));
     _seaLevel->setText(iaString::toString(gs._seaLevel, 2));
@@ -1030,6 +1076,27 @@ void VoxelTerrainEditor::populateGeneratorFields(const iVoxelTerrainGeneratorSet
 iVoxelTerrainGeneratorSettings VoxelTerrainEditor::readGeneratorFields(const iVoxelTerrainGeneratorSettings &fallback) const
 {
     iVoxelTerrainGeneratorSettings gs = fallback;
+
+    const std::any shapeTypeData = _shapeType->getSelectedUserData();
+    if (shapeTypeData.has_value())
+    {
+        gs._shapeType = std::any_cast<iVoxelShapeType>(shapeTypeData);
+    }
+    gs._shapeCenter._x = parseFloat64(_shapeCenterX->getText(), fallback._shapeCenter._x);
+    gs._shapeCenter._y = parseFloat64(_shapeCenterY->getText(), fallback._shapeCenter._y);
+    gs._shapeCenter._z = parseFloat64(_shapeCenterZ->getText(), fallback._shapeCenter._z);
+    gs._shapeRadius = parseFloat64(_shapeRadius->getText(), fallback._shapeRadius);
+    gs._shapeRadii._x = parseFloat64(_shapeRadiiX->getText(), fallback._shapeRadii._x);
+    gs._shapeRadii._y = parseFloat64(_shapeRadiiY->getText(), fallback._shapeRadii._y);
+    gs._shapeRadii._z = parseFloat64(_shapeRadiiZ->getText(), fallback._shapeRadii._z);
+    gs._shapeDisplacement = parseFloat64(_shapeDisplacement->getText(), fallback._shapeDisplacement);
+    gs._craterStrength = parseFloat64(_craterStrength->getText(), fallback._craterStrength);
+    gs._islandRadius = parseFloat64(_islandRadius->getText(), fallback._islandRadius);
+    gs._islandThickness = parseFloat64(_islandThickness->getText(), fallback._islandThickness);
+    gs._islandCount = std::clamp<int64>(static_cast<int64>(std::lround(_islandCount->getValue())), 1, 64);
+    gs._islandSpacing = parseFloat64(_islandSpacing->getText(), fallback._islandSpacing);
+    gs._islandBandCenter = parseFloat64(_islandBandCenter->getText(), fallback._islandBandCenter);
+    gs._islandBandHeight = parseFloat64(_islandBandHeight->getText(), fallback._islandBandHeight);
 
     gs._seed = static_cast<uint32>(parseUInt64(_seed->getText(), fallback._seed));
     const std::any noiseModeData = _noiseMode->getSelectedUserData();

@@ -3,6 +3,7 @@
 // see copyright notice in corresponding header file
 
 #include <igor/terrain/iVoxelTerrainGenerator.h>
+#include <igor/terrain/iVoxelShapeGenerator.h>
 
 #include <igor/generation/iNoise.h>
 #include <igor/terrain/data/iVoxelBlock.h>
@@ -580,6 +581,17 @@ namespace igor
         {
             s._caveMaxDepth = s._caveMinDepth;
         }
+        s._shapeRadius = std::max(1.0, s._shapeRadius);
+        s._shapeRadii._x = std::max(0.05, s._shapeRadii._x);
+        s._shapeRadii._y = std::max(0.05, s._shapeRadii._y);
+        s._shapeRadii._z = std::max(0.05, s._shapeRadii._z);
+        s._shapeDisplacement = std::max(0.0, s._shapeDisplacement);
+        s._craterStrength = clampd(s._craterStrength, 0.0, 1.0);
+        s._islandRadius = std::max(1.0, s._islandRadius);
+        s._islandThickness = std::max(1.0, s._islandThickness);
+        s._islandCount = std::max<int64>(1, std::min<int64>(64, s._islandCount));
+        s._islandSpacing = std::max(0.0, s._islandSpacing);
+        s._islandBandHeight = std::max(0.0, s._islandBandHeight);
         return s;
     }
 
@@ -1072,7 +1084,19 @@ namespace igor
                a._caveMaxHeightOffset == b._caveMaxHeightOffset &&
                a._caveEntranceStrength == b._caveEntranceStrength &&
                a._caveSeedOffset == b._caveSeedOffset &&
-               a._sculptOnlyCells == b._sculptOnlyCells;
+               a._sculptOnlyCells == b._sculptOnlyCells &&
+               a._shapeType == b._shapeType &&
+               a._shapeCenter == b._shapeCenter &&
+               a._shapeRadius == b._shapeRadius &&
+               a._shapeRadii == b._shapeRadii &&
+               a._shapeDisplacement == b._shapeDisplacement &&
+               a._craterStrength == b._craterStrength &&
+               a._islandRadius == b._islandRadius &&
+               a._islandThickness == b._islandThickness &&
+               a._islandCount == b._islandCount &&
+               a._islandSpacing == b._islandSpacing &&
+               a._islandBandCenter == b._islandBandCenter &&
+               a._islandBandHeight == b._islandBandHeight;
     }
 
     bool iVoxelTerrainGenerator::findMatchingPreset(const iVoxelTerrainGeneratorSettings &settings, iVoxelTerrainPreset &preset)
@@ -1161,6 +1185,22 @@ namespace igor
         // 0 means unlimited, so a limited and an unlimited range cannot be blended linearly
         r._caveMaxDepth = (a._caveMaxDepth <= 0.0 || b._caveMaxDepth <= 0.0) ? ((u < 0.5) ? a._caveMaxDepth : b._caveMaxDepth) : lerpd(a._caveMaxDepth, b._caveMaxDepth, u);
         r._caveMaxHeightOffset = (a._caveMaxHeightOffset == 0.0 || b._caveMaxHeightOffset == 0.0) ? ((u < 0.5) ? a._caveMaxHeightOffset : b._caveMaxHeightOffset) : lerpd(a._caveMaxHeightOffset, b._caveMaxHeightOffset, u);
+
+        r._shapeCenter._x = lerpd(a._shapeCenter._x, b._shapeCenter._x, u);
+        r._shapeCenter._y = lerpd(a._shapeCenter._y, b._shapeCenter._y, u);
+        r._shapeCenter._z = lerpd(a._shapeCenter._z, b._shapeCenter._z, u);
+        r._shapeRadius = lerpd(a._shapeRadius, b._shapeRadius, u);
+        r._shapeRadii._x = lerpd(a._shapeRadii._x, b._shapeRadii._x, u);
+        r._shapeRadii._y = lerpd(a._shapeRadii._y, b._shapeRadii._y, u);
+        r._shapeRadii._z = lerpd(a._shapeRadii._z, b._shapeRadii._z, u);
+        r._shapeDisplacement = lerpd(a._shapeDisplacement, b._shapeDisplacement, u);
+        r._craterStrength = lerpd(a._craterStrength, b._craterStrength, u);
+        r._islandRadius = lerpd(a._islandRadius, b._islandRadius, u);
+        r._islandThickness = lerpd(a._islandThickness, b._islandThickness, u);
+        r._islandCount = static_cast<int64>(std::llround(lerpd(static_cast<float64>(a._islandCount), static_cast<float64>(b._islandCount), u)));
+        r._islandSpacing = lerpd(a._islandSpacing, b._islandSpacing, u);
+        r._islandBandCenter = lerpd(a._islandBandCenter, b._islandBandCenter, u);
+        r._islandBandHeight = lerpd(a._islandBandHeight, b._islandBandHeight, u);
 
         return clampSettings(r);
     }
@@ -1516,6 +1556,12 @@ namespace igor
     void iVoxelTerrainGenerator::generateInternal(iVoxelBlockInfo *voxelBlockInfo,
                                                   const iVoxelTerrainRegionDelegate *regionDelegate) const
     {
+        if (_settings._shapeType != iVoxelShapeType::HeightField)
+        {
+            iVoxelShapeGenerator::generateBlock(voxelBlockInfo, _settings);
+            return;
+        }
+
         iVoxelData *voxelData = voxelBlockInfo->_voxelData;
         voxelData->initData(voxelBlockInfo->_size, voxelBlockInfo->_size, voxelBlockInfo->_size);
         voxelData->setClearValue(0);

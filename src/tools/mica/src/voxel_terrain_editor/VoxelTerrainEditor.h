@@ -111,6 +111,25 @@ private:
      */
     iWidgetSelectBoxPtr _preset = nullptr;
 
+    /*! base shape selector and shape parameters
+     */
+    iWidgetSelectBoxPtr _shapeType = nullptr;
+    iWidgetLineTextEditPtr _shapeCenterX = nullptr;
+    iWidgetLineTextEditPtr _shapeCenterY = nullptr;
+    iWidgetLineTextEditPtr _shapeCenterZ = nullptr;
+    iWidgetLineTextEditPtr _shapeRadius = nullptr;
+    iWidgetLineTextEditPtr _shapeRadiiX = nullptr;
+    iWidgetLineTextEditPtr _shapeRadiiY = nullptr;
+    iWidgetLineTextEditPtr _shapeRadiiZ = nullptr;
+    iWidgetLineTextEditPtr _shapeDisplacement = nullptr;
+    iWidgetLineTextEditPtr _craterStrength = nullptr;
+    iWidgetLineTextEditPtr _islandRadius = nullptr;
+    iWidgetLineTextEditPtr _islandThickness = nullptr;
+    iWidgetNumberChooserPtr _islandCount = nullptr;
+    iWidgetLineTextEditPtr _islandSpacing = nullptr;
+    iWidgetLineTextEditPtr _islandBandCenter = nullptr;
+    iWidgetLineTextEditPtr _islandBandHeight = nullptr;
+
     iWidgetLineTextEditPtr _seed = nullptr;
     iWidgetSelectBoxPtr _noiseMode = nullptr;
     iWidgetLineTextEditPtr _seaLevel = nullptr;

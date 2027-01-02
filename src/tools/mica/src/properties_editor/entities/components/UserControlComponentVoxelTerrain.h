@@ -59,6 +59,10 @@ public:
     void onUpdateComponent() override;
 
 private:
+    /*! base shape of the terrain generator
+     */
+    iWidgetSelectBoxPtr _shapeType = nullptr;
+
     /*! discovery boundaries in lowest-LOD blocks (X, Y, Z)
      */
     iUserControlVectorPtr _size = nullptr;
