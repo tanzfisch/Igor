@@ -10,6 +10,7 @@
 #include <igor/resources/texture/iPixmap.h>
 #include <igor/resources/texture/iTextureFactory.h>
 
+#include <algorithm>
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
@@ -161,6 +162,7 @@ namespace
                 _createdRenderer = true;
             }
             const auto data = std::filesystem::path(__FILE__).parent_path().parent_path().parent_path() / "igor" / "data";
+            iShaderUtils::clearMaterialPreviews();
             iResourceManager::getInstance().addSearchPath(iaString(data.string().c_str()));
             iResourceManager::getInstance().loadResourceDictionary("igor_resource_dictionary.json");
             glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
@@ -172,6 +174,7 @@ namespace
             {
                 return;
             }
+            iShaderUtils::clearMaterialPreviews();
             if (_createdRenderer)
             {
                 iRenderer::destroyInstance();
@@ -187,12 +190,26 @@ namespace
             }
         }
 
+        std::vector<iResourceID> _loadedShaders;
+
+        iShaderPtr shader(const char *alias)
+        {
+            auto &resources = iResourceManager::getInstance();
+            iShaderPtr result = resources.loadResource<iShader>(iaString(alias));
+            if (result != nullptr && std::find(_loadedShaders.begin(), _loadedShaders.end(), result->getID()) == _loadedShaders.end())
+            {
+                resources.reloadResource(result->getID());
+                _loadedShaders.push_back(result->getID());
+            }
+            return result;
+        }
+
         iMaterialPtr material(const char *shaderAlias = "igor_shader_material_default")
         {
-            iShaderPtr shader = iResourceManager::getInstance().loadResource<iShader>(iaString(shaderAlias));
+            iShaderPtr materialShader = shader(shaderAlias);
             iParameters param({{IGOR_RESOURCE_PARAM_TYPE, IGOR_RESOURCE_MATERIAL},
                                {IGOR_RESOURCE_PARAM_GENERATE, true},
-                               {IGOR_RESOURCE_PARAM_SHADER, shader},
+                               {IGOR_RESOURCE_PARAM_SHADER, materialShader},
                                {IGOR_RESOURCE_PARAM_CACHE_MODE, iResourceCacheMode::Free}});
             return iResourceManager::getInstance().loadResource<iMaterial>(param);
         }
@@ -357,7 +374,7 @@ IAUX_TEST(MaterialPreviewTests, CachedPreviewUpdatesOnlyWhenMaterialChanges)
         for (const char *alias : {"igor_shader_material_default_textured", "igor_shader_material_instancing_textured"})
         {
             revision = preview->getRevision();
-            material->setShader(iResourceManager::getInstance().loadResource<iShader>(iaString(alias)));
+            material->setShader(scope.shader(alias));
             iShaderUtils::getMaterialPreview(material);
             IAUX_EXPECT_TRUE(preview->getRevision() != revision);
             c = center(preview);
