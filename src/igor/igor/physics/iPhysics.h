@@ -43,6 +43,7 @@ using namespace iaux;
 #include <memory>
 #include <vector>
 #include <map>
+#include <string>
 #include <mutex>
 
 namespace igor
@@ -81,6 +82,7 @@ namespace igor
         friend class iPhysicsBody; // needed so newton can call dtor on bodys by it self
         friend class iPhysicsMaterialCombo;
         friend class iPhysicsCollisionConfig;
+        friend class iPhysicsBodyComponent;
         friend class iPhysicsSystem;
         friend class iApplication;
 
@@ -110,6 +112,10 @@ namespace igor
         \returns pointer to new material
         */
         iPhysicsMaterial *createMaterial(const iaString &name);
+
+        /*! \returns number of collisions currently alive
+        */
+        uint64 getCollisionCount();
 
         /*! \returns collision by id
 
@@ -462,6 +468,18 @@ namespace igor
         */
         std::map<uint64, iPhysicsCollision *> _collisions;
 
+        /*! shared collisions by collision configuration key
+        */
+        std::map<std::string, uint64> _sharedCollisions;
+
+        /*! collision configuration keys and reference counts by shared collision id
+        */
+        std::map<uint64, std::pair<std::string, uint32>> _sharedCollisionRefs;
+
+        /*! meshes referenced by shared collisions, kept alive so their addresses stay unique
+        */
+        std::map<uint64, std::vector<iMeshPtr>> _sharedCollisionMeshes;
+
         /*! list of bodies
         */
         std::map<uint64, iPhysicsBody *> _bodies;
@@ -668,6 +686,36 @@ namespace igor
         \param collision handle to newton collision
         */
         void destroyNewtonCollision(void *collision, uint64 worldID);
+
+        /*! returns a shared collision for the given collision configuration, building it on first use
+
+        identical configurations in the same world share one collision. each acquire must be matched by a
+        releaseSharedCollision. compound sub collisions are destroyed right after the compound is built
+
+        \param collisionConfig collision configuration to build the collision from
+        \param worldID world to build the collision in
+        
+eturns shared collision or nullptr if the configuration defines no shapes
+        */
+        iPhysicsCollision *acquireSharedCollision(const iPhysicsCollisionConfig *collisionConfig, uint64 worldID);
+
+        /*! builds the sharing key of a collision configuration for a world
+
+        the key contains the world id and all shape types, parameters, offsets and mesh identities
+
+        \param collisionConfig collision configuration
+        \param worldID world the collision is built in
+        \returns sharing key
+        */
+        static std::string makeSharedCollisionKey(const iPhysicsCollisionConfig *collisionConfig, uint64 worldID);
+
+        /*! releases one reference of a shared collision
+
+        destroys the collision when the last reference is released
+
+        \param collisionID id of the shared collision
+        */
+        void releaseSharedCollision(uint64 collisionID);
 
         /*! updates newton bodys matrix
 
