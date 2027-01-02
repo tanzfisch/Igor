@@ -31,6 +31,8 @@
 
 #include "UserControlComponent.h"
 
+class UserControlEmitterSelection;
+
 /*! property editor for iParticleSystemComponent
  */
 class UserControlComponentParticleSystem : public UserControlComponent
@@ -56,9 +58,15 @@ public:
      */
     void onUpdateComponent() override;
 
+    /*! \returns the emitter selection control
+     */
+    UserControlEmitterSelection *getEmitterSelection() const;
+
 private:
     iUserControlMaterialPtr _material = nullptr;
-    iWidgetLineTextEditPtr _emitterID = nullptr;
+    /*! selects the particle emitter supplying the system
+    */
+    UserControlEmitterSelection *_emitterID = nullptr;
     iWidgetLineTextEditPtr _maxParticles = nullptr;
     iWidgetLineTextEditPtr _periodTime = nullptr;
     iWidgetLineTextEditPtr _airDrag = nullptr;

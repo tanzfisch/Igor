@@ -4,6 +4,8 @@
 
 #include "UserControlComponentParticleSystem.h"
 
+#include "UserControlEmitterSelection.h"
+
 #include <igor/entities/components/iParticleSystemComponent.h>
 
 UserControlComponentParticleSystem::UserControlComponentParticleSystem(const iEntitySceneID &scene, const iEntityID &entity, const iWidgetPtr parent)
@@ -35,11 +37,9 @@ void UserControlComponentParticleSystem::onInit()
     _material->setHorizontalAlignment(iHorizontalAlignment::Stretch);
     _material->getChangeEvent().add(iChangeDelegate(this, &UserControlComponentParticleSystem::onValueChanged));
 
-    const iaString emitterTip("Entity UUID of the particle emitter supplying spawn positions and directions.");
-    _emitterID = new iWidgetLineTextEdit(addRow("Emitter ID", emitterTip));
-    _emitterID->setTooltip(emitterTip);
+    const iaString emitterTip("Particle emitter supplying spawn positions and directions.");
+    _emitterID = new UserControlEmitterSelection(_sceneID, _entityID, addRow("Emitter ID", emitterTip));
     _emitterID->setHorizontalAlignment(iHorizontalAlignment::Stretch);
-    _emitterID->getChangeEvent().add(iChangeDelegate(this, &UserControlComponentParticleSystem::onValueChanged));
 
     const iaString maxTip("Maximum concurrent live particles (0 for unlimited).");
     _maxParticles = new iWidgetLineTextEdit(addRow("Max Count", maxTip));
@@ -130,7 +130,7 @@ void UserControlComponentParticleSystem::onUpdateUI()
 
     _ignoreUpdate = true;
     _material->setID(comp->getMaterial() != nullptr ? comp->getMaterial()->getID() : iResourceID::getInvalid());
-    _emitterID->setText(comp->getEmitter().isValid() ? comp->getEmitter().toString() : iaString(""));
+    _emitterID->refreshEmitters();
     _maxParticles->setText(iaString::toString(comp->getMaxParticleCount()));
     _periodTime->setText(iaString::toString(comp->getParticleSystem().getPeriodTime(), 3));
     _airDrag->setText(iaString::toString(comp->getParticleSystem().getAirDrag(), 3));
@@ -151,13 +151,16 @@ void UserControlComponentParticleSystem::onUpdateComponent()
 
     const iResourceID matID = _material->getID();
     comp->setMaterial(matID.isValid() ? iResourceManager::getInstance().requestResource<iMaterial>(matID) : nullptr);
-    const iaString emitterText = _emitterID->getText();
-    comp->setEmitter(iaUUID::isUUID(emitterText) ? iaUUID(emitterText) : iEntityID::getInvalid());
     comp->setMaxParticleCount(static_cast<uint16>(std::max<int64>(0, iaString::toInt(_maxParticles->getText()))));
     comp->getParticleSystem().setPeriodTime(static_cast<float32>(iaString::toFloat(_periodTime->getText())));
     comp->getParticleSystem().setAirDrag(static_cast<float32>(iaString::toFloat(_airDrag->getText())));
     comp->setLoop(_loop->isChecked());
     comp->getParticleSystem().setVelocityOriented(_velocityOriented->isChecked());
+}
+
+UserControlEmitterSelection *UserControlComponentParticleSystem::getEmitterSelection() const
+{
+    return _emitterID;
 }
 
 void UserControlComponentParticleSystem::onDestroyComponent(iEntityPtr entity)
