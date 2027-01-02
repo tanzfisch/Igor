@@ -33,6 +33,7 @@ Changelog                           {#changelog}
 - entity water component
 - entity ompf loader
 - #484 finite voxel terrain can extend below zero
+- #499 configurable water disc ring distribution
 
 0.46.0
 ------

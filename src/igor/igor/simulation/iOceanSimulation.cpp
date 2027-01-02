@@ -434,7 +434,7 @@ namespace igor
         return h0 + (h1 - h0) * tz;
     }
 
-    iMeshPtr iOceanSimulation::buildRadialDiscMesh(float64 radius, uint32 rings, uint32 segments)
+    iMeshPtr iOceanSimulation::buildRadialDiscMesh(float64 radius, uint32 rings, uint32 segments, float64 radialExponent)
     {
         /*
             Concentric radial LOD disc topology (XZ plane):
@@ -445,11 +445,12 @@ namespace igor
                  ring r:     v(r,s)   ---- v(r,s+1)
 
             Center vertex 0 fans into ring 1; subsequent rings use quad strips
-            with exponential radius spacing r_i = R * (i / rings)^2.5 so mesh
+            with exponential radius spacing r_i = R * (i / rings)^radialExponent so mesh
             density is highest near the camera and smoothly coarser at distance.
         */
         const uint32 safeRings = std::max(rings, 2u);
         const uint32 safeSegments = std::max(segments, 8u);
+        const float64 safeExponent = std::isfinite(radialExponent) ? std::max(1.0, radialExponent) : 2.5;
 
         iMeshBuilder builder;
         builder.setJoinVertices(false);
@@ -461,7 +462,7 @@ namespace igor
         for (uint32 r = 1; r <= safeRings; ++r)
         {
             const float64 t = static_cast<float64>(r) / static_cast<float64>(safeRings);
-            const float64 ringRadius = radius * std::pow(t, 2.5);
+            const float64 ringRadius = radius * std::pow(t, safeExponent);
 
             for (uint32 s = 0; s < safeSegments; ++s)
             {
