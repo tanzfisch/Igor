@@ -39,6 +39,7 @@ Changelog                           {#changelog}
 - #502 fixed water vertex swimming when the camera moves
 - #511 fixed water component setChoppiness not updating simulation
 - #512 mica context menu can create an empty entity
+- #493 depth-aware see-through water with refraction and shoreline foam
 - #514 mica sky box texture drag and drop and preview
 - #514 show sky box in mica edit mode with viewport toggle
 - #516 render sky boxes in loaded projects whose system list lacks the sky box system

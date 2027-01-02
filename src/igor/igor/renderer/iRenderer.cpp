@@ -393,9 +393,37 @@ namespace igor
          */
         iTexturePtr _fallbackTexture;
 
+        /*! active camera near clip plane
+         */
+        float32 _nearPlane = 0.1f;
+
+        /*! active camera far clip plane
+         */
+        float32 _farPlane = 1000.0f;
+
         /*! current render target
          */
         uint32 _currentRenderTarget = DEFAULT_RENDER_TARGET;
+
+        /*! scene color copy texture
+         */
+        uint32 _sceneColorTexture = 0;
+
+        /*! scene depth copy texture
+         */
+        uint32 _sceneDepthTexture = 0;
+
+        /*! width of scene copy textures in pixels
+         */
+        int32 _sceneCopyWidth = 0;
+
+        /*! height of scene copy textures in pixels
+         */
+        int32 _sceneCopyHeight = 0;
+
+        /*! true when scene copy textures hold valid data for the current pass
+         */
+        bool _sceneCopyValid = false;
 
         /*! map of render targets
          */
@@ -641,6 +669,8 @@ namespace igor
 
         /////////// SHARED QUAD INDICES //////////
         _data->_sharedQuadIndexBuffer = nullptr;
+
+        releaseSceneCopy();
     }
 
     void iRenderer::beginFrame()
@@ -1147,6 +1177,8 @@ namespace igor
 
     void iRenderer::setOrtho(float64 left, float64 right, float64 bottom, float64 top, float64 nearPlain, float64 farPlain)
     {
+        _data->_nearPlane = static_cast<float32>(nearPlain);
+        _data->_farPlane = static_cast<float32>(farPlain);
         iaMatrixd matrix;
         matrix.ortho(left, right, bottom, top, nearPlain, farPlain);
         if (_data->_projectionMatrix == matrix)
@@ -1162,6 +1194,8 @@ namespace igor
 
     void iRenderer::setPerspective(float64 fov, float64 nearPlain, float64 farPlain, float64 aspect)
     {
+        _data->_nearPlane = static_cast<float32>(nearPlain);
+        _data->_farPlane = static_cast<float32>(farPlain);
         const float64 a = (aspect == 0) ? getAspectRatio() : aspect;
         iaMatrixd matrix;
         matrix.perspective(fov, a, nearPlain, farPlain);
@@ -1487,6 +1521,7 @@ namespace igor
         flush();
 
         _data->_viewport = viewport;
+        _data->_sceneCopyValid = false;
         glViewport(viewport._x, viewport._y, viewport._width, viewport._height);
     }
 
@@ -1510,12 +1545,14 @@ namespace igor
 
     void iRenderer::clearColorBuffer(const iaColor4f &color)
     {
+        _data->_sceneCopyValid = false;
         glClearColor(color._r, color._g, color._b, color._a);
         glClear(GL_COLOR_BUFFER_BIT);
     }
 
     void iRenderer::clearDepthBuffer(float32 depth)
     {
+        _data->_sceneCopyValid = false;
         glDepthMask(true);
         glClearDepth(depth);
         glClear(GL_DEPTH_BUFFER_BIT);
@@ -1762,6 +1799,11 @@ namespace igor
             flushLastUsed();
         }
 
+        if (_data->_currentShader != nullptr && _data->_currentShader->needsSceneCopy() && !_data->_sceneCopyValid)
+        {
+            captureSceneCopy();
+        }
+
         bindCurrentMaterial();
         writeShaderParameters(material);
 
@@ -1784,6 +1826,11 @@ namespace igor
         if (_data->_keepRenderOrder && _data->_lastRenderDataSetUsed != iRenderDataSet::Buffer)
         {
             flushLastUsed();
+        }
+
+        if (_data->_currentShader != nullptr && _data->_currentShader->needsSceneCopy() && !_data->_sceneCopyValid)
+        {
+            captureSceneCopy();
         }
 
         bindCurrentMaterial();
@@ -1835,6 +1882,11 @@ namespace igor
 
         iaMatrixd idMatrix;
         setModelMatrix(idMatrix);
+
+        if (_data->_currentShader != nullptr && _data->_currentShader->needsSceneCopy() && !_data->_sceneCopyValid)
+        {
+            captureSceneCopy();
+        }
 
         bindCurrentMaterial();
         writeShaderParameters(material);
@@ -1946,6 +1998,35 @@ namespace igor
         if (_data->_currentShader->hasSolidColor())
         {
             _data->_currentShader->setFloat4(UNIFORM_SOLIDCOLOR, _data->_solidColor);
+        }
+
+        if (_data->_currentShader->hasViewport())
+        {
+            _data->_currentShader->setFloat4(UNIFORM_VIEWPORT,
+                                             iaVector4f(static_cast<float32>(_data->_viewport._x),
+                                                        static_cast<float32>(_data->_viewport._y),
+                                                        static_cast<float32>(_data->_viewport._width),
+                                                        static_cast<float32>(_data->_viewport._height)));
+        }
+
+        if (_data->_currentShader->hasCameraClipPlanes())
+        {
+            _data->_currentShader->setFloat2(UNIFORM_CAMERA_CLIP_PLANES,
+                                             iaVector2f(_data->_nearPlane, _data->_farPlane));
+        }
+
+        if (_data->_currentShader->hasSceneColor() && _data->_sceneColorTexture != 0)
+        {
+            glActiveTexture(GL_TEXTURE0 + SCENE_COLOR_TEXTURE_UNIT);
+            glBindTexture(GL_TEXTURE_2D, _data->_sceneColorTexture);
+            _data->_currentShader->setInt(SAMPLER_SCENE_COLOR, SCENE_COLOR_TEXTURE_UNIT);
+        }
+
+        if (_data->_currentShader->hasSceneDepth() && _data->_sceneDepthTexture != 0)
+        {
+            glActiveTexture(GL_TEXTURE0 + SCENE_DEPTH_TEXTURE_UNIT);
+            glBindTexture(GL_TEXTURE_2D, _data->_sceneDepthTexture);
+            _data->_currentShader->setInt(SAMPLER_SCENE_DEPTH, SCENE_DEPTH_TEXTURE_UNIT);
         }
     }
 
@@ -2107,15 +2188,124 @@ namespace igor
 
     void iRenderer::setRenderTarget(iRenderTargetID id)
     {
-        // the ID is also the frame buffer object ID
         glBindFramebuffer(GL_FRAMEBUFFER, id);
 
         _data->_currentRenderTarget = id;
+        _data->_sceneCopyValid = false;
     }
 
     iRenderTargetID iRenderer::getRenderTarget() const
     {
         return _data->_currentRenderTarget;
+    }
+
+    void iRenderer::captureSceneCopy()
+    {
+        flush();
+
+        const int32 width = _data->_viewport._width;
+        const int32 height = _data->_viewport._height;
+        if (!iRenderer::isGPUResourcesEnabled() || width <= 0 || height <= 0)
+        {
+            return;
+        }
+
+        const bool resized = (_data->_sceneCopyWidth != width || _data->_sceneCopyHeight != height);
+
+        if (_data->_sceneColorTexture == 0)
+        {
+            glGenTextures(1, &_data->_sceneColorTexture);
+        }
+        if (_data->_sceneDepthTexture == 0)
+        {
+            glGenTextures(1, &_data->_sceneDepthTexture);
+        }
+
+        glActiveTexture(GL_TEXTURE0 + SCENE_COLOR_TEXTURE_UNIT);
+        glBindTexture(GL_TEXTURE_2D, _data->_sceneColorTexture);
+        if (resized)
+        {
+            glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+        }
+        glCopyTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, _data->_viewport._x, _data->_viewport._y, width, height);
+        GL_CHECK_ERROR();
+
+        glActiveTexture(GL_TEXTURE0 + SCENE_DEPTH_TEXTURE_UNIT);
+        glBindTexture(GL_TEXTURE_2D, _data->_sceneDepthTexture);
+        if (resized)
+        {
+            glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT24, width, height, 0, GL_DEPTH_COMPONENT, GL_UNSIGNED_INT, nullptr);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_COMPARE_MODE, GL_NONE);
+        }
+        glCopyTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, _data->_viewport._x, _data->_viewport._y, width, height);
+        GL_CHECK_ERROR();
+
+        _data->_sceneCopyWidth = width;
+        _data->_sceneCopyHeight = height;
+        _data->_sceneCopyValid = true;
+    }
+
+    void iRenderer::invalidateSceneCopy()
+    {
+        _data->_sceneCopyValid = false;
+    }
+
+    void iRenderer::releaseSceneCopy()
+    {
+        if (iRenderer::isGPUResourcesEnabled())
+        {
+            if (_data->_sceneColorTexture != 0)
+            {
+                glDeleteTextures(1, &_data->_sceneColorTexture);
+            }
+            if (_data->_sceneDepthTexture != 0)
+            {
+                glDeleteTextures(1, &_data->_sceneDepthTexture);
+            }
+        }
+        _data->_sceneColorTexture = 0;
+        _data->_sceneDepthTexture = 0;
+        _data->_sceneCopyWidth = 0;
+        _data->_sceneCopyHeight = 0;
+        _data->_sceneCopyValid = false;
+    }
+
+    bool iRenderer::hasValidSceneCopy() const
+    {
+        return _data->_sceneCopyValid;
+    }
+
+    uint32 iRenderer::getSceneColorTextureID() const
+    {
+        return _data->_sceneColorTexture;
+    }
+
+    uint32 iRenderer::getSceneDepthTextureID() const
+    {
+        return _data->_sceneDepthTexture;
+    }
+
+    iaVector2i iRenderer::getSceneCopySize() const
+    {
+        return iaVector2i(_data->_sceneCopyWidth, _data->_sceneCopyHeight);
+    }
+
+    float32 iRenderer::getNearPlane() const
+    {
+        return _data->_nearPlane;
+    }
+
+    float32 iRenderer::getFarPlane() const
+    {
+        return _data->_farPlane;
     }
 
     void iRenderer::readPixels(int32 x, int32 y, int32 width, int32 height, iColorFormat format, uint8 *data)

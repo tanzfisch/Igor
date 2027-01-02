@@ -802,6 +802,44 @@ namespace igor
          */
         iRenderTargetID getRenderTarget() const;
 
+        /*! copies current framebuffer color and depth within the active viewport into reusable textures
+
+        lazily allocates and resizes the backing textures to match the viewport dimensions
+        */
+        void captureSceneCopy();
+
+        /*! marks the cached scene color and depth copy as stale
+         */
+        void invalidateSceneCopy();
+
+        /*! releases the allocated scene color and depth copy textures
+         */
+        void releaseSceneCopy();
+
+        /*! \returns true if a valid scene copy is available for the current pass
+         */
+        bool hasValidSceneCopy() const;
+
+        /*! \returns OpenGL texture id of the scene color copy (0 if not allocated)
+         */
+        uint32 getSceneColorTextureID() const;
+
+        /*! \returns OpenGL texture id of the scene depth copy (0 if not allocated)
+         */
+        uint32 getSceneDepthTextureID() const;
+
+        /*! \returns dimensions of the allocated scene copy textures in pixels
+         */
+        iaVector2i getSceneCopySize() const;
+
+        /*! \returns active camera near clip plane distance
+         */
+        float32 getNearPlane() const;
+
+        /*! \returns active camera far clip plane distance
+         */
+        float32 getFarPlane() const;
+
         /*! reads rectangular area from screen buffer
 
         \param x horizontal position in pixel

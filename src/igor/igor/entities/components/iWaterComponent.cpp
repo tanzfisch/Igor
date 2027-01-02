@@ -48,6 +48,10 @@ namespace igor
         copy->_deepColor = _deepColor;
         copy->_shallowColor = _shallowColor;
         copy->_foamColor = _foamColor;
+        copy->_colorAbsorptionDistance = _colorAbsorptionDistance;
+        copy->_opacityAbsorptionDistance = _opacityAbsorptionDistance;
+        copy->_shoreFoamWidth = _shoreFoamWidth;
+        copy->_refractionStrength = _refractionStrength;
         return copy;
     }
 
@@ -237,6 +241,86 @@ namespace igor
         return _foamColor;
     }
 
+    void iWaterComponent::setColorAbsorptionDistance(float64 distance)
+    {
+        if (!std::isfinite(distance))
+        {
+            return;
+        }
+
+        distance = std::max(0.01, distance);
+        if (distance != _colorAbsorptionDistance)
+        {
+            _colorAbsorptionDistance = distance;
+            increaseVersion();
+        }
+    }
+
+    float64 iWaterComponent::getColorAbsorptionDistance() const
+    {
+        return _colorAbsorptionDistance;
+    }
+
+    void iWaterComponent::setOpacityAbsorptionDistance(float64 distance)
+    {
+        if (!std::isfinite(distance))
+        {
+            return;
+        }
+
+        distance = std::max(0.01, distance);
+        if (distance != _opacityAbsorptionDistance)
+        {
+            _opacityAbsorptionDistance = distance;
+            increaseVersion();
+        }
+    }
+
+    float64 iWaterComponent::getOpacityAbsorptionDistance() const
+    {
+        return _opacityAbsorptionDistance;
+    }
+
+    void iWaterComponent::setShoreFoamWidth(float64 width)
+    {
+        if (!std::isfinite(width))
+        {
+            return;
+        }
+
+        width = std::max(0.0, width);
+        if (width != _shoreFoamWidth)
+        {
+            _shoreFoamWidth = width;
+            increaseVersion();
+        }
+    }
+
+    float64 iWaterComponent::getShoreFoamWidth() const
+    {
+        return _shoreFoamWidth;
+    }
+
+    void iWaterComponent::setRefractionStrength(float64 strength)
+    {
+        if (!std::isfinite(strength))
+        {
+            return;
+        }
+
+        strength = std::max(0.0, strength);
+        if (strength != _refractionStrength)
+        {
+            _refractionStrength = strength;
+            increaseVersion();
+        }
+    }
+
+    float64 iWaterComponent::getRefractionStrength() const
+    {
+        return _refractionStrength;
+    }
+
     iTexturePtr iWaterComponent::createSimulationTexture()
     {
         iParameters params({{IGOR_RESOURCE_PARAM_TYPE, IGOR_RESOURCE_TEXTURE},
@@ -334,6 +418,20 @@ namespace igor
         const float64 texelSize = std::max(parameters._patchSize, 1.0) / parameters._resolution;
         iaMatrixd model;
         model.translate(iaVector3d(snapToGrid(camMatrix._pos._x, texelSize), waterHeightY, snapToGrid(camMatrix._pos._z, texelSize)));
+
+        iShaderProgramPtr program = _material->getShader()->getShaderProgram();
+        if (program != nullptr && program->isValid())
+        {
+            program->bind();
+            if (program->hasUniformLocation("igor_waterDepthParams"))
+            {
+                program->setFloat4("igor_waterDepthParams",
+                                   iaVector4f(static_cast<float32>(_colorAbsorptionDistance),
+                                              static_cast<float32>(_opacityAbsorptionDistance),
+                                              static_cast<float32>(_shoreFoamWidth),
+                                              static_cast<float32>(_refractionStrength)));
+            }
+        }
 
         iRenderer::getInstance().setModelMatrix(model);
         iRenderer::getInstance().setShader(_material->getShader());
