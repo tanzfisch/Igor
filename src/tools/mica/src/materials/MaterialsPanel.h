@@ -213,7 +213,7 @@ private:
      */
     void onSelectionChanged(const iWidgetPtr source);
 
-    /*! opens the context menu
+    /*! opens the context menu for creating materials in the materials subfolder of the project
 
     \param source the widget that opened the menu
      */

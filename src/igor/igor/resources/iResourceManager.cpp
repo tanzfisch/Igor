@@ -182,6 +182,21 @@ namespace igor
             return false;
         }
 
+        if (!target.isEmpty())
+        {
+            const std::filesystem::path parent = std::filesystem::path(resolvePath(target).getData()).parent_path();
+            if (!parent.empty())
+            {
+                std::error_code error;
+                std::filesystem::create_directories(parent, error);
+                if (error)
+                {
+                    con_err("can't create directory " << parent.string().c_str() << ": " << error.message().c_str());
+                    return false;
+                }
+            }
+        }
+
         bool result = factory->saveResource(resource, filename);
 
         if(!filename.isEmpty() && resource->getSource() == "")
