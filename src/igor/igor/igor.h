@@ -213,6 +213,7 @@
 
 #include <igor/ui/layouts/iWidgetBoxLayout.h>
 #include <igor/ui/layouts/iWidgetDockingLayout.h>
+#include <igor/ui/layouts/iDockingLayoutState.h>
 #include <igor/ui/layouts/iWidgetGridLayout.h>
 #include <igor/ui/layouts/iWidgetFixedGridLayout.h>
 

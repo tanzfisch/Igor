@@ -81,6 +81,10 @@ public:
      */
     SyncMaterialsEvent &getSyncMaterialsEvent();
 
+    /*! \returns the docking layout that holds the dockable dialogs
+     */
+    iWidgetDockingLayoutPtr getDockingLayout() const;
+
     /*! sets whether the materials panel is open
 
     \param open true if the materials panel is open
@@ -88,6 +92,10 @@ public:
     void setMaterialsPanelOpen(bool open);
 
 private:
+    /*! the docking layout that holds the dockable dialogs
+     */
+    iWidgetDockingLayoutPtr _dockingLayout = nullptr;
+
     /*! event to show or hide the materials panel
      */
     ToggleMaterialsEvent _toggleMaterials;

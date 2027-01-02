@@ -33,6 +33,8 @@
 #include "asset_browser/AssetBrowser.h"
 #include "materials/MaterialsPanel.h"
 #include "MainDialog.h"
+
+#include <vector>
 #include "SplashDialog.h"
 #include "properties_editor/PropertiesEditor.h"
 #include "viewport/Viewport.h"
@@ -209,6 +211,24 @@ private:
     \param dialog the calling widget
     */
     void onLoadProjectDialogClosed(iDialogPtr dialog);
+
+    /*! \returns the dockable panels whose layout is saved and restored
+     */
+    std::vector<iDialogPtr> getLayoutPanels() const;
+
+    /*! \returns the file the layout is saved to, empty if it can't be determined
+     */
+    iaString getLayoutFilename() const;
+
+    /*! restores the layout saved when Mica was closed last time
+
+    \returns true if a saved layout was restored, false if the default layout stays
+    */
+    bool restoreLayout();
+
+    /*! saves the current layout so it is restored on the next launch
+     */
+    void saveLayout();
 
     /*! init ui
      */

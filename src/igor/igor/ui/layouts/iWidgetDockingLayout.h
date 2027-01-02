@@ -31,6 +31,7 @@
 
 #include <igor/ui/widgets/iWidget.h>
 #include <igor/resources/texture/iTexture.h>
+#include <igor/ui/widgets/iWidgetSplitter.h>
 
 #include <memory>
 #include <map>
@@ -53,7 +54,10 @@ namespace igor
          */
         ~iWidgetDockingLayout() = default;
 
-        // TODO add load and save layout. Maybe use callbacks so the application can add their dialogs/widgets 
+        /*! \returns the root splitter of this docking layout
+        */
+        iWidgetSplitterPtr getRootSplitter();
+
 
         /*! does nothing
         */

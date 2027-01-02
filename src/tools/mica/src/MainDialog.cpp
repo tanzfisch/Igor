@@ -62,7 +62,8 @@ void MainDialog::onInitUI()
     vbox->setHorizontalAlignment(iHorizontalAlignment::Stretch);
     vbox->setVerticalAlignment(iVerticalAlignment::Stretch);
     vbox->addWidget(mainMenuLayout);
-    vbox->addWidget(new iWidgetDockingLayout());
+    _dockingLayout = new iWidgetDockingLayout();
+    vbox->addWidget(_dockingLayout);
 }
 
 void MainDialog::onPlayStop(iWidgetPtr source)
@@ -141,6 +142,11 @@ iWidgetMenuBarPtr MainDialog::createMenu()
     menuBar->addMenu(projectMenu);
 
     return menuBar;
+}
+
+iWidgetDockingLayoutPtr MainDialog::getDockingLayout() const
+{
+    return _dockingLayout;
 }
 
 CreateProjectEvent &MainDialog::getCreateProjectEvent()
