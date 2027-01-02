@@ -30,6 +30,7 @@
 #include "components/UserControlComponentParticleEmitter.h"
 #include "components/UserControlComponentParticleSystem.h"
 #include "components/UserControlComponentPhysicsBody.h"
+#include "components/UserControlComponentCharacterController.h"
 #include "components/UserControlComponentWater.h"
 
 #include "../../MicaDefines.h"
@@ -405,6 +406,13 @@ void UserControlEntity::update()
     if (entity->getComponent<iPhysicsBodyComponent>() != nullptr)
     {
         auto *userControl = new UserControlComponentPhysicsBody(_sceneID, _entityID, _componentsLayout);
+        userControl->onInit();
+        userControl->onUpdateUI();
+    }
+
+    if (entity->getComponent<iCharacterControllerComponent>() != nullptr)
+    {
+        auto *userControl = new UserControlComponentCharacterController(_sceneID, _entityID, _componentsLayout);
         userControl->onInit();
         userControl->onUpdateUI();
     }

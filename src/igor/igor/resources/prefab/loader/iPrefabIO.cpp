@@ -32,6 +32,7 @@
 #include <igor/entities/components/iParticleEmitterComponent.h>
 #include <igor/entities/components/iParticleSystemComponent.h>
 #include <igor/entities/components/iPhysicsBodyComponent.h>
+#include <igor/entities/components/iCharacterControllerComponent.h>
 #include <igor/entities/components/iWaterComponent.h>
 
 #include <fstream>
@@ -1356,6 +1357,10 @@ namespace igor
         {
             component->setLinearDamping(componentJson["linearDamping"].get<float64>());
         }
+        if (componentJson.contains("kinematic"))
+        {
+            component->setKinematic(componentJson["kinematic"].get<bool>());
+        }
         if (componentJson.contains("angularDamping"))
         {
             component->setAngularDamping(componentJson["angularDamping"].get<iaVector3d>());
@@ -1396,6 +1401,7 @@ namespace igor
         componentJson["mass"] = component->getMass();
         componentJson["material"] = component->getMaterial();
         componentJson["linearDamping"] = component->getLinearDamping();
+        componentJson["kinematic"] = component->isKinematic();
         componentJson["angularDamping"] = component->getAngularDamping();
 
         json shapes = json::array();
@@ -1408,6 +1414,41 @@ namespace igor
             shapes.push_back({{"type", static_cast<int32>(shape._type)}, {"dimensions", shape._dimensions}});
         }
         componentJson["shapes"] = shapes;
+    }
+
+    static void readCharacterController(iEntityPtr entity, const json &componentJson)
+    {
+        auto component = new iCharacterControllerComponent();
+        if (componentJson.contains("radius"))
+        {
+            component->setRadius(componentJson["radius"].get<float64>());
+        }
+        if (componentJson.contains("height"))
+        {
+            component->setHeight(componentJson["height"].get<float64>());
+        }
+        if (componentJson.contains("maxSlopeAngle"))
+        {
+            component->setMaxSlopeAngle(componentJson["maxSlopeAngle"].get<float64>());
+        }
+        if (componentJson.contains("stepHeight"))
+        {
+            component->setStepHeight(componentJson["stepHeight"].get<float64>());
+        }
+        if (componentJson.contains("skinWidth"))
+        {
+            component->setSkinWidth(componentJson["skinWidth"].get<float64>());
+        }
+        entity->addComponent(component);
+    }
+
+    static void writeCharacterController(json &componentJson, iCharacterControllerComponentPtr component)
+    {
+        componentJson["radius"] = component->getRadius();
+        componentJson["height"] = component->getHeight();
+        componentJson["maxSlopeAngle"] = component->getMaxSlopeAngle();
+        componentJson["stepHeight"] = component->getStepHeight();
+        componentJson["skinWidth"] = component->getSkinWidth();
     }
 
     static void readWater(iEntityPtr entity, const json &componentJson)
@@ -1513,6 +1554,7 @@ namespace igor
             {"particleEmitter", readParticleEmitter},
             {"particleSystem", readParticleSystem},
             {"physicsBody", readPhysicsBody},
+            {"characterController", readCharacterController},
             {"water", readWater}};
 
         const iaString entityName = entityJson["name"].get<iaString>();
@@ -1745,6 +1787,16 @@ namespace igor
                 json componentJson;
                 componentJson["componentType"] = "physicsBody";
                 writePhysicsBody(componentJson, physicsBody);
+                componentsJson.push_back(componentJson);
+                continue;
+            }
+
+            iCharacterControllerComponentPtr characterController = dynamic_cast<iCharacterControllerComponentPtr>(component);
+            if (characterController != nullptr)
+            {
+                json componentJson;
+                componentJson["componentType"] = "characterController";
+                writeCharacterController(componentJson, characterController);
                 componentsJson.push_back(componentJson);
                 continue;
             }

@@ -182,6 +182,34 @@ namespace igor
          */
         iPhysicsBodyID getBodyID() const;
 
+        /*! sets whether the body is kinematic
+
+        a kinematic body is driven by the entity transform instead of the simulation. its newton body
+        follows the entity world matrix every physics step, so dynamic bodies, queries and character
+        controllers collide with it at its live pose. its velocity is derived from the transform change
+        so dynamic bodies and riders are carried along. changing this on an initialized body recreates it
+
+        \param kinematic true to make the body kinematic
+        */
+        void setKinematic(bool kinematic);
+
+        /*! \returns true if the body is kinematic
+         */
+        bool isKinematic() const;
+
+        /*! \returns linear velocity the kinematic body moved with during the last physics step
+         */
+        const iaVector3d &getKinematicVelocity() const;
+
+        /*! synchronizes a kinematic body with the entity world matrix
+
+        called by iPhysicsSystem before the physics update
+
+        \param worldMatrix current entity world matrix
+        \param timeStep duration of one physics step in seconds
+        */
+        void syncKinematicBody(const iaMatrixd &worldMatrix, float64 timeStep);
+
         /*! sets body mass (0 for static body)
 
         \param mass mass in kg
@@ -298,6 +326,22 @@ namespace igor
         /*! body mass
          */
         float64 _mass = 0.0;
+
+        /*! true if the body is kinematic
+         */
+        bool _kinematic = false;
+
+        /*! true once the kinematic body was synchronized at least once
+         */
+        bool _kinematicSynced = false;
+
+        /*! world matrix of the kinematic body at the last synchronization
+         */
+        iaMatrixd _kinematicMatrix;
+
+        /*! linear velocity of the kinematic body derived from the last synchronization
+         */
+        iaVector3d _kinematicVelocity;
 
         /*! linear damping
          */

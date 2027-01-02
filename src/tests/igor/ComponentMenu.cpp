@@ -442,7 +442,7 @@ namespace
             {L"Effects", {L"Particle Emitter", L"Particle System"}},
             {L"Environment", {L"Voxel Terrain", L"Water"}},
             {L"Logic", {L"Animation", L"Prefab", L"Script", L"User Data"}},
-            {L"Physics", {L"Circle", L"Physics Body", L"Sphere"}},
+            {L"Physics", {L"Character Controller", L"Circle", L"Physics Body", L"Sphere"}},
             {L"Rendering", {L"Camera", L"Light", L"Mesh Reference", L"Mesh Renderer", L"Sky Box", L"Sprite Renderer"}},
             {L"Spatial", {L"Global Boundary", L"LOD Switch", L"LOD Trigger", L"Octree", L"Quadtree"}},
             {L"Transform", {L"Transform", L"Velocity"}}};

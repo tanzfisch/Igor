@@ -261,6 +261,15 @@ namespace igor
         */
         iPhysicsBody *createBody(iPhysicsCollision *collisionVolume);
 
+        /*! creates a kinematic newton body and connects it with a newton collision
+
+        kinematic bodies keep infinite mass, are not integrated by the simulation and keep their velocity for contacts
+
+        \param collisionVolume the collision to connect with
+        \returns pointer to physics body
+        */
+        iPhysicsBody *createKinematicBody(iPhysicsCollision *collisionVolume);
+
         /*! destroy physics body
 
         \param body the body to destroy
@@ -752,6 +761,8 @@ eturns shared collision or nullptr if the configuration defines no shapes
         \param newtonBody given newvton body
         \param velocity out value velocity
         */
+        void setVelocity(void *newtonBody, const iaVector3d &velocity);
+        void setOmega(void *newtonBody, const iaVector3d &omega);
         void getVelocity(void *newtonBody, iaVector3d &velocity);
 
         /*! set or apply force on nevton body
