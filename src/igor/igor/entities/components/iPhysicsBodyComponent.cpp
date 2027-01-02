@@ -200,6 +200,11 @@ namespace igor
 
     void iPhysicsBodyComponent::addMesh(iMeshPtr mesh, int64 faceAttribute, const iaMatrixd &offset)
     {
+        if (mesh != nullptr)
+        {
+            mesh->retainRawData();
+        }
+
         _shapes.push_back({iPhysicsShapeType::Mesh, iaVector3d(), faceAttribute, offset});
         if (auto config = ensureCollisionConfig())
         {

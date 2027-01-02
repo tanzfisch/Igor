@@ -150,6 +150,8 @@ namespace igor
 
         /*! adds a mesh collision shape
 
+        keeps the mesh data in CPU memory and reloads it from the source model if it was already discarded
+
         \param mesh mesh to build collision tree from
         \param faceAttribute face attribute for the mesh
         \param offset local offset matrix

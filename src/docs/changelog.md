@@ -3,6 +3,7 @@ Changelog                           {#changelog}
 0.47.0
 ------
 
+- #523 keep or reload cpu mesh data automatically for mesh colliders
 - #521 kinematic physics bodies driven by the entity transform
 - #509 kinematic character controller component with slope limit, steps, ground snapping and moving platforms
 - #538 particle emitters emit at their inherited world position independent of the particle system transform
