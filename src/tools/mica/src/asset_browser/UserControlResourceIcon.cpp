@@ -7,8 +7,8 @@
 #include <igor/resources/texture/iThumbnailCache.h>
 #include <iaux/system/iaFile.h>
 
-UserControlResourceIcon::UserControlResourceIcon(const iaString &filename, const iaString &referencePath, const iWidgetPtr parent)
-    : iUserControl(iWidgetType::iUserControl, parent), _filename(filename), _referencePath(referencePath)
+UserControlResourceIcon::UserControlResourceIcon(const iaString &filename, const iaString &referencePath, const iWidgetPtr parent, bool engineAsset)
+    : iUserControl(iWidgetType::iUserControl, parent), _engineAsset(engineAsset), _filename(filename), _referencePath(referencePath)
 {
     setGrowingByContent(false);
     setIgnoreChildEventConsumption(true);
@@ -38,6 +38,17 @@ void UserControlResourceIcon::onInitUI()
     _dictPicture->setMaxSize(90, 90);
     _dictPicture->setTexture("igor_icon_no_dictionary");
 
+    if (_engineAsset)
+    {
+        auto lock = new iWidgetPicture(_picture);
+        lock->setHorizontalAlignment(iHorizontalAlignment::Right);
+        lock->setVerticalAlignment(iVerticalAlignment::Top);
+        lock->setMinSize(20, 20);
+        lock->setMaxSize(20, 20);
+        lock->setTexture("igor_icon_write_protected");
+        lock->setTooltip("Write protected");
+    }
+
     _labelFilename = new iWidgetLabel(vBoxLayout);
     _labelFilename->setHorizontalAlignment(iHorizontalAlignment::Center);
     _labelFilename->setMaxTextWidth(128);
@@ -53,12 +64,20 @@ iResourceID UserControlResourceIcon::getResourceID() const
 
 void UserControlResourceIcon::onAddDictionary(iWidgetPtr source)
 {
+    if (_engineAsset)
+    {
+        return;
+    }
     iResourceManager::getInstance().addToDictionary(_filename);
     updateUI();
 }
 
 void UserControlResourceIcon::onRemoveDictionary(iWidgetPtr source)
 {
+    if (_engineAsset)
+    {
+        return;
+    }
     const iResourceID id = iResourceManager::getInstance().getResourceID(_filename);
     iResourceManager::getInstance().removeFromDictionary(id);
     updateUI();
@@ -67,6 +86,10 @@ void UserControlResourceIcon::onRemoveDictionary(iWidgetPtr source)
 void UserControlResourceIcon::OnContextMenu(iWidgetPtr source)
 {
     _contextMenu.clear();
+    if (_engineAsset)
+    {
+        return;
+    }
 
     _contextMenu.setPos(iMouse::getInstance().getPosition());
 
@@ -85,7 +108,7 @@ void UserControlResourceIcon::OnContextMenu(iWidgetPtr source)
 
 void UserControlResourceIcon::onRefresh()
 {
-    iaFile file(iResourceManager::getInstance().resolvePath(_filename));
+    iaFile file(_engineAsset ? iaPath::fixPath(iResourceManager::getInstance().getEngineDataFolder() + IGOR_PATHSEPARATOR + _filename) : iResourceManager::getInstance().resolvePath(_filename));
     iTexturePtr texture = iThumbnailCache::getInstance().getThumbnail(file.getFullFileName());
 
     if (texture == nullptr)
@@ -112,13 +135,14 @@ void UserControlResourceIcon::updateDictionaryState()
 
 void UserControlResourceIcon::updateUI()
 {
-    _resourceID = iResourceManager::getInstance().getResourceID(_filename);
-    const iaString type = iResourceManager::getInstance().getType(_filename);
+    auto &resources = iResourceManager::getInstance();
+    _resourceID = _engineAsset ? resources.getEngineResourceID(_filename) : resources.getResourceID(_filename);
+    const iaString type = resources.getType(_filename);
 
     updateDictionaryState();
 
-    iaFile file(iResourceManager::getInstance().resolvePath(_filename));
-    setTooltip(file.getFullFileName());
+    iaFile file(_engineAsset ? iaPath::fixPath(resources.getEngineDataFolder() + IGOR_PATHSEPARATOR + _filename) : resources.resolvePath(_filename));
+    setTooltip(_engineAsset ? file.getFullFileName() + " (write protected)" : file.getFullFileName());
     _labelFilename->setText(file.getName());
     _labelReferencePath->setText(_referencePath);
 

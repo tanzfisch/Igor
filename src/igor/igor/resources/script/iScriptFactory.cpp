@@ -36,7 +36,7 @@ namespace igor
             filepath = resource->getSource();
         }
 
-        const iaString fullFilepath = iResourceManager::getInstance().resolvePath(filepath);
+        const iaString fullFilepath = iResourceManager::getInstance().resolveResourcePath(resource->getID(), filepath);
         iScriptPtr script = std::dynamic_pointer_cast<iScript>(resource);
 
         char temp[1024];

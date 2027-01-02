@@ -27,6 +27,11 @@ void UserControlResourceScript::onInit()
 
 void UserControlResourceScript::onUpdateResource()
 {
+    if (iResourceManager::getInstance().isEngineResource(getResourceID()))
+    {
+        return;
+    }
+
     iScriptPtr script = iResourceManager::getInstance().getResource<iScript>(getResourceID());
 
     if (script == nullptr)

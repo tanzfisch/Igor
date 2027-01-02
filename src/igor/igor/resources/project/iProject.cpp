@@ -56,6 +56,10 @@ namespace igor
         {
             return iaPath::fixPath(projectFolder + IGOR_PATHSEPARATOR + filename);
         }
+        if (iResourceManager::getInstance().isInEngineDataFolder(resolved) && !filename.isEmpty() && !iaPath::directoryIsAbsolute(filename))
+        {
+            return iaPath::fixPath(projectFolder + IGOR_PATHSEPARATOR + filename);
+        }
         return resolved;
     }
 
@@ -378,7 +382,7 @@ namespace igor
             }
 
             iPrefabPtr prefab = prefabComponent->getPrefab();
-            if (prefab == nullptr)
+            if (prefab == nullptr || iResourceManager::getInstance().isEngineResource(prefab->getID()))
             {
                 continue;
             }
@@ -466,7 +470,7 @@ namespace igor
             }
 
             iPrefabPtr prefab = prefabComponent->getPrefab();
-            if (prefab == nullptr)
+            if (prefab == nullptr || iResourceManager::getInstance().isEngineResource(prefab->getID()))
             {
                 continue;
             }

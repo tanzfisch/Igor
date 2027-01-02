@@ -80,7 +80,7 @@ namespace igor
             return false;
         }
 
-        const iaString fullFilepath = iResourceManager::getInstance().resolvePath(filepath);
+        const iaString fullFilepath = iResourceManager::getInstance().resolveResourcePath(resource->getID(), filepath);
         iMaterialPtr material = std::dynamic_pointer_cast<iMaterial>(resource);
         return iMaterialIO::read(fullFilepath, material);
     }

@@ -68,6 +68,18 @@ private:
      */
     iUserControlTreeViewPtr _treeView = nullptr;
 
+    /*! separate tree view for built-in engine assets
+     */
+    iUserControlTreeViewPtr _engineTreeView = nullptr;
+
+    /*! engine tree view data
+     */
+    std::unique_ptr<iItemData> _engineItemData;
+
+    /*! true if the grid shows content of the engine tree
+     */
+    bool _showingEngineAssets = false;
+
     /*! grid view
      */
     iWidgetFixedGridLayoutPtr _gridView = nullptr;
@@ -130,8 +142,13 @@ private:
 
     \param dir the current directory
     \param item the item to store information to
+    \param engineAssets true if the engine data folder is updated
     */
-    void update(const iaPath &dir, iItemPtr item);
+    void update(const iaPath &dir, iItemPtr item, bool engineAssets = false);
+
+    /*! update engine tree view data
+     */
+    void onUpdateEngineFilesystem();
 
     /*! update appearance of content mode button
      */

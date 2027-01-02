@@ -56,6 +56,7 @@ Changelog                           {#changelog}
 - #508 compound sub collisions are released after the compound is built
 - #504 underwater view with underwater fog and water surface seen from below
 - #504 underwater fog distance setting in mica and prefabs
+- #518 mica asset browser shows built-in igor assets in a separate read-only tree
 
 0.46.0
 ------

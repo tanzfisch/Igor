@@ -305,6 +305,41 @@ namespace igor
          */
         std::vector<iResourceID> getDictionaryResourceIDs() const;
 
+        /*! \returns absolute path of the engine data folder, or an empty string if it was not found
+         */
+        const iaString &getEngineDataFolder() const;
+
+        /*! \returns ids of all built-in engine resources
+         */
+        std::vector<iResourceID> getEngineResourceIDs() const;
+
+        /*! \returns true if the given resource is a built-in, read-only engine resource
+
+        \param resourceID the resource id
+        */
+        bool isEngineResource(const iResourceID &resourceID) const;
+
+        /*! \returns id of the built-in engine resource for a filename
+
+        \param filename the filename relative to the engine data folder
+        */
+        iResourceID getEngineResourceID(const iaString &filename) const;
+
+        /*! \returns true if the given path is the engine data folder or inside it
+
+        \param path the path to check
+        */
+        bool isInEngineDataFolder(const iaString &path) const;
+
+        /*! \returns full path of a resource file
+
+        Built-in engine resources are resolved within the engine data folder.
+
+        \param resourceID the resource id
+        \param filepath the filepath to resolve for resources that are not built-in
+        */
+        const iaString resolveResourcePath(const iResourceID &resourceID, const iaString &filepath);
+
         /*! serializes the resource dictionary to the text that saveResourceDictionary would store
 
         \returns the serialized resource dictionary
@@ -410,6 +445,10 @@ namespace igor
          */
         iResourceDictionary _resourceDictionary;
 
+        /*! absolute path of the engine data folder
+         */
+        iaString _engineDataFolder;
+
         /*! resource processed event
          */
         iResourceProcessedEvent _resourceProcessedEvent;
@@ -436,6 +475,10 @@ namespace igor
         /*! applies config settings on resource manager
          */
         void configure();
+
+        /*! loads the built-in engine resource dictionary and remembers its folder
+         */
+        void loadEngineResourceDictionary();
 
         /*! helper function to construct parameters
 

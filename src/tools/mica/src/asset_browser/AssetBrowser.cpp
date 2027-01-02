@@ -9,6 +9,7 @@
 AssetBrowser::AssetBrowser()
 {
     _itemData = std::make_unique<iItemData>();
+    _engineItemData = std::make_unique<iItemData>();
 
     initUI();
 
@@ -19,6 +20,12 @@ AssetBrowser::AssetBrowser()
 
 AssetBrowser::~AssetBrowser()
 {
+    if (iProject::isInstantiated())
+    {
+        iProject::getInstance().getProjectLoadedEvent().remove(iProjectLoadedDelegate(this, &AssetBrowser::onProjectLoaded));
+        iProject::getInstance().getProjectUnloadedEvent().remove(iProjectUnloadedDelegate(this, &AssetBrowser::onProjectUnloaded));
+        iProject::getInstance().getProjectReloadedEvent().remove(iProjectReloadedDelegate(this, &AssetBrowser::onProjectReloaded));
+    }
     iFilesystem::getInstance().stopListenToChanges(_projectFolder);
 }
 
@@ -53,14 +60,54 @@ void AssetBrowser::initUI()
     splitter->setRatio(0.1);
     vboxLayout->addWidget(splitter);
 
+    auto treeSplitter = new iWidgetSplitter(false);
+    treeSplitter->setOrientation(iSplitterOrientation::Horizontal);
+    treeSplitter->setVerticalAlignment(iVerticalAlignment::Stretch);
+    treeSplitter->setHorizontalAlignment(iHorizontalAlignment::Stretch);
+    treeSplitter->setMinWidth(150);
+    treeSplitter->setStickySize();
+    treeSplitter->setRatio(0.6f);
+
     _treeView = new iUserControlTreeView();
     _treeView->setMinWidth(150);
-    _treeView->setStickySize();
     _treeView->setVerticalAlignment(iVerticalAlignment::Stretch);
     _treeView->setHorizontalAlignment(iHorizontalAlignment::Stretch);
     _treeView->getSelectionChangedEvent().add(iSelectionChangedDelegate(this, &AssetBrowser::onSelectionChangedTree));
     _treeView->setFilter(IGOR_ITEM_DATA_ICON, "igor_icon_folder");
-    splitter->addWidget(_treeView);
+    treeSplitter->addWidget(_treeView);
+
+    _engineTreeView = new iUserControlTreeView();
+    _engineTreeView->setMinWidth(150);
+    _engineTreeView->setVerticalAlignment(iVerticalAlignment::Stretch);
+    _engineTreeView->setHorizontalAlignment(iHorizontalAlignment::Stretch);
+    _engineTreeView->getSelectionChangedEvent().add(iSelectionChangedDelegate(this, &AssetBrowser::onSelectionChangedTree));
+    _engineTreeView->setFilter(IGOR_ITEM_DATA_ICON, "igor_icon_folder");
+    _engineTreeView->addTrailingColumn(
+        [](iItemPtr item, const iItemPath &path)
+        {
+            iTreeViewColumnCell cell;
+            cell._icon = path.getPath().size() == 1 ? "igor_icon_write_protected" : "igor_icon_write_protected_inherited";
+            cell._tooltip = "Write protected";
+            cell._enabled = false;
+            return cell;
+        },
+        nullptr);
+    auto engineLayout = new iWidgetBoxLayout(iWidgetBoxLayoutType::Vertical);
+    engineLayout->setSpacing(0);
+    engineLayout->setStretchIndex(1);
+    engineLayout->setHorizontalAlignment(iHorizontalAlignment::Stretch);
+    engineLayout->setVerticalAlignment(iVerticalAlignment::Stretch);
+
+    auto divider = new iWidgetSpacer(0, 2, true);
+    divider->setBackground(iaColor4f(0.55f, 0.55f, 0.57f, 1.0f));
+    divider->setHorizontalAlignment(iHorizontalAlignment::Stretch);
+    divider->setVerticalAlignment(iVerticalAlignment::Top);
+    engineLayout->addWidget(divider);
+    engineLayout->addWidget(_engineTreeView);
+    treeSplitter->addWidget(engineLayout);
+
+    splitter->addWidget(treeSplitter);
+    onUpdateEngineFilesystem();
 
     _gridView = new iWidgetFixedGridLayout();
     _gridView->setVerticalAlignment(iVerticalAlignment::Top);
@@ -79,7 +126,9 @@ void AssetBrowser::OnContextMenu(iWidgetPtr source)
     _contextMenu.clear();
     _contextMenu.setPos(iMouse::getInstance().getPosition());
 
-    if (_currentPath.isEmpty())
+    if (_currentPath.isEmpty() ||
+        _showingEngineAssets ||
+        iResourceManager::getInstance().isInEngineDataFolder(_currentPath))
     {
         return;
     }
@@ -104,6 +153,7 @@ void AssetBrowser::OnContextMenu(iWidgetPtr source)
 
 void AssetBrowser::onSelectionChangedTree(const iWidgetPtr source)
 {
+    _showingEngineAssets = source == _engineTreeView;
     onUpdateGridView();
 }
 
@@ -147,12 +197,15 @@ void AssetBrowser::onUpdateGridView()
 {
     _gridView->clear();
 
-    if (_treeView->getSelectedItemPaths().empty())
+    iUserControlTreeViewPtr treeView = _showingEngineAssets ? _engineTreeView : _treeView;
+    iItemData *itemData = _showingEngineAssets ? _engineItemData.get() : _itemData.get();
+    if (treeView->getSelectedItemPaths().empty())
     {
+        _currentPath = "";
         return;
     }
 
-    const iItemPtr item = _itemData->getItem(_treeView->getSelectedItemPaths()[0]);
+    const iItemPtr item = itemData->getItem(treeView->getSelectedItemPaths()[0]);
     if (item == nullptr)
     {
         return;
@@ -164,7 +217,15 @@ void AssetBrowser::onUpdateGridView()
     }
     const iaString path = item->getValue<iaString>("relativePath");
 
-    const iaPath projectDir(_projectFolder);
+    auto &resources = iResourceManager::getInstance();
+    const iaString baseFolder = _showingEngineAssets ? resources.getEngineDataFolder() : _projectFolder;
+    if (baseFolder.isEmpty())
+    {
+        _currentPath = "";
+        return;
+    }
+
+    const iaPath projectDir(baseFolder);
     const auto newPath = iaPath::fixPath(projectDir.getAbsolutePath() + IGOR_PATHSEPARATOR + path);
 
     _currentPath = newPath;
@@ -178,16 +239,18 @@ void AssetBrowser::onUpdateGridView()
         for (const auto &file : files)
         {
             const iaString relativePath = iaPath::getRelativePath(projectDir.getAbsolutePath(), file.getFullFileName());
+            const iResourceID resourceID = _showingEngineAssets ? resources.getEngineResourceID(relativePath) : resources.getResourceID(relativePath);
             if (_contentMode == ContentMode::Assets &&
-                iResourceManager::getInstance().getResourceID(relativePath) == iResourceID(IGOR_INVALID_ID))
+                resourceID == iResourceID(IGOR_INVALID_ID))
             {
                 continue;
             }
 
-            UserControlResourceIcon *icon = new UserControlResourceIcon(relativePath, "", _gridView);
+            UserControlResourceIcon *icon = new UserControlResourceIcon(relativePath, "", _gridView, _showingEngineAssets);
         }
 
-        for (const auto &resourceID : iResourceManager::getInstance().getDictionaryResourceIDs())
+        const auto resourceIDs = _showingEngineAssets ? resources.getEngineResourceIDs() : resources.getDictionaryResourceIDs();
+        for (const auto &resourceID : resourceIDs)
         {
             const iaString relativePath = iResourceManager::getInstance().getFilename(resourceID);
             const iaPath resourcePath(iaPath::fixPath(projectDir.getAbsolutePath() + IGOR_PATHSEPARATOR + relativePath));
@@ -197,7 +260,7 @@ void AssetBrowser::onUpdateGridView()
                 continue;
             }
 
-            UserControlResourceIcon *icon = new UserControlResourceIcon(relativePath, "", _gridView);
+            UserControlResourceIcon *icon = new UserControlResourceIcon(relativePath, "", _gridView, _showingEngineAssets);
         }
     }
     else
@@ -211,7 +274,7 @@ void AssetBrowser::onUpdateGridView()
         iResourceManager::getInstance().getResourceProcessedEvent().add(iResourceProcessedDelegate(this, &AssetBrowser::onResourceLoaded), false, iaExecuteType::NextFrameMainThread);
 
         const iaString relativePath = iaPath::getRelativePath(projectDir.getAbsolutePath(), file.getFullFileName());
-        _currentFocussedResource = iResourceManager::getInstance().getResourceID(relativePath);
+        _currentFocussedResource = _showingEngineAssets ? resources.getEngineResourceID(relativePath) : resources.getResourceID(relativePath);
         iModelPtr model = iResourceManager::getInstance().requestResource<iModel>(_currentFocussedResource);
         if (model->isValid())
         {
@@ -220,7 +283,7 @@ void AssetBrowser::onUpdateGridView()
 
             for (const auto &path : meshPaths)
             {
-                UserControlResourceIcon *icon = new UserControlResourceIcon(relativePath, path, _gridView);
+                UserControlResourceIcon *icon = new UserControlResourceIcon(relativePath, path, _gridView, _showingEngineAssets);
             }
         }
     }
@@ -245,9 +308,9 @@ void AssetBrowser::onRefreshGridView()
     }
 }
 
-void AssetBrowser::update(const iaPath &dir, iItemPtr item)
+void AssetBrowser::update(const iaPath &dir, iItemPtr item, bool engineAssets)
 {
-    const iaPath projectDir(_projectFolder);
+    const iaPath projectDir(engineAssets ? iResourceManager::getInstance().getEngineDataFolder() : _projectFolder);
     auto dirs = dir.getDirectories();
     auto files = dir.getFiles();
 
@@ -258,14 +321,15 @@ void AssetBrowser::update(const iaPath &dir, iItemPtr item)
         iaString relativePath = iaPath::getRelativePath(projectDir.getAbsolutePath(), subDir.getAbsolutePath());
         child->setValue<iaString>("relativePath", relativePath);
 
-        update(subDir, child);
+        update(subDir, child, engineAssets);
     }
 
     for (const auto &file : files)
     {
         const iaString relativePath = iaPath::getRelativePath(projectDir.getAbsolutePath(), file.getFullFileName());
+        const iResourceID resourceID = engineAssets ? iResourceManager::getInstance().getEngineResourceID(relativePath) : iResourceManager::getInstance().getResourceID(relativePath);
         if (_contentMode == ContentMode::Assets &&
-            iResourceManager::getInstance().getResourceID(relativePath) == iResourceID(IGOR_INVALID_ID))
+            resourceID == iResourceID(IGOR_INVALID_ID))
         {
             continue;
         }
@@ -290,10 +354,32 @@ bool AssetBrowser::onEvent(const iEvent &event)
     return false;
 }
 
+void AssetBrowser::onUpdateEngineFilesystem()
+{
+    _engineItemData = std::make_unique<iItemData>();
+
+    iItemPtr engineRoot = _engineItemData->addItem("igor");
+    engineRoot->setValue<iaString>(IGOR_ITEM_DATA_ICON, "igor_icon_folder");
+    engineRoot->setValue<iaString>("relativePath", "");
+
+    const iaString engineFolder = iResourceManager::getInstance().getEngineDataFolder();
+    if (!engineFolder.isEmpty() && iaPath::isDirectory(engineFolder))
+    {
+        update(iaPath(engineFolder), engineRoot, true);
+    }
+    _engineTreeView->setItems(_engineItemData.get());
+}
+
 void AssetBrowser::onUpdateFilesystem()
 {
+    onUpdateEngineFilesystem();
+
     if (_projectFolder.isEmpty())
     {
+        if (_showingEngineAssets)
+        {
+            onUpdateGridView();
+        }
         return;
     }
 
