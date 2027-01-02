@@ -56,8 +56,8 @@ namespace igor
         return _key;
     }
 
-    iEventKeyASCII::iEventKeyASCII(iWindowPtr window, const char character)
-        : iEvent(window), _character(character)
+    iEventKeyASCII::iEventKeyASCII(iWindowPtr window, const char character, uint32 codePoint)
+        : iEvent(window), _character(character), _codePoint(codePoint != 0 ? codePoint : static_cast<uint32>(static_cast<unsigned char>(character)))
     {
     }
 
@@ -87,5 +87,10 @@ namespace igor
     char iEventKeyASCII::getChar() const
     {
         return _character;
+    }
+
+    uint32 iEventKeyASCII::getCodePoint() const
+    {
+        return _codePoint;
     }
 } // namespace igor

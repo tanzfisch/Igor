@@ -781,16 +781,36 @@ namespace igor
             }
         }
 
-        int keycode2charcode(XKeyEvent *xevt)
+        int keycode2charcode(XKeyEvent *xevt, uint32 &codePoint)
         {
             char buf[32];
-            KeySym symbolic;
+            KeySym symbolic = NoSymbol;
             int nConv = XLookupString(xevt, buf, sizeof(buf), &symbolic, 0);
-            int charCode = (int)(unsigned char)buf[0];
+            codePoint = 0;
+
+            if (symbolic >= 0x00A0 && symbolic <= 0x00FF)
+            {
+                codePoint = static_cast<uint32>(symbolic);
+            }
+            else if (symbolic >= 0x01000100 && symbolic <= 0x0110FFFF)
+            {
+                codePoint = static_cast<uint32>(symbolic - 0x01000000);
+            }
+            else if (symbolic == 0x20AC)
+            {
+                codePoint = 0x20AC;
+            }
 
             if (nConv == 0)
-                return -1; // unknown
+            {
+                return codePoint != 0 ? 0 : -1;
+            }
 
+            int charCode = (int)(unsigned char)buf[0];
+            if (charCode < 0x80)
+            {
+                codePoint = 0;
+            }
             return charCode;
         }
 
@@ -800,15 +820,16 @@ namespace igor
             XEvent xevent = osevent->_event;
 
             int characterCode;
+            uint32 codePoint = 0;
             iKeyCode currentKey;
 
             switch (osevent->_event.type)
             {
             case KeyPress:
-                characterCode = keycode2charcode(&xevent.xkey);
+                characterCode = keycode2charcode(&xevent.xkey, codePoint);
                 if (characterCode != -1)
                 {
-                    iApplication::getInstance().onEvent(iEventPtr(new iEventKeyASCII(_window, characterCode)));
+                    iApplication::getInstance().onEvent(iEventPtr(new iEventKeyASCII(_window, characterCode, codePoint)));
                 }
 
                 currentKey = translate(xevent.xkey.keycode);
