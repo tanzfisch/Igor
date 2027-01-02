@@ -33,6 +33,7 @@
 #include <igor/terrain/tasks/iTaskGenerateVoxels.h>
 
 #include <iaux/data/iaString.h>
+#include <iaux/math/iaVector3.h>
 #include <iaux/system/iaEvent.h>
 
 #include <memory>
@@ -147,6 +148,27 @@ namespace igor
         /*! cheese caverns and spaghetti tunnels combined
          */
         Both = 3
+    };
+
+    /*! base shape of the generated voxel density
+     */
+    enum class IGOR_API iVoxelShapeType : uint32
+    {
+        /*! classic heightfield terrain, solid below the column surface (default, original behaviour)
+         */
+        HeightField = 0,
+
+        /*! sphere around the shape center, displaced radially by the terrain noise
+         */
+        Planet = 1,
+
+        /*! irregular rocky ellipsoid with craters and jagged displacement
+         */
+        Asteroid = 2,
+
+        /*! bounded 3D islands with tapered rocky undersides, floating in air
+         */
+        FloatingIslands = 3
     };
 
     /*! composable parameter set for iVoxelTerrainGenerator
@@ -443,6 +465,54 @@ namespace igor
         /*! when true, restrict overhang and notch sculpting to cellular feature walls (caves and vertical warp are not affected)
          */
         bool _sculptOnlyCells = true;
+
+        /*! base shape of the generated density
+         */
+        iVoxelShapeType _shapeType = iVoxelShapeType::HeightField;
+
+        /*! center of Planet, Asteroid and FloatingIslands shapes in world units
+         */
+        iaVector3d _shapeCenter;
+
+        /*! radius of Planet and Asteroid shapes in world units
+         */
+        float64 _shapeRadius = 256.0;
+
+        /*! axis scale factors of the Asteroid ellipsoid relative to the shape radius
+         */
+        iaVector3d _shapeRadii = iaVector3d(1.0, 0.8, 1.15);
+
+        /*! scale of the terrain noise displacement applied to Planet, Asteroid and island surfaces (0 = undisplaced)
+         */
+        float64 _shapeDisplacement = 1.0;
+
+        /*! depth of Asteroid craters relative to the shape radius [0..1]
+         */
+        float64 _craterStrength = 0.12;
+
+        /*! radius of each floating island in world units
+         */
+        float64 _islandRadius = 60.0;
+
+        /*! thickness of each floating island from its top to the tip of its underside in world units
+         */
+        float64 _islandThickness = 45.0;
+
+        /*! number of floating islands [1..64]
+         */
+        int64 _islandCount = 5;
+
+        /*! horizontal distance of floating islands from the shape center in world units
+         */
+        float64 _islandSpacing = 160.0;
+
+        /*! vertical center of the band in which floating islands are placed, relative to the shape center, in world units
+         */
+        float64 _islandBandCenter = 0.0;
+
+        /*! vertical height of the band in which floating islands are placed in world units
+         */
+        float64 _islandBandHeight = 60.0;
     };
 
     /*! per-column height and feature masks returned by sampleColumn

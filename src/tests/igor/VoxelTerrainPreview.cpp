@@ -785,7 +785,7 @@ IAUX_TEST(VoxelTerrainEditorTests, ParameterRowsShareOneValueColumn)
         scope._editor->setMinSize(520, 3600);
         std::vector<iWidgetPtr> sections;
         collectTerrainEditorWidgets(scope._editor, iWidgetType::iWidgetGroupBox, sections);
-        IAUX_EXPECT_EQUAL(sections.size(), (size_t)8);
+        IAUX_EXPECT_EQUAL(sections.size(), (size_t)9);
         if (!sections.empty())
         {
             for (const float32 value : {1.0f, 1.25f, 2.0f})
@@ -1003,7 +1003,7 @@ IAUX_TEST(VoxelTerrainEditorTests, SectionsReplaceTabsWithReliefExpanded)
 {
     TerrainEditorTestScope scope;
     scope.frame();
-    const std::vector<const char *> names = {"Relief", "Warp", "Erosion & Mask", "Features", "3D Sculpt", "Caves", "Texturing", "LOD & Physics"};
+    const std::vector<const char *> names = {"Relief", "Warp", "Erosion & Mask", "Features", "3D Sculpt", "Caves", "Base Shape", "Texturing", "LOD & Physics"};
     const auto sections = terrainEditorSections(scope._editor);
     IAUX_EXPECT_EQUAL(sections.size(), names.size());
     for (size_t i = 0; i < sections.size() && i < names.size(); ++i)
@@ -1035,8 +1035,8 @@ IAUX_TEST(VoxelTerrainEditorTests, ClickingSectionHeadersTogglesAndRetainsState)
     scope._editor->setMinSize(500, 1100);
     scope.frame();
     const auto sections = terrainEditorSections(scope._editor);
-    IAUX_EXPECT_EQUAL(sections.size(), (size_t)8);
-    if (sections.size() != 8)
+    IAUX_EXPECT_EQUAL(sections.size(), (size_t)9);
+    if (sections.size() != 9)
     {
         return;
     }

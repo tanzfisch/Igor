@@ -143,6 +143,7 @@
 #include <igor/terrain/data/iVoxelBlock.h>
 #include <igor/terrain/data/iVoxelData.h>
 #include <igor/terrain/iVoxelTerrainGenerator.h>
+#include <igor/terrain/iVoxelShapeGenerator.h>
 #include <igor/terrain/iVoxelTerrainPreview.h>
 #include <igor/terrain/tasks/iTaskGenerateVoxels.h>
 #include <igor/terrain/tasks/iTaskGenerateVoxelMesh.h>

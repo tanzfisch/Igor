@@ -753,6 +753,36 @@ namespace igor
             if (genJson.contains("caveEntranceStrength")) gs._caveEntranceStrength = genJson["caveEntranceStrength"].get<float64>();
             if (genJson.contains("caveSeedOffset")) gs._caveSeedOffset = genJson["caveSeedOffset"].get<uint32>();
 
+            if (genJson.contains("shapeType"))
+            {
+                const std::string shapeType = genJson["shapeType"].get<std::string>();
+                if (shapeType == "planet") gs._shapeType = iVoxelShapeType::Planet;
+                else if (shapeType == "asteroid") gs._shapeType = iVoxelShapeType::Asteroid;
+                else if (shapeType == "floatingIslands") gs._shapeType = iVoxelShapeType::FloatingIslands;
+                else gs._shapeType = iVoxelShapeType::HeightField;
+            }
+            if (genJson.contains("shapeCenter") && genJson["shapeCenter"].is_array() && genJson["shapeCenter"].size() == 3)
+            {
+                gs._shapeCenter._x = genJson["shapeCenter"][0].get<float64>();
+                gs._shapeCenter._y = genJson["shapeCenter"][1].get<float64>();
+                gs._shapeCenter._z = genJson["shapeCenter"][2].get<float64>();
+            }
+            if (genJson.contains("shapeRadius")) gs._shapeRadius = genJson["shapeRadius"].get<float64>();
+            if (genJson.contains("shapeRadii") && genJson["shapeRadii"].is_array() && genJson["shapeRadii"].size() == 3)
+            {
+                gs._shapeRadii._x = genJson["shapeRadii"][0].get<float64>();
+                gs._shapeRadii._y = genJson["shapeRadii"][1].get<float64>();
+                gs._shapeRadii._z = genJson["shapeRadii"][2].get<float64>();
+            }
+            if (genJson.contains("shapeDisplacement")) gs._shapeDisplacement = genJson["shapeDisplacement"].get<float64>();
+            if (genJson.contains("craterStrength")) gs._craterStrength = genJson["craterStrength"].get<float64>();
+            if (genJson.contains("islandRadius")) gs._islandRadius = genJson["islandRadius"].get<float64>();
+            if (genJson.contains("islandThickness")) gs._islandThickness = genJson["islandThickness"].get<float64>();
+            if (genJson.contains("islandCount")) gs._islandCount = genJson["islandCount"].get<int64>();
+            if (genJson.contains("islandSpacing")) gs._islandSpacing = genJson["islandSpacing"].get<float64>();
+            if (genJson.contains("islandBandCenter")) gs._islandBandCenter = genJson["islandBandCenter"].get<float64>();
+            if (genJson.contains("islandBandHeight")) gs._islandBandHeight = genJson["islandBandHeight"].get<float64>();
+
             generator->setSettings(gs);
             component->reset();
         }
@@ -934,7 +964,19 @@ namespace igor
                 {"caveMinHeightOffset", gs._caveMinHeightOffset},
                 {"caveMaxHeightOffset", gs._caveMaxHeightOffset},
                 {"caveEntranceStrength", gs._caveEntranceStrength},
-                {"caveSeedOffset", gs._caveSeedOffset}};
+                {"caveSeedOffset", gs._caveSeedOffset},
+                {"shapeType", gs._shapeType == iVoxelShapeType::Planet ? "planet" : (gs._shapeType == iVoxelShapeType::Asteroid ? "asteroid" : (gs._shapeType == iVoxelShapeType::FloatingIslands ? "floatingIslands" : "heightField"))},
+                {"shapeCenter", {gs._shapeCenter._x, gs._shapeCenter._y, gs._shapeCenter._z}},
+                {"shapeRadius", gs._shapeRadius},
+                {"shapeRadii", {gs._shapeRadii._x, gs._shapeRadii._y, gs._shapeRadii._z}},
+                {"shapeDisplacement", gs._shapeDisplacement},
+                {"craterStrength", gs._craterStrength},
+                {"islandRadius", gs._islandRadius},
+                {"islandThickness", gs._islandThickness},
+                {"islandCount", gs._islandCount},
+                {"islandSpacing", gs._islandSpacing},
+                {"islandBandCenter", gs._islandBandCenter},
+                {"islandBandHeight", gs._islandBandHeight}};
         }
     }
 
