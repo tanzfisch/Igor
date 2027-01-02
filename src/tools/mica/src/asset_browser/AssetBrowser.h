@@ -88,6 +88,22 @@ private:
      */
     iWidgetButtonPtr _showFilesButton = nullptr;
 
+    /*! button to show assets as a grid
+     */
+    iWidgetButtonPtr _gridViewButton = nullptr;
+
+    /*! button to show assets as a list
+     */
+    iWidgetButtonPtr _listViewButton = nullptr;
+
+    /*! true if assets are shown as a list
+     */
+    bool _listView = false;
+
+    /*! true if the content contains model mesh references
+     */
+    bool _hasReferencePaths = false;
+
     /*! tree view data
      */
     std::unique_ptr<iItemData> _itemData;
@@ -159,6 +175,28 @@ private:
     \param source the source widget of this event
     */
     void onClickShowAssetsButton(iWidgetPtr source);
+
+    /*! switches to grid view
+
+    \param source the source widget of this event
+     */
+    void onClickGridView(iWidgetPtr source);
+
+    /*! switches to list view
+
+    \param source the source widget of this event
+     */
+    void onClickListView(iWidgetPtr source);
+
+    /*! changes the asset view and retains the current selection
+
+    \param listView true to show assets as a list
+     */
+    void setListView(bool listView);
+
+    /*! applies the current view to the layout and buttons
+     */
+    void updateViewLayout();
 
     /*! handles click in tree view
 
