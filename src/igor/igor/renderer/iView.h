@@ -45,6 +45,7 @@ using namespace iaux;
 namespace igor
 {
 
+    class iCameraComponent;
     class iWindow;
     class iPixmap;
     class iOctreeObject;
@@ -292,6 +293,8 @@ namespace igor
 
         /*! unprojects screen position to object space
 
+        uses the effective camera's projection if available, otherwise the view's own projection settings
+
         \param screenpos screen position in pixels (vertical origin is at top of window)
         \returns unprojected position in object space
         */
@@ -299,12 +302,16 @@ namespace igor
 
         /*! project world position to screen coordinates
 
+        uses the effective camera's projection if available, otherwise the view's own projection settings
+
         \param worldSpacePos the position in world space to project
         \returns projected screen position
         */
         iaVector3d project(const iaVector3d &worldSpacePos);
 
         /*! unprojects screen position to object space
+
+        uses the effective camera's projection if available, otherwise the view's own projection settings
 
         \param screenpos screen position in pixels (vertical origin is at top of window)
         \param cameraMatrix the camera matrix to create the model view matrix from
@@ -314,6 +321,8 @@ namespace igor
 
         /*! unprojects screen position to object space
 
+        uses the projection settings of the given camera's camera component
+
         \param screenpos screen position in pixels (vertical origin is at top of window)
         \param camera the camera entity
         \returns unprojected position in object space
@@ -321,6 +330,8 @@ namespace igor
         iaVector3d unProject(const iaVector3d &screenpos, iEntityPtr camera);
 
         /*! project world position to screen coordinates
+
+        uses the effective camera's projection if available, otherwise the view's own projection settings
 
         \param worldSpacePos the position in world space to project
         \param cameraMatrix the camera matrix
@@ -493,6 +504,22 @@ namespace igor
         \param embedded if true this view will behave as it was embedded in a widget
         */
         void setEmbedded(bool embedded);
+
+        /*! creates the projection matrix
+
+        \param cameraComponent the camera component providing the projection settings or nullptr to use the view's own settings
+
+eturns projection matrix for the camera component or this view
+        */
+        iaMatrixd getProjectionMatrix(const iCameraComponent *cameraComponent) const;
+
+        /*! creates the projection matrix
+
+        uses the effective camera's projection if available, otherwise the view's own projection settings
+
+eturns projection matrix for the effective camera or this view
+        */
+        iaMatrixd getProjectionMatrix() const;
 
         /*! setup camera for render
          */
