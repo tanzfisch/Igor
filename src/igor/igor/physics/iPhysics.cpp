@@ -46,7 +46,7 @@ namespace igor
     void PhysicsNodeSetTransform(const void *body, const float64 *matrix, int threadIndex)
     {
         iPhysicsBody *physicsBody = static_cast<iPhysicsBody *>(NewtonBodyGetUserData(static_cast<const NewtonBody *>(body)));
-        if (nullptr != physicsBody)
+        if (nullptr != physicsBody && !physicsBody->isKinematic())
         {
             iaMatrixd m;
             m.setData(matrix);
@@ -417,6 +417,16 @@ namespace igor
         NewtonBodySetLinearDamping(static_cast<const NewtonBody *>(newtonBody), linearDamp);
     }
 
+    void iPhysics::setVelocity(void *newtonBody, const iaVector3d &velocity)
+    {
+        NewtonBodySetVelocity(static_cast<const NewtonBody *>(newtonBody), velocity.getData());
+    }
+
+    void iPhysics::setOmega(void *newtonBody, const iaVector3d &omega)
+    {
+        NewtonBodySetOmega(static_cast<const NewtonBody *>(newtonBody), omega.getData());
+    }
+
     void iPhysics::getVelocity(void *newtonBody, iaVector3d &velocity)
     {
         NewtonBodyGetVelocity(static_cast<const NewtonBody *>(newtonBody), velocity.getData());
@@ -661,6 +671,40 @@ namespace igor
         _materialListMutex.lock();
         _materials[_defaultMaterialID] = defaultMaterial;
         _materialListMutex.unlock();
+    }
+
+    iPhysicsBody *iPhysics::createKinematicBody(iPhysicsCollision *collisionVolume)
+    {
+        std::lock_guard<std::recursive_mutex> queryLock(_queryMutex);
+
+        con_assert(collisionVolume != nullptr, "zero pointer");
+
+        iPhysicsBody *result = nullptr;
+        iaMatrixd matrix;
+
+        if (collisionVolume != nullptr &&
+            collisionVolume->_collision != nullptr)
+        {
+            NewtonWaitForUpdateToFinish(static_cast<const NewtonWorld *>(_defaultWorld));
+            NewtonBody *newtonBody = NewtonCreateKinematicBody(static_cast<const NewtonWorld *>(_defaultWorld), static_cast<const NewtonCollision *>(collisionVolume->_collision), matrix.getData());
+
+            NewtonBodySetDestructorCallback(newtonBody, reinterpret_cast<NewtonBodyDestructor>(PhysicsNodeDestructor));
+            NewtonBodySetTransformCallback(newtonBody, reinterpret_cast<NewtonSetTransform>(PhysicsNodeSetTransformation));
+            NewtonBodySetForceAndTorqueCallback(newtonBody, reinterpret_cast<NewtonApplyForceAndTorque>(PhysicsApplyForceAndTorque));
+
+            result = new iPhysicsBody(newtonBody);
+            result->setKinematic(true);
+
+            _bodyListMutex.lock();
+            _bodies[result->getID()] = result;
+            _bodyListMutex.unlock();
+        }
+        else
+        {
+            con_err("can't create body without collision");
+        }
+
+        return result;
     }
 
     iPhysicsBody *iPhysics::createBody(iPhysicsCollision *collisionVolume)

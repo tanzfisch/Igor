@@ -87,7 +87,7 @@ namespace igor
         */
         void setParent(const iEntityID &parentID);
 
-        /*! sets parent of this entity
+        /*! sets parent of this entity and marks this entity and its descendants for a world transform update
 
         \param parent the given parent
         */

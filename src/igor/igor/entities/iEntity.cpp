@@ -385,6 +385,7 @@ namespace igor
             updateActiveComponents(active);
         }
 
+        setDirtyHierarchy();
         iEntitySystemModule::getInstance().getHierarchyChangedEvent()(_scene);
     }
 

@@ -126,6 +126,11 @@ private:
      */
     iWidgetButtonPtr _buttonSkyBox = nullptr;
 
+    /*! if true render the sky box in edit mode
+    in runtime mode the sky box is always rendered according to the scene
+     */
+    bool _showSkyBox = true;
+
     /*! handles pressed key event
 
     \param key the pressed key
@@ -257,7 +262,12 @@ private:
      */
     void onBoundsClick(iWidgetPtr source);
 
-    /*! toggles the sky box in the viewport
+    /*! applies the sky box toggle to the view
+    the toggle hides the sky box only in edit mode, runtime mode always renders the scene's sky box
+     */
+    void updateSkyBox();
+
+    /*! toggles the sky box in the viewport for edit mode
 
     \param source the sky box button
      */
