@@ -88,7 +88,8 @@ namespace igor
         position = _worldMatrix * posOnEmitter;
 
         posOnEmitter.normalize();
-        velocity = posOnEmitter;
+        velocity = _worldMatrix * posOnEmitter;
+        velocity -= _worldMatrix._pos;
     }
 
     void iParticleEmitter::calcRandomStartFromSquare(iaVector3d &position, iaVector3d &velocity)
@@ -122,7 +123,8 @@ namespace igor
         position = _worldMatrix * posOnEmitter;
 
         posOnEmitter.normalize();
-        velocity = posOnEmitter;
+        velocity = _worldMatrix * posOnEmitter;
+        velocity -= _worldMatrix._pos;
     }
 
     void iParticleEmitter::calcRandomStartFromDisc(iaVector3d &position, iaVector3d &velocity)

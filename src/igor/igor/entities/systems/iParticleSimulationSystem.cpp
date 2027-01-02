@@ -60,6 +60,11 @@ namespace igor
             auto emitterComp = emitterEntity->getComponent<iParticleEmitterComponent>();
             if (emitterComp != nullptr)
             {
+                iaMatrixd inverse = entity->getComponent<iTransformComponent>()->getWorldMatrix();
+                if (inverse.invert())
+                {
+                    ps->getParticleSystem().setParticleSystemMatrix(inverse);
+                }
                 ps->updateSimulation(emitterComp->getParticleEmitter());
             }
         }
