@@ -5,6 +5,8 @@
 #include <igor/entities/systems/iSkyBoxSystem.h>
 
 #include <igor/entities/components/iSkyBoxComponent.h>
+#include <igor/entities/iEntityScene.h>
+#include <igor/renderer/iRenderEngine.h>
 
 namespace igor
 {
@@ -31,6 +33,11 @@ namespace igor
 
     void iSkyBoxSystem::onUpdate(const iEntitySceneUpdateContext &context)
     {
+        if (context._renderEngine != nullptr && !context._renderEngine->isSkyBoxVisible())
+        {
+            return;
+        }
+
         for (auto entity : _view->getEntities())
         {
             auto skyBox = entity->getComponent<iSkyBoxComponent>();
