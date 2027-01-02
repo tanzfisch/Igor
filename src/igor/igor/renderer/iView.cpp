@@ -490,6 +490,52 @@ namespace igor
         return static_cast<float64>(_viewport.getWidth()) / static_cast<float64>(_viewport.getHeight());
     }
 
+    iaMatrixd iView::getProjectionMatrix(const iCameraComponent *cameraComponent) const
+    {
+        iaMatrixd projectionMatrix;
+
+        if (cameraComponent != nullptr)
+        {
+            if (cameraComponent->getProjectionType() == iProjectionType::Perspective)
+            {
+                projectionMatrix.perspective(cameraComponent->getFieldOfView(),
+                                             getAspectRatio(),
+                                             cameraComponent->getNearPlane(),
+                                             cameraComponent->getFarPlane());
+            }
+            else
+            {
+                projectionMatrix.ortho(cameraComponent->getLeftOrtho(),
+                                       cameraComponent->getRightOrtho(),
+                                       cameraComponent->getBottomOrtho(),
+                                       cameraComponent->getTopOrtho(),
+                                       cameraComponent->getNearPlane(),
+                                       cameraComponent->getFarPlane());
+            }
+        }
+        else if (_perspective)
+        {
+            projectionMatrix.perspective(_fieldOfView, getAspectRatio(), _nearPlane, _farPlane);
+        }
+        else
+        {
+            projectionMatrix.ortho(_left, _right, _bottom, _top, _nearPlane, _farPlane);
+        }
+
+        return projectionMatrix;
+    }
+
+    iaMatrixd iView::getProjectionMatrix() const
+    {
+        if (!_entitySceneID.isValid() && !_overrideSceneID.isValid())
+        {
+            return getProjectionMatrix(nullptr);
+        }
+
+        const iEntityPtr camera = getCamera();
+        return getProjectionMatrix(camera != nullptr ? camera->getComponent<iCameraComponent>() : nullptr);
+    }
+
     iaVector3d iView::project(const iaVector3d &worldSpacePos)
     {
         const iEntityPtr camera = getCamera();
@@ -514,15 +560,7 @@ namespace igor
         iaMatrixd viewMatrix;
         viewMatrix.lookAt(cameraMatrix._pos, cameraMatrix._pos - cameraMatrix._depth, cameraMatrix._top);
 
-        iaMatrixd projectionMatrix;
-        if (_perspective)
-        {
-            projectionMatrix.perspective(_fieldOfView, getAspectRatio(), _nearPlane, _farPlane);
-        }
-        else
-        {
-            projectionMatrix.ortho(_left, _right, _bottom, _top, _nearPlane, _farPlane);
-        }
+        const iaMatrixd projectionMatrix = getProjectionMatrix();
 
         return iRenderer::getInstance().project(worldSpacePos, viewMatrix, projectionMatrix, _viewport);
     }
@@ -547,24 +585,7 @@ namespace igor
         iaMatrixd modelViewMatrix = viewMatrix;
         modelViewMatrix *= cameraMatrix;
 
-        iaMatrixd projectionMatrix;
-
-        if (cameraComp->getProjectionType() == iProjectionType::Perspective)
-        {
-            projectionMatrix.perspective(cameraComp->getFieldOfView(),
-                                         getAspectRatio(),
-                                         cameraComp->getNearPlane(),
-                                         cameraComp->getFarPlane());
-        }
-        else
-        {
-            projectionMatrix.ortho(cameraComp->getLeftOrtho(),
-                                   cameraComp->getRightOrtho(),
-                                   cameraComp->getBottomOrtho(),
-                                   cameraComp->getTopOrtho(),
-                                   cameraComp->getNearPlane(),
-                                   cameraComp->getFarPlane());
-        }
+        const iaMatrixd projectionMatrix = getProjectionMatrix(cameraComp);
 
         iaVector3d viewportScreenPos = screenpos;
         if (_windowRect.getHeight() > 0)
@@ -584,16 +605,7 @@ namespace igor
         iaMatrixd modelViewMatrix = viewMatrix;
         modelViewMatrix *= cameraMatrix;
 
-        iaMatrixd projectionMatrix;
-
-        if (_perspective)
-        {
-            projectionMatrix.perspective(_fieldOfView, getAspectRatio(), _nearPlane, _farPlane);
-        }
-        else
-        {
-            projectionMatrix.ortho(_left, _right, _bottom, _top, _nearPlane, _farPlane);
-        }
+        const iaMatrixd projectionMatrix = getProjectionMatrix();
 
         iaVector3d viewportScreenPos = screenpos;
         if (_windowRect.getHeight() > 0)
