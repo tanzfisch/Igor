@@ -813,3 +813,154 @@ IAUX_TEST(WaterOceanTests, WaterComponentSampleHeightWithoutChopIsUnchanged)
     }
     IAUX_EXPECT_TRUE(maxHeight > 0.0);
 }
+
+#ifdef WATER_TEST_EGL
+namespace
+{
+    struct WaterTestDiscMeshTag
+    {
+        typedef iMeshPtr igor::iWaterComponent::*type;
+        friend type getWaterTestAccess(WaterTestDiscMeshTag);
+    };
+
+    template struct WaterTestAccess<WaterTestDiscMeshTag, &igor::iWaterComponent::_discMesh>;
+
+    struct WaterTestMeshDirtyTag
+    {
+        typedef bool igor::iWaterComponent::*type;
+        friend type getWaterTestAccess(WaterTestMeshDirtyTag);
+    };
+
+    template struct WaterTestAccess<WaterTestMeshDirtyTag, &igor::iWaterComponent::_meshDirty>;
+
+    std::vector<iaVector3d> waterTestWorldVertices(iWaterComponent &water)
+    {
+        std::vector<iaVector3d> result;
+        iMeshPtr mesh = water.*getWaterTestAccess(WaterTestDiscMeshTag());
+        if (mesh == nullptr || !mesh->hasRawData())
+        {
+            return result;
+        }
+
+        void *indexData = nullptr;
+        void *vertexData = nullptr;
+        uint32 indexDataSize = 0;
+        uint32 vertexDataSize = 0;
+        mesh->getRawData(indexData, indexDataSize, vertexData, vertexDataSize);
+        const uint32 stride = mesh->getLayout().getStride();
+        const uint8 *vertices = static_cast<const uint8 *>(vertexData);
+        const iaMatrixd &model = iRenderer::getInstance().getModelMatrix();
+        for (uint32 offset = 0; stride != 0 && offset + stride <= vertexDataSize; offset += stride)
+        {
+            float32 position[3];
+            std::memcpy(position, vertices + offset, sizeof(position));
+            result.push_back(iaVector3d(model._pos._x + model._right._x * position[0] + model._top._x * position[1] + model._depth._x * position[2],
+                                        model._pos._y + model._right._y * position[0] + model._top._y * position[1] + model._depth._y * position[2],
+                                        model._pos._z + model._right._z * position[0] + model._top._z * position[1] + model._depth._z * position[2]));
+        }
+        return result;
+    }
+
+    iaMatrixd waterTestCamera(float64 x, float64 z, float64 yaw)
+    {
+        iaMatrixd camera;
+        camera._pos.set(x, 5.0, z);
+        camera._right.set(std::cos(yaw), 0.0, -std::sin(yaw));
+        camera._depth.set(std::sin(yaw), 0.0, std::cos(yaw));
+        return camera;
+    }
+}
+
+IAUX_TEST(WaterOceanTests, WaterDiscOriginSnapsToHeightFieldTexels)
+{
+    WaterTestGPU gpu;
+    if (!gpu._available)
+    {
+        iaConsole::getInstance() << "offscreen OpenGL context is not available" << endl;
+        return;
+    }
+
+    iWaterTestGuard guard;
+    if (!iRenderer::isInstantiated())
+    {
+        iRenderer::createInstance();
+    }
+
+    std::filesystem::path dataDir = std::filesystem::canonical("/proc/self/exe").parent_path();
+    while (!dataDir.empty() && !std::filesystem::exists(dataDir / "data" / "igor_resource_dictionary.json"))
+    {
+        if (dataDir == dataDir.parent_path())
+        {
+            dataDir.clear();
+            break;
+        }
+        dataDir = dataDir.parent_path();
+    }
+    iResourceManager::getInstance().addSearchPath(iaString((dataDir / "data").string().c_str()));
+    iResourceManager::getInstance().loadResourceDictionary("igor_resource_dictionary.json");
+
+    iRenderer &renderer = iRenderer::getInstance();
+    const iaMatrixd previousCamera = renderer.getCamMatrix();
+    const iaMatrixd previousModel = renderer.getModelMatrix();
+
+    iWaterComponent water;
+    water.setRadialRings(8);
+    water.setAngularSegments(16);
+
+    iMeshPtr mesh = iOceanSimulation::buildRadialDiscMesh(water.getDiscRadius(), water.getRadialRings(), water.getAngularSegments(), water.getRadialExponent());
+    mesh->setKeepRawData(true);
+    water.*getWaterTestAccess(WaterTestDiscMeshTag()) = mesh;
+    water.*getWaterTestAccess(WaterTestMeshDirtyTag()) = false;
+
+    for (int configuration = 0; configuration < 2; ++configuration)
+    {
+        water.setResolution(configuration == 0 ? 32 : 16);
+        water.setPatchSize(configuration == 0 ? 200.0 : 64.0);
+        const float64 snap = water.getPatchSize() / water.getResolution();
+
+        for (int cell = 0; cell < 3; ++cell)
+        {
+            const int cellX = cell == 0 ? 0 : (cell == 1 ? 7 : -11);
+            const int cellZ = cell == 0 ? 0 : (cell == 1 ? -5 : 3);
+            const float64 expectedX = cellX * snap;
+            const float64 expectedZ = cellZ * snap;
+
+            renderer.setViewMatrixFromCam(waterTestCamera(expectedX, expectedZ, 0.0));
+            water.render(1.0, 2.0);
+            const std::vector<iaVector3d> reference = waterTestWorldVertices(water);
+            IAUX_EXPECT_EQUAL(reference.size(), static_cast<size_t>(1 + 8 * 16));
+
+            const float64 offsets[][2] = {{-0.4, -0.3}, {0.1, 0.2}, {0.4, -0.45}, {-0.2, 0.45}, {0.0, 0.0}};
+            int index = 0;
+            for (const auto &offset : offsets)
+            {
+                const float64 cameraX = expectedX + offset[0] * snap;
+                const float64 cameraZ = expectedZ + offset[1] * snap;
+                renderer.setViewMatrixFromCam(waterTestCamera(cameraX, cameraZ, index * 0.7));
+                ++index;
+                water.render(1.0, 2.0);
+
+                const iaMatrixd &model = renderer.getModelMatrix();
+                IAUX_EXPECT_EQUAL(model._pos._x, expectedX);
+                IAUX_EXPECT_EQUAL(model._pos._y, 2.0);
+                IAUX_EXPECT_EQUAL(model._pos._z, expectedZ);
+                IAUX_EXPECT_EQUAL(std::fmod(model._pos._x, snap), 0.0);
+                IAUX_EXPECT_EQUAL(std::fmod(model._pos._z, snap), 0.0);
+
+                IAUX_EXPECT_TRUE((water.*getWaterTestAccess(WaterTestDiscMeshTag())) == mesh);
+                const std::vector<iaVector3d> current = waterTestWorldVertices(water);
+                IAUX_EXPECT_EQUAL(current.size(), reference.size());
+                bool identical = current.size() == reference.size();
+                for (size_t i = 0; identical && i < current.size(); ++i)
+                {
+                    identical = current[i]._x == reference[i]._x && current[i]._y == reference[i]._y && current[i]._z == reference[i]._z;
+                }
+                IAUX_EXPECT_TRUE(identical);
+            }
+        }
+    }
+
+    renderer.setViewMatrixFromCam(previousCamera);
+    renderer.setModelMatrix(previousModel);
+}
+#endif

@@ -277,6 +277,11 @@ namespace igor
         return _simulation->sampleSurfaceDisplacement(worldX, worldZ);
     }
 
+    float64 iWaterComponent::snapToGrid(float64 coordinate, float64 gridSize)
+    {
+        return std::floor(coordinate / gridSize + 0.5) * gridSize;
+    }
+
     void iWaterComponent::render(float64 timeSeconds, float64 waterHeightY)
     {
         ensureSimulation();
@@ -324,8 +329,10 @@ namespace igor
         _material->setAlpha(static_cast<float32>(_simulation->getDisplacementEncodingRange()));
 
         const iaMatrixd &camMatrix = iRenderer::getInstance().getCamMatrix();
+        const iOceanParameters &parameters = _simulation->getParameters();
+        const float64 texelSize = std::max(parameters._patchSize, 1.0) / parameters._resolution;
         iaMatrixd model;
-        model.translate(iaVector3d(camMatrix._pos._x, waterHeightY, camMatrix._pos._z));
+        model.translate(iaVector3d(snapToGrid(camMatrix._pos._x, texelSize), waterHeightY, snapToGrid(camMatrix._pos._z, texelSize)));
 
         iRenderer::getInstance().setModelMatrix(model);
         iRenderer::getInstance().setShader(_material->getShader());
