@@ -8,6 +8,7 @@
 #include <iaux/system/iaConsole.h>
 #include <igor/resources/mesh/iMesh.h>
 #include <igor/resources/material/iMaterial.h>
+#include <igor/resources/shader/iShader.h>
 #include <igor/entities/components/iMeshRenderComponent.h>
 #include <igor/entities/iEntitySystemModule.h>
 
@@ -18,6 +19,7 @@ using namespace iaux;
 #include <iostream>
 #include <fstream>
 #include <sstream>
+#include <filesystem>
 
 namespace igor
 {
@@ -87,6 +89,9 @@ namespace igor
 
 			iMaterialPtr mat = iResourceManager::getInstance().createResource<iMaterial>();
 			auto material = getMaterial(section.second._materialName);
+			const bool hasDiffuseMap = material != nullptr && material->_texture != "";
+			mat->setShader(iResourceManager::getInstance().loadResource<iShader>(
+				hasDiffuseMap ? "igor_shader_material_default_textured" : "igor_shader_material_default"));
 			if (material != nullptr)
 			{
 				mat->setAmbient(material->_ambient);
@@ -96,7 +101,10 @@ namespace igor
 
 				if (material->_texture != "")
 				{
-					mat->setTexture(iResourceManager::getInstance().requestResource<iTexture>(material->_texture), 0);
+					const iaString &textureBase = _pathOfMaterialFile.isEmpty() ? _pathOfModel : _pathOfMaterialFile;
+					iParameters textureParams({{IGOR_RESOURCE_PARAM_TYPE, IGOR_RESOURCE_TEXTURE},
+											   {IGOR_RESOURCE_PARAM_SOURCE, joinPath(textureBase, material->_texture)}});
+					mat->setTexture(iResourceManager::getInstance().loadResource<iTexture>(textureParams), 0);
 				}
 			}
 
@@ -182,7 +190,7 @@ namespace igor
 		{
 			if (attributes.size() != 2)
 				return false;
-			return readMaterialFile(_pathOfModel + attributes[1]);
+			return readMaterialFile(joinPath(_pathOfModel, attributes[1]));
 		}
 		else if (attributes[0] == "newmtl") // new material
 		{
@@ -300,6 +308,7 @@ namespace igor
 		if (iaPath::exists(filename))
 		{
 			iaString path = iResourceManager::getInstance().resolvePath(filename);
+			_pathOfMaterialFile = iaPath(path).getParentPath();
 			char temp[1024];
 			path.getData(temp, 1024);
 			file.open(temp, std::ifstream::in);
@@ -501,6 +510,24 @@ namespace igor
 		result[2] = (float32)iaString::toFloat(attributes[3]);
 		_normals.push_back(result);
 		return true;
+	}
+
+	iaString iModelDataIOOBJ::joinPath(const iaString &folder, const iaString &file)
+	{
+		if (folder.isEmpty() || iaPath::directoryIsAbsolute(file))
+		{
+			return file;
+		}
+
+		iaString joined = folder;
+		if (joined[joined.getLength() - 1] != IGOR_PATHSEPARATOR)
+		{
+			joined += IGOR_PATHSEPARATOR;
+		}
+		joined += file;
+
+		std::filesystem::path normalized(joined.getData());
+		return iaString(normalized.lexically_normal().c_str());
 	}
 
 	bool iModelDataIOOBJ::readFile(const iaString &filename)
