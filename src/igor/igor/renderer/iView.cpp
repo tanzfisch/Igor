@@ -287,8 +287,8 @@ namespace igor
         if (scene != nullptr)
         {
             // a system is setting viewport, perspective etc.
-            iEntitySystemModule::getInstance().onPreRender(scene);
             setupCamera();
+            iEntitySystemModule::getInstance().onPreRender(scene);
             _preRenderEvent();
             _renderEngine.render();
             if (_renderEngine.isOctreeVisible() && scene->hasOctree())
