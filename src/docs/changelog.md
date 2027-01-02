@@ -1,12 +1,15 @@
 Changelog                           {#changelog}
-=========
-
+==
 0.47.0
 ------
 
 - #507 physics colliders for voxel terrain blocks around the observer and collision anchors
 - #507 terrain colliders are built on worker threads and swapped without gaps
 - #507 collision enabled and collision radius settings for voxel terrain in mica
+- #535 added project folder context menu to mica asset browser
+- #535 redesigned icon for showing non-registered project files
+- #533 mica asset browser list view and wrapped grid filenames
+- #519 added emitter select box to particle system properties in mica and generic entity dragging from the outliner
 - #460 mica splash screen
 - added special handling of const char* in iAny forcing it to convert to iaString
 - replaced long time ago depricated texture2D in all shaders
@@ -56,6 +59,21 @@ Changelog                           {#changelog}
 - #510 physics shape cast queries for spheres, capsules and boxes
 - #508 shared colliders for physics bodies with identical shapes
 - #508 compound sub collisions are released after the compound is built
+- #504 underwater view with underwater fog and water surface seen from below
+- #504 underwater fog distance setting in mica and prefabs
+- #518 mica asset browser shows built-in igor assets in a separate read-only tree
+- #520 restored material preview spheres in mica properties and asset browser
+- #528 tunable water edge fade without pale waterline
+- #528 seafloor tint distance independent of water color absorption
+- #528 water sky reflection color and skybox reflections
+- #527 added dockable materials panel to mica with drag and drop material assignment
+- #531 exposed all particle system parameters and gradients in collapsible mica sections
+- #531 save and load all particle system parameters in prefabs and scenes
+- #531 restore console error count after checkable menu tests
+- #529 line text edit supports selection, word navigation, scrolling, clipboard and undo/redo
+- #529 line text edit supports maximum length, password masking, input filters and unicode typing
+- #532 added checkable menu items and used one for the materials panel in mica view menu
+- #534 fix sky box clipping by camera near and far clip planes
 
 0.46.0
 ------

@@ -7,6 +7,8 @@
 #include <igor/resources/iResourceManager.h>
 #include <igor/system/iKeyboard.h>
 #include <igor/ui/iWidgetManager.h>
+#include <igor/ui/iDrag.h>
+#include <igor/system/iMouse.h>
 #include <igor/ui/layouts/iWidgetBoxLayout.h>
 #include <igor/ui/theme/iWidgetTheme.h>
 #include <igor/ui/widgets/iWidgetSpacer.h>
@@ -49,6 +51,91 @@ namespace igor
             /*! height in pixels
              */
             int32 _pixelHeight = 0;
+        };
+
+        /*! item button that starts dragging its tree item
+         */
+        class TreeViewItemButton : public iWidgetButton
+        {
+        public:
+            /*! called when the item is pressed with the left mouse button
+             */
+            std::function<void(const iWidgetPtr)> _pressedHandler;
+
+            /*! called when the pressed item is dragged
+             */
+            std::function<void(const iWidgetPtr)> _dragHandler;
+
+        private:
+            /*! true while the left mouse button is held after pressing this item
+             */
+            bool _pressed = false;
+
+            /*! true if the current press started a drag
+             */
+            bool _dragged = false;
+
+            /*! records the press
+
+            \param event mouse key down event
+            \returns true if the event was consumed
+            */
+            bool onMouseKeyDown(const iEventMouseKeyDown &event) override
+            {
+                const bool result = iWidgetButton::onMouseKeyDown(event);
+                if (result && _dragHandler && event.getKey() == iKeyCode::MouseLeft)
+                {
+                    _pressed = true;
+                    _dragged = false;
+                    _pressedHandler(this);
+                }
+                return result;
+            }
+
+            /*! starts a drag when the pressed mouse moves, even if it leaves the row at once
+
+            \param event mouse move event
+            */
+            void onMouseMove(const iEventMouseMove &event) override
+            {
+                if (_pressed)
+                {
+                    if (!isEnabled() || !_dragHandler || !iMouse::getInstance().getLeftButton())
+                    {
+                        _pressed = false;
+                    }
+                    else if (_lastMousePressPos.distance(event.getPosition()) > 3.0)
+                    {
+                        _pressed = false;
+                        if (!iWidgetManager::getInstance().inDrag())
+                        {
+                            _dragged = true;
+                            _dragHandler(this);
+                        }
+                    }
+                }
+
+                iWidgetButton::onMouseMove(event);
+            }
+
+            /*! suppresses the click when a drag ends
+
+            \param event mouse key up event
+            \returns true if the event was consumed
+            */
+            bool onMouseKeyUp(const iEventMouseKeyUp &event) override
+            {
+                if (event.getKey() == iKeyCode::MouseLeft)
+                {
+                    _pressed = false;
+                    if (_dragged)
+                    {
+                        _dragged = false;
+                        return isEnabled() && isMouseOver();
+                    }
+                }
+                return iWidgetButton::onMouseKeyUp(event);
+            }
         };
     }
 
@@ -416,7 +503,19 @@ namespace igor
         rowWidget._toggleButton->getClickEvent().add(iClickDelegate(this, &iUserControlTreeView::onToggleClick));
         rowWidget._toggleButton->getContextMenuEvent().add(iContextMenuDelegate(this, &iUserControlTreeView::onContextMenu));
 
-        rowWidget._button = new iWidgetButton();
+        TreeViewItemButton *itemButton = new TreeViewItemButton();
+        rowWidget._button = itemButton;
+        if (_dragProvider)
+        {
+            itemButton->_pressedHandler = [this](const iWidgetPtr source)
+            {
+                onItemPressed(source);
+            };
+            itemButton->_dragHandler = [this](const iWidgetPtr source)
+            {
+                onItemDrag(source);
+            };
+        }
         rowWidget._button->setHorizontalAlignment(iHorizontalAlignment::Left);
         rowWidget._button->setBackground(iaColor4f::transparent);
         rowWidget._button->setSelectable(true);
@@ -622,6 +721,111 @@ namespace igor
 
         syncRowSelection();
         _selectionChanged(this);
+    }
+
+    iItemPtr iUserControlTreeView::getItemAt(const iaVector2f &position) const
+    {
+        if (_scroll == nullptr || !isVisible())
+        {
+            return nullptr;
+        }
+
+        const int32 scrollX = _scroll->getActualPosX();
+        const int32 scrollY = _scroll->getActualPosY();
+        if (position._x < scrollX || position._x >= scrollX + _scroll->getActualWidth() ||
+            position._y < scrollY || position._y >= scrollY + _scroll->getActualHeight())
+        {
+            return nullptr;
+        }
+
+        for (size_t i = 0; i < _activeRowCount && i < _rowPool.size(); ++i)
+        {
+            const RowWidget &row = _rowPool[i];
+            if (row._layout == nullptr || !row._layout->isVisible() || row._rowIndex >= _flatRows.size())
+            {
+                continue;
+            }
+
+            const int32 y = row._layout->getActualPosY();
+            if (position._y >= y && position._y < y + row._layout->getActualHeight())
+            {
+                return _flatRows[row._rowIndex]._item;
+            }
+        }
+        return nullptr;
+    }
+
+    void iUserControlTreeView::setDragProvider(const std::function<bool(iItemPtr, iMimeData &)> &provider)
+    {
+        _dragProvider = provider;
+
+        for (auto &rowWidget : _rowPool)
+        {
+            auto *button = static_cast<TreeViewItemButton *>(rowWidget._button);
+            if (_dragProvider)
+            {
+                button->_pressedHandler = [this](const iWidgetPtr source)
+                {
+                    onItemPressed(source);
+                };
+                button->_dragHandler = [this](const iWidgetPtr source)
+                {
+                    onItemDrag(source);
+                };
+            }
+            else
+            {
+                button->_pressedHandler = nullptr;
+                button->_dragHandler = nullptr;
+            }
+        }
+    }
+
+    void iUserControlTreeView::onItemPressed(const iWidgetPtr source)
+    {
+        if (source != nullptr &&
+            source->getUserData().hasValue() &&
+            source->getUserData().getType() == iAnyType::iItemPath)
+        {
+            _dragPressedPath = source->getUserData().getValue<iItemPath>();
+        }
+        else
+        {
+            _dragPressedPath = iItemPath();
+        }
+    }
+
+    void iUserControlTreeView::onItemDrag(const iWidgetPtr source)
+    {
+        if (!_dragProvider ||
+            _itemData == nullptr ||
+            source == nullptr)
+        {
+            return;
+        }
+
+        iItemPtr item = _itemData->getItem(_dragPressedPath);
+        if (item == nullptr ||
+            item == _itemData->getItem(iItemPath()))
+        {
+            return;
+        }
+
+        iMimeData mimeData;
+        if (!_dragProvider(item, mimeData))
+        {
+            return;
+        }
+
+        iDrag drag(source);
+        drag.setMimeData(mimeData);
+        iTexturePtr icon = static_cast<iWidgetButtonPtr>(source)->getIcon();
+        if (icon == nullptr)
+        {
+            icon = getIconTexture("igor_icon_group");
+        }
+        drag.setTexture(icon);
+        drag.execute();
     }
 
     void iUserControlTreeView::onDoubleClick(const iWidgetPtr source)

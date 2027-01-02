@@ -60,7 +60,7 @@ namespace igor
             return false;
         }        
 
-        const iaString fullFilepath = iResourceManager::getInstance().resolvePath(filepath);
+        const iaString fullFilepath = iResourceManager::getInstance().resolveResourcePath(resource->getID(), filepath);
         return loadTexture(fullFilepath, texture);
     }
 

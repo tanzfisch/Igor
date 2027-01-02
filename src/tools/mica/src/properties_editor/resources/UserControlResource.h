@@ -63,6 +63,10 @@ public:
      */
     virtual void onUpdateResource();
 
+    /*! disables editing and marks the properties as write protected for built-in engine assets
+     */
+    void updateWriteProtection();
+
 protected:
     /*! \returns main layout so deriving classes can access it
      */

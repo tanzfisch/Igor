@@ -272,6 +272,26 @@ namespace igor
             iRenderer::getInstance().drawTexturedRectangle(picRect, icon, enabled ? (foreground == iaColor4f::black ? COLOR_TEXT : foreground) : COLOR_TEXT_DISABLED, icon->hasTransparency());
         }
 
+        const bool checkBox = widget->hasCheckBox();
+        if (checkBox)
+        {
+            const float32 size = 14.0f * scale;
+            const float32 x = rect._x + 6.0f * scale + offset;
+            const float32 y = rect._y + (rect._height - size) * 0.5f + offset;
+            const iaRectanglef box(x, y, size, size);
+
+            iRenderer::getInstance().drawFilledRectangle(box, !enabled ? COLOR_BUTTON_DISABLED : (checked ? COLOR_ACCENT : COLOR_FIELD));
+            iRenderer::getInstance().setLineWidth(_defaultLineWidth);
+            iRenderer::getInstance().drawRectangle(box, COLOR_BORDER);
+
+            if (checked)
+            {
+                const iaColor4f &color = enabled ? COLOR_WHITE : COLOR_TEXT_DISABLED;
+                iRenderer::getInstance().drawLine(x + size * 0.2f, y + size * 0.5f, x + size * 0.43f, y + size * 0.75f, color);
+                iRenderer::getInstance().drawLine(x + size * 0.43f, y + size * 0.75f, x + size * 0.82f, y + size * 0.25f, color);
+            }
+        }
+
         if (!text.isEmpty())
         {
             float32 textwidth = _font->measureWidth(text, getFontSize());
@@ -281,6 +301,10 @@ namespace igor
             {
             case iHorizontalAlignment::Left:
                 textX += 2 * scale;
+                if (checkBox)
+                {
+                    textX += 24 * scale;
+                }
                 break;
 
             case iHorizontalAlignment::Center:
@@ -312,7 +336,7 @@ namespace igor
         }
 
         // comes last since it is semi transparent
-        if (checked)
+        if (checked && !checkBox)
         {
             iRenderer::getInstance().drawFilledRectangle(rect, COLOR_ACCENT_FILL);
             iRenderer::getInstance().drawRectangle(rect, COLOR_ACCENT);
@@ -611,12 +635,10 @@ namespace igor
     {
         const auto rect = widget->getActualRect();
         const auto state = widget->getState();
-        const auto &text = widget->getText();
-        const auto textwidth = _font->measureWidth(text, getFontSize());
+        const auto text = widget->getDisplayText();
         const auto enabled = widget->isEnabled();
-        const auto hTextAlign = widget->getHorizontalTextAlignment();
         const auto vTextAlign = widget->getVerticalTextAlignment();
-        const auto cursorPos = widget->getCursorPosPix();
+        const auto cursorPos = widget->getDisplayPosition(widget->getCursorPos());
         const auto keyboardFocus = widget->hasKeyboardFocus();
 
         // force draw call before changing the stencil settings
@@ -633,20 +655,7 @@ namespace igor
         int32 relativeTextPosX = 0;
         int32 relatoveTextPosY = 0;
 
-        switch (hTextAlign)
-        {
-        case iHorizontalAlignment::Left:
-            relativeTextPosX += 2;
-            break;
-
-        case iHorizontalAlignment::Right:
-            relativeTextPosX += rect._width - 2 - static_cast<int32>(textwidth);
-            break;
-
-        case iHorizontalAlignment::Center:
-            relativeTextPosX += static_cast<int32>((static_cast<float32>(rect._width) - textwidth) * 0.5f);
-            break;
-        };
+        relativeTextPosX = widget->getTextOffset();
 
         switch (vTextAlign)
         {
@@ -669,22 +678,11 @@ namespace igor
         iRenderer::getInstance().setStencilMask(0xff);
         iRenderer::getInstance().setStencilFunction(iStencilFunction::Equal, 1, 0xff);
 
-        if (keyboardFocus)
+        if (keyboardFocus && widget->hasSelection())
         {
-            int scrollOffset = 0;
-
-            if (relativeTextPosX + cursorPos > rect._width)
-            {
-                scrollOffset = rect._width - (relativeTextPosX + cursorPos) - 5;
-            }
-            else if (relativeTextPosX + cursorPos < 0)
-            {
-                scrollOffset = 5 - relativeTextPosX;
-            }
-
-            relativeTextPosX += scrollOffset;
-
-            iRenderer::getInstance().drawFilledRectangle(rect._x + relativeTextPosX + cursorPos, rect._y + relatoveTextPosY, 2.0f, getFontSize(), COLOR_ACCENT);
+            const float32 selectionStart = widget->getDisplayPosition(widget->getSelectionStart());
+            const float32 selectionEnd = widget->getDisplayPosition(widget->getSelectionEnd());
+            iRenderer::getInstance().drawFilledRectangle(rect._x + relativeTextPosX + selectionStart, rect._y + relatoveTextPosY, selectionEnd - selectionStart, getFontSize(), enabled ? COLOR_ACCENT_FILL : COLOR_BUTTON_DISABLED);
         }
 
         // render text
@@ -693,6 +691,11 @@ namespace igor
         iRenderer::getInstance().setFontLineHeight(_fontLineHeight);
 
         iRenderer::getInstance().drawString(rect._x + relativeTextPosX, rect._y + relatoveTextPosY, text, enabled ? COLOR_TEXT : COLOR_TEXT_DISABLED);
+
+        if (keyboardFocus)
+        {
+            iRenderer::getInstance().drawFilledRectangle(rect._x + relativeTextPosX + cursorPos, rect._y + relatoveTextPosY, 2.0f, getFontSize(), COLOR_ACCENT);
+        }
 
         // force draw call before changing the stencil settings
         iRenderer::getInstance().flush();
@@ -757,6 +760,34 @@ namespace igor
         iaString text = widget->getSelectedValue();
         const iaRectanglef textRect(rect._x + static_cast<int32>((static_cast<float32>(rect._height) - getFontSize()) * 0.5f),
                                     rect._y + static_cast<int32>((static_cast<float32>(rect._height) - getFontSize()) * 0.5f) + 1, 0, 0);
+        if (widget->isElidingText() && _font != nullptr)
+        {
+            const float32 available = buttonRect._x - textRect._x - 2.0f * iWidget::getScale();
+            if (_font->measureWidth(text, getFontSize()) > available)
+            {
+                const iaString full = text;
+                const iaString ellipsis("...");
+                text = iaString();
+                if (_font->measureWidth(ellipsis, getFontSize()) <= available)
+                {
+                    int32 low = 0;
+                    int32 high = static_cast<int32>(full.getLength()) - 1;
+                    while (low < high)
+                    {
+                        const int32 mid = (low + high + 1) / 2;
+                        if (_font->measureWidth(full.getSubString(0, mid) + ellipsis, getFontSize()) <= available)
+                        {
+                            low = mid;
+                        }
+                        else
+                        {
+                            high = mid - 1;
+                        }
+                    }
+                    text = full.getSubString(0, low) + ellipsis;
+                }
+            }
+        }
         drawText(textRect, text, 0);
 
         DRAW_DEBUG_OUTPUT(rect, widget->getID(), state);

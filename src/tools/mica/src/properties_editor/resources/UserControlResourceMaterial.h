@@ -58,6 +58,10 @@ public:
     void onUpdateResource() override;
 
 private:
+    /*! preview sphere with the edited material
+     */
+    iWidgetMaterialPreview *_preview = nullptr;
+
     /*! diffuse color chooser
      */
     iUserControlColor *_diffuseColorChooser = nullptr;

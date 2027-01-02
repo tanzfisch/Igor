@@ -33,7 +33,7 @@ namespace igor
         iWidgetBoxLayoutPtr layout = new iWidgetBoxLayout(iWidgetBoxLayoutType::Horizontal, this);
         iWidgetBoxLayoutPtr labelLayout = new iWidgetBoxLayout(iWidgetBoxLayoutType::Vertical, layout);
 
-        _picture = new iWidgetPicture(layout);
+        _picture = new iWidgetMaterialPreview(layout);
 
         _labelID = new iWidgetLabel(labelLayout);
         _labelID->setHorizontalAlignment(iHorizontalAlignment::Left);
@@ -52,6 +52,7 @@ namespace igor
     void iUserControlMaterial::setID(iResourceID materialID)
     {
         _materialID = materialID;
+        _picture->setPreviewMaterialID(materialID);
 
         if (!_materialID.isValid())
         {

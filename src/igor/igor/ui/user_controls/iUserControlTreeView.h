@@ -32,6 +32,7 @@
 #include <igor/ui/user_controls/iUserControl.h>
 
 #include <igor/data/iItemData.h>
+#include <igor/data/iMimeData.h>
 #include <igor/resources/texture/iTexture.h>
 #include <igor/ui/layouts/iWidgetBoxLayout.h>
 #include <igor/ui/widgets/iWidgetButton.h>
@@ -116,9 +117,24 @@ namespace igor
          */
         iClickTreeViewEvent &getClickEvent();
 
+        /*! enables dragging of item rows
+
+        only the item itself can be dragged, not the expansion toggles or trailing columns.
+        Dragging does not change the selection.
+        \param provider called when dragging starts; fills the mime data and returns true if the item can be dragged.
+        An empty provider disables dragging.
+        */
+        void setDragProvider(const std::function<bool(iItemPtr, iMimeData &)> &provider);
+
         /*! \returns context menu event
          */
         iContextMenuTreeViewEvent &getContextMenuTreeViewEvent();
+
+        /*! \returns the visible item at the given window position or nullptr if there is none
+
+        \param position position in window coordinates
+         */
+        iItemPtr getItemAt(const iaVector2f &position) const;
 
         /*! adds an optional column at the end of every row
 
@@ -365,6 +381,14 @@ namespace igor
          */
         iTexturePtr _collapseIcon;
 
+        /*! provides the mime data for dragging an item
+         */
+        std::function<bool(iItemPtr, iMimeData &)> _dragProvider;
+
+        /*! item pressed at the beginning of a possible drag
+         */
+        iItemPath _dragPressedPath;
+
         /*! trailing columns, none by default
          */
         std::vector<TrailingColumn> _columns;
@@ -398,6 +422,18 @@ namespace igor
         \param source the widget that was clicked
         */
         void onClick(const iWidgetPtr source);
+
+        /*! remembers the item under a pressed item button
+
+        \param source the pressed item button
+        */
+        void onItemPressed(const iWidgetPtr source);
+
+        /*! starts dragging the pressed item
+
+        \param source the item button
+        */
+        void onItemDrag(const iWidgetPtr source);
 
         /*! handle double click events from our buttons to toggle expand/collapse
 

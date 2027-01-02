@@ -30,6 +30,8 @@
 #define ASSET_BROWSER_H
 
 #include <igor/igor.h>
+
+#include "AssetBrowserFolderDialog.h"
 using namespace igor;
 
 IGOR_EVENT_DEFINITION(ResourceSelectionChanged, const iResourceID &);
@@ -68,6 +70,18 @@ private:
      */
     iUserControlTreeViewPtr _treeView = nullptr;
 
+    /*! separate tree view for built-in engine assets
+     */
+    iUserControlTreeViewPtr _engineTreeView = nullptr;
+
+    /*! engine tree view data
+     */
+    std::unique_ptr<iItemData> _engineItemData;
+
+    /*! true if the grid shows content of the engine tree
+     */
+    bool _showingEngineAssets = false;
+
     /*! grid view
      */
     iWidgetFixedGridLayoutPtr _gridView = nullptr;
@@ -75,6 +89,22 @@ private:
     /*! button to toggle content mode
      */
     iWidgetButtonPtr _showFilesButton = nullptr;
+
+    /*! button to show assets as a grid
+     */
+    iWidgetButtonPtr _gridViewButton = nullptr;
+
+    /*! button to show assets as a list
+     */
+    iWidgetButtonPtr _listViewButton = nullptr;
+
+    /*! true if assets are shown as a list
+     */
+    bool _listView = false;
+
+    /*! true if the content contains model mesh references
+     */
+    bool _hasReferencePaths = false;
 
     /*! tree view data
      */
@@ -104,6 +134,26 @@ private:
      */
     iDialogMenu _contextMenu;
 
+    /*! dialog for creating and renaming project folders
+     */
+    AssetBrowserFolderDialog _folderDialog;
+
+    /*! confirmation dialog for deleting a project folder
+     */
+    iDialogMessageBox _deleteFolderDialog;
+
+    /*! dialog showing folder operation errors
+     */
+    iDialogMessageBox _folderErrorDialog;
+
+    /*! project folder targeted by the folder context menu
+     */
+    iaString _folderTarget;
+
+    /*! project that was open when the folder context menu was opened
+     */
+    iaString _folderProject;
+
     /*! current selected path
      */
     iaString _currentPath;
@@ -130,8 +180,13 @@ private:
 
     \param dir the current directory
     \param item the item to store information to
+    \param engineAssets true if the engine data folder is updated
     */
-    void update(const iaPath &dir, iItemPtr item);
+    void update(const iaPath &dir, iItemPtr item, bool engineAssets = false);
+
+    /*! update engine tree view data
+     */
+    void onUpdateEngineFilesystem();
 
     /*! update appearance of content mode button
      */
@@ -142,6 +197,28 @@ private:
     \param source the source widget of this event
     */
     void onClickShowAssetsButton(iWidgetPtr source);
+
+    /*! switches to grid view
+
+    \param source the source widget of this event
+     */
+    void onClickGridView(iWidgetPtr source);
+
+    /*! switches to list view
+
+    \param source the source widget of this event
+     */
+    void onClickListView(iWidgetPtr source);
+
+    /*! changes the asset view and retains the current selection
+
+    \param listView true to show assets as a list
+     */
+    void setListView(bool listView);
+
+    /*! applies the current view to the layout and buttons
+     */
+    void updateViewLayout();
 
     /*! handles click in tree view
 
@@ -164,6 +241,57 @@ private:
     \param source the source widget of this event
     */
    void onSelectionChangedTree(const iWidgetPtr source);
+
+    /*! opens the context menu of a folder in the project tree
+
+    \param source the clicked tree widget
+     */
+    void onContextMenuProjectTree(const iWidgetPtr source);
+
+    /*! \returns true if the folder context menu target still belongs to the current editable project
+     */
+    bool isFolderTargetEditable() const;
+
+    /*! opens the dialog to create a subfolder
+
+    \param source the source widget
+     */
+    void onCreateFolder(iWidgetPtr source);
+
+    /*! opens the dialog to rename the target folder
+
+    \param source the source widget
+     */
+    void onRenameFolder(iWidgetPtr source);
+
+    /*! opens the confirmation dialog to delete the target folder
+
+    \param source the source widget
+     */
+    void onDeleteFolder(iWidgetPtr source);
+
+    /*! deletes the target folder if the user confirmed
+
+    \param dialog the confirmation dialog
+     */
+    void onDeleteFolderClosed(iDialogPtr dialog);
+
+    /*! kinds of project folder operations
+     */
+    enum class FolderOperation
+    {
+        Create,
+        Rename,
+        Delete
+    };
+
+    /*! refreshes the project tree after a folder operation and selects the resulting folder
+
+    \param operation the performed operation
+    \param folder the folder that was the target of the operation
+    \param result the resulting folder, or the parent after deletion
+     */
+    void refreshAfterFolderOperation(FolderOperation operation, const iaString &folder, const iaString &result);
 
     /*! handle context menu event
 

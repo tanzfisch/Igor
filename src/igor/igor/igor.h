@@ -102,6 +102,7 @@
 #include <igor/entities/components/iCameraComponent.h>
 #include <igor/entities/components/iCircleComponent.h>
 #include <igor/entities/components/iMeshRenderComponent.h>
+#include <igor/entities/iMaterialAssignment.h>
 #include <igor/entities/components/iMeshReferenceComponent.h>
 #include <igor/entities/components/iOctreeComponent.h>
 #include <igor/entities/components/iQuadtreeComponent.h>
@@ -185,6 +186,7 @@
 #include <igor/ui/widgets/iWidgetMenuBar.h>
 #include <igor/ui/widgets/iWidgetNumberChooser.h>
 #include <igor/ui/widgets/iWidgetPicture.h>
+#include <igor/ui/widgets/iWidgetMaterialPreview.h>
 #include <igor/ui/widgets/iWidgetScroll.h>
 #include <igor/ui/widgets/iWidgetSelectBox.h>
 #include <igor/ui/widgets/iWidgetSlider.h>

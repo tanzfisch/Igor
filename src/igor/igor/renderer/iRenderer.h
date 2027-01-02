@@ -564,6 +564,14 @@ namespace igor
         */
         void setLightSpecular(int32 lightnum, const iaColor3f &specular);
 
+        /*! saves light 0 and replaces it with the default light used for material previews
+         */
+        void pushPreviewLight();
+
+        /*! restores light 0 saved by pushPreviewLight
+         */
+        void popPreviewLight();
+
         /*! sets line render width
 
         \param lineWidth line render width
@@ -839,6 +847,13 @@ namespace igor
         /*! \returns active camera far clip plane distance
          */
         float32 getFarPlane() const;
+
+        /*! restores the camera clipping planes after an offscreen render
+
+        \param nearPlane near clipping plane
+        \param farPlane far clipping plane
+        */
+        void restoreClipPlanes(float32 nearPlane, float32 farPlane);
 
         /*! reads rectangular area from screen buffer
 

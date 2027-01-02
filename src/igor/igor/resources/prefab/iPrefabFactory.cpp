@@ -74,7 +74,7 @@ namespace igor
             return false;
         }
 
-        const iaString fullFilepath = iResourceManager::getInstance().resolvePath(filepath);
+        const iaString fullFilepath = iResourceManager::getInstance().resolveResourcePath(resource->getID(), filepath);
         iPrefabPtr prefab = std::dynamic_pointer_cast<iPrefab>(resource);
         return iPrefabIO::read(fullFilepath, prefab);
     }

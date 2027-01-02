@@ -10,6 +10,7 @@
 #include <igor/ui/widgets/iWidgetPicture.h>
 #include <igor/ui/widgets/iWidgetSpacer.h>
 #include <igor/ui/widgets/iWidgetButton.h>
+#include <igor/ui/widgets/iWidgetMenuCheckItem.h>
 #include <igor/ui/actions/iActionManager.h>
 
 #include <igor/data/iIntersection.h>
@@ -400,7 +401,18 @@ namespace igor
 
     void iDialogMenu::addCallback(iClickDelegate delegate, const iaString &title, const iaString &description, const iaString &iconAlias, bool enabled, const iActionContextPtr context)
     {
-        iWidgetButtonPtr button = new iWidgetButton();
+        addCallbackButton(new iWidgetButton(), delegate, title, description, iconAlias, enabled, context);
+    }
+
+    iWidgetButtonPtr iDialogMenu::addCheckableCallback(iClickDelegate delegate, const iaString &title, bool checked, const iaString &description, const iaString &iconAlias, bool enabled, const iActionContextPtr context)
+    {
+        iWidgetButtonPtr button = new iWidgetMenuCheckItem(checked);
+        addCallbackButton(button, delegate, title, description, iconAlias, enabled, context);
+        return button;
+    }
+
+    void iDialogMenu::addCallbackButton(iWidgetButtonPtr button, iClickDelegate delegate, const iaString &title, const iaString &description, const iaString &iconAlias, bool enabled, const iActionContextPtr context)
+    {
         button->setHorizontalAlignment(iHorizontalAlignment::Stretch);
         button->setMinHeight(25);
         button->setText(title);

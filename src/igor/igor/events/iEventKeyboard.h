@@ -108,9 +108,10 @@ namespace igor
         /*! init members
 
         \param window the window this event came from
-        \param key the key code used in this event
+        \param character the character
+        \param codePoint optional unicode code point for characters outside of ASCII
         */
-        iEventKeyASCII(iWindowPtr window, const char character);
+        iEventKeyASCII(iWindowPtr window, const char character, uint32 codePoint = 0);
 
         /*! \returns event kind mask
         */
@@ -124,12 +125,20 @@ namespace igor
         */
         char getChar() const;
 
+        /*! \returns the unicode code point of the character
+        */
+        uint32 getCodePoint() const;
+
         IGOR_EVENT_CLASS_TYPE(iEventKeyASCII)
 
     private:
         /*! the ascii value
         */
         char _character;
+
+        /*! the unicode code point
+        */
+        uint32 _codePoint = 0;
     };
 
 }; // namespace igor

@@ -4,6 +4,7 @@
 
 #include "Outliner.h"
 #include "WriteProtection.h"
+#include "../materials/MaterialDrop.h"
 
 Outliner::Outliner()
 {
@@ -87,6 +88,18 @@ void Outliner::onInitUI()
     _treeView->getSelectionChangedEvent().add(iSelectionChangedDelegate(this, &Outliner::onTreeViewSelectionChanged));
     _treeView->getContextMenuTreeViewEvent().add(iContextMenuTreeViewDelegate(this, &Outliner::onContextMenuTreeView));
     _treeView->setMultiSelection(true);
+    _treeView->setDragProvider([this](iItemPtr item, iMimeData &mimeData)
+        {
+            iEntityPtr entity = getItemEntity(item);
+            if (entity == nullptr ||
+                entity->getScene() == nullptr)
+            {
+                return false;
+            }
+
+            mimeData.setEntityID(entity->getID(), entity->getScene()->getID());
+            return true;
+        });
     _treeView->addTrailingColumn(
         [this](iItemPtr item, const iItemPath &path)
         {
@@ -518,6 +531,13 @@ void Outliner::onDragMove(iDrag &drag, const iaVector2f &mousePos)
         return;
     }
 
+    if (resourceType == IGOR_RESOURCE_MATERIAL &&
+        MaterialDrop::canDrop(getItemEntity(_treeView->getItemAt(mousePos)), id))
+    {
+        drag.accept();
+        return;
+    }
+
     drag.reject();
 }
 
@@ -539,6 +559,11 @@ void Outliner::onDrop(const iDrag &drag, const iaVector2f &mousePos)
         iProject::getInstance().addScene(id, name);
         refresh();
         return;
+    }
+
+    if (resourceType == IGOR_RESOURCE_MATERIAL)
+    {
+        MaterialDrop::drop(getItemEntity(_treeView->getItemAt(mousePos)), id);
     }
 }
 

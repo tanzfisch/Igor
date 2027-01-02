@@ -5,6 +5,7 @@
 			<DepthTest>On</DepthTest>
 			<DepthMask>On</DepthMask>
 			<Blend>On</Blend>
+			<CullFace>Off</CullFace>
 		</States>
 		<Program>
 			<Vertex>
@@ -48,6 +49,7 @@ in vec2 WaterUV;
 layout(location = 0) out vec4 out_color;
 
 uniform sampler2D igor_matTexture1;
+uniform sampler2D igor_matTexture2;
 uniform sampler2D igor_sceneColor;
 uniform sampler2D igor_sceneDepth;
 
@@ -57,6 +59,9 @@ uniform vec2 igor_cameraClipPlanes;
 uniform vec4 igor_waterDepthParams;
 uniform vec4 igor_waterShadingParams;
 uniform mat4 igor_waterInverseViewProjection;
+uniform vec4 igor_waterUnderwaterParams;
+uniform vec4 igor_waterTintParams;
+uniform vec3 igor_waterSkyReflectionColor;
 
 uniform vec3 igor_matAmbient;
 uniform vec3 igor_matDiffuse;
@@ -80,8 +85,68 @@ vec3 reconstructCameraRelative(vec2 uv, float depthSample)
 	return position.xyz / position.w;
 }
 
+vec2 skyBoxUV(vec3 direction)
+{
+	vec3 axes = abs(direction);
+	vec3 p = direction / max(max(axes.x, axes.y), max(axes.z, 0.0001));
+	vec2 origin;
+	vec2 local;
+	if (axes.y >= axes.x && axes.y >= axes.z)
+	{
+		local.x = p.x * 0.5 + 0.5;
+		if (p.y >= 0.0)
+		{
+			origin = vec2(0.25, 0.0);
+			local.y = 0.5 - p.z * 0.5;
+		}
+		else
+		{
+			origin = vec2(0.25, 0.6666);
+			local.y = p.z * 0.5 + 0.5;
+		}
+	}
+	else
+	{
+		origin.y = 0.3333;
+		local.y = 0.5 - p.y * 0.5;
+		if (axes.x >= axes.z)
+		{
+			if (p.x < 0.0)
+			{
+				origin.x = 0.0;
+				local.x = 0.5 - p.z * 0.5;
+			}
+			else
+			{
+				origin.x = 0.5;
+				local.x = p.z * 0.5 + 0.5;
+			}
+		}
+		else if (p.z < 0.0)
+		{
+			origin.x = 0.25;
+			local.x = p.x * 0.5 + 0.5;
+		}
+		else
+		{
+			origin.x = 0.75;
+			local.x = 0.5 - p.x * 0.5;
+		}
+	}
+
+	vec2 size = vec2(0.25, 0.3333);
+	vec2 inset = min(0.5 / vec2(textureSize(igor_matTexture2, 0)), size * 0.5);
+	return origin + clamp(local * size, inset, size - inset);
+}
+
 void main()
 {
+	bool cameraUnderwater = igor_waterUnderwaterParams.x > 0.5;
+	if (cameraUnderwater == gl_FrontFacing)
+	{
+		discard;
+	}
+
 	vec4 normalFoam = texture(igor_matTexture1, WaterUV);
 	vec3 N = normalize(normalFoam.rgb * 2.0 - 1.0);
 	float crestFoam = normalFoam.a;
@@ -133,6 +198,16 @@ void main()
 	vec3 deepColor = igor_matAmbient;
 	vec3 shallowColor = igor_matDiffuse;
 	vec3 skyReflect = igor_lightDiffuse * 0.8 + vec3(0.2, 0.35, 0.55);
+	if (igor_waterTintParams.z > 0.5)
+	{
+		vec3 reflection = reflect(-V, N);
+		reflection.y = abs(reflection.y);
+		skyReflect = textureLod(igor_matTexture2, skyBoxUV(reflection), 0.0).rgb;
+	}
+	else if (igor_waterTintParams.w > 0.5)
+	{
+		skyReflect = igor_waterSkyReflectionColor;
+	}
 
 	float colorFactor = 1.0 - exp(-effectiveDepth / colorAbsorption);
 	vec3 waterBase = mix(shallowColor, deepColor, clamp(colorFactor, 0.0, 1.0));
@@ -144,7 +219,8 @@ void main()
 	float shallowPeak = max(max(positiveShallow.r, positiveShallow.g), positiveShallow.b);
 	vec3 shallowFilter = shallowPeak > 0.0001 ? positiveShallow / shallowPeak : vec3(1.0);
 	// Color filtering acts on light travelling down to the seafloor and back, much sooner than the shallow-to-deep transition.
-	float tintAmount = 1.0 - exp(-20.0 * effectiveDepth / colorAbsorption);
+	float seafloorTintDistance = max(igor_waterTintParams.y, 0.01);
+	float tintAmount = 1.0 - exp(-effectiveDepth / seafloorTintDistance);
 	float floorLuminance = dot(underwaterColor, vec3(0.30, 0.59, 0.11));
 	vec3 filteredFloor = mix(underwaterColor, vec3(floorLuminance), tintAmount) * mix(vec3(1.0), shallowFilter, tintAmount);
 	vec3 bodyColor = mix(litWater, filteredFloor, underwaterVisibility);
@@ -166,9 +242,33 @@ void main()
 	vec3 foamColor = igor_matEmissive;
 	vec3 finalColor = mix(surfaceColor + specular, foamColor, totalFoam);
 
-	float edgeAlpha = smoothstep(0.0, 0.08, verticalDepth);
-	float finalAlpha = clamp(max(edgeAlpha, totalFoam), 0.0, 1.0);
-	out_color = vec4(finalColor, finalAlpha);
+	if (cameraUnderwater)
+	{
+		float cosIncidence = clamp(dot(-N, V), 0.0, 1.0);
+		float snellWindow = smoothstep(0.62, 0.72, cosIncidence);
+		vec3 refractedSky = texture(igor_sceneColor, screenUV).rgb;
+		vec3 reflectedWater = deepColor * (igor_lightAmbient * 0.4 + igor_lightDiffuse * 0.3);
+		vec3 underside = mix(reflectedWater, refractedSky * 0.8, snellWindow);
+
+		float fogDistance = max(igor_waterUnderwaterParams.y, 0.01);
+		float surfaceDistance = length(waterRelative);
+		float fogAmount = 1.0 - exp(-surfaceDistance / fogDistance);
+		float fogTint = 1.0 - exp(-surfaceDistance / colorAbsorption);
+		vec3 fogColor = mix(shallowColor, deepColor, clamp(fogTint, 0.0, 1.0)) * (igor_lightAmbient * 0.4 + igor_lightDiffuse * 0.6);
+		out_color = vec4(mix(underside, fogColor, fogAmount), 1.0);
+		return;
+	}
+
+	float edgeFadeDistance = igor_waterTintParams.x;
+	float edgeAlpha = 1.0;
+	if (edgeFadeDistance > 0.0)
+	{
+		edgeAlpha = smoothstep(0.0, edgeFadeDistance, verticalDepth);
+	}
+
+	// Fade all surface effects, including crest foam, out toward the original seafloor at the waterline.
+	vec3 waterlineColor = texture(igor_sceneColor, screenUV).rgb;
+	out_color = vec4(mix(waterlineColor, finalColor, edgeAlpha), 1.0);
 }
 ]]>
 			</Fragment>

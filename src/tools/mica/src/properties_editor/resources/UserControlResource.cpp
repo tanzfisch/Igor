@@ -106,8 +106,46 @@ void UserControlResource::onUpdateResource()
 {
 }
 
+void UserControlResource::updateWriteProtection()
+{
+    if (!iResourceManager::getInstance().isEngineResource(_resourceID))
+    {
+        return;
+    }
+
+    _textAlias->setEnabled(false);
+    _textAlias->setWriteProtected(true);
+
+    auto protection = new iWidgetBoxLayout(iWidgetBoxLayoutType::Horizontal, _layout);
+    protection->setHorizontalAlignment(iHorizontalAlignment::Stretch);
+    auto lock = new iWidgetPicture(protection);
+    lock->setMinSize(20, 20);
+    lock->setMaxSize(20, 20);
+    lock->setTexture("igor_icon_write_protected");
+    auto label = new iWidgetLabel(protection);
+    label->setText("Write protected");
+    label->setTooltip("Built-in engine assets are read-only.");
+
+    const iaString type = iResourceManager::getInstance().getType(_resourceID);
+    if (type == IGOR_RESOURCE_MATERIAL ||
+        type == IGOR_RESOURCE_SHADER ||
+        type == IGOR_RESOURCE_SPRITE)
+    {
+        const auto &children = _layout->getChildren();
+        for (size_t i = 4; i + 1 < children.size(); ++i)
+        {
+            children[i]->setEnabled(false);
+        }
+    }
+}
+
 void UserControlResource::onAliasChanged(const iWidgetPtr source)
 {
+    if (iResourceManager::getInstance().isEngineResource(_resourceID))
+    {
+        return;
+    }
+
     iResourceManager::getInstance().setAlias(getResourceID(), _textAlias->getText());
     // TODO #400 iResourceManager::getInstance().saveResourceDictionary();
 }

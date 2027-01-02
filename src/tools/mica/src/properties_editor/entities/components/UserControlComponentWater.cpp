@@ -167,6 +167,30 @@ void UserControlComponentWater::onInit()
     _fresnelPower->setTooltip(fresnelPowerTip);
     _fresnelPower->setHorizontalAlignment(iHorizontalAlignment::Stretch);
     _fresnelPower->getChangeEvent().add(iChangeDelegate(this, &UserControlComponentWater::onValueChanged));
+
+    const iaString edgeFadeDistanceTip("Vertical water depth in meters over which the water fades in from the seafloor (0 disables the edge fade).");
+    _edgeFadeDistance = new iWidgetLineTextEdit(addRow("Edge Fade", edgeFadeDistanceTip));
+    _edgeFadeDistance->setTooltip(edgeFadeDistanceTip);
+    _edgeFadeDistance->setHorizontalAlignment(iHorizontalAlignment::Stretch);
+    _edgeFadeDistance->getChangeEvent().add(iChangeDelegate(this, &UserControlComponentWater::onValueChanged));
+
+    const iaString seafloorTintDistanceTip("Water depth in meters over which the seafloor takes on the shallow water color, independent of Color Depth.");
+    _seafloorTintDistance = new iWidgetLineTextEdit(addRow("Seafloor Tint", seafloorTintDistanceTip));
+    _seafloorTintDistance->setTooltip(seafloorTintDistanceTip);
+    _seafloorTintDistance->setHorizontalAlignment(iHorizontalAlignment::Stretch);
+    _seafloorTintDistance->getChangeEvent().add(iChangeDelegate(this, &UserControlComponentWater::onValueChanged));
+
+    const iaString skyReflectionColorTip("Sky color reflected by the water when there is no active skybox. An active skybox texture is reflected instead. Until changed, the default reflection depends on the light.");
+    _skyReflectionColor = new iUserControlColor(addRow("Sky Reflection", skyReflectionColorTip));
+    _skyReflectionColor->setTooltip(skyReflectionColorTip);
+    _skyReflectionColor->setHorizontalAlignment(iHorizontalAlignment::Stretch);
+    _skyReflectionColor->getChangeEvent().add(iChangeDelegate(this, &UserControlComponentWater::onValueChanged));
+
+    const iaString underwaterFogDistanceTip("Distance in meters at which underwater fog hides most of the scene when the camera is below the water surface.");
+    _underwaterFogDistance = new iWidgetLineTextEdit(addRow("Underwater Fog", underwaterFogDistanceTip));
+    _underwaterFogDistance->setTooltip(underwaterFogDistanceTip);
+    _underwaterFogDistance->setHorizontalAlignment(iHorizontalAlignment::Stretch);
+    _underwaterFogDistance->getChangeEvent().add(iChangeDelegate(this, &UserControlComponentWater::onValueChanged));
 }
 
 void UserControlComponentWater::onValueChanged(iWidgetPtr source)
@@ -212,6 +236,10 @@ void UserControlComponentWater::onUpdateUI()
     _depthVerticalBlend->setText(iaString::toString(comp->getDepthVerticalBlend(), 2));
     _fresnelBias->setText(iaString::toString(comp->getFresnelBias(), 2));
     _fresnelPower->setText(iaString::toString(comp->getFresnelPower(), 2));
+    _underwaterFogDistance->setText(iaString::toString(comp->getUnderwaterFogDistance(), 2));
+    _edgeFadeDistance->setText(iaString::toString(comp->getEdgeFadeDistance(), 3));
+    _seafloorTintDistance->setText(iaString::toString(comp->getSeafloorTintDistance(), 2));
+    _skyReflectionColor->setColor(comp->getSkyReflectionColor());
     _ignoreUpdate = false;
 }
 
@@ -256,6 +284,21 @@ void UserControlComponentWater::onUpdateComponent()
     comp->setDepthVerticalBlend(std::clamp(iaString::toFloat(_depthVerticalBlend->getText()), 0.0, 1.0));
     comp->setFresnelBias(std::clamp(iaString::toFloat(_fresnelBias->getText()), 0.0, 1.0));
     comp->setFresnelPower(std::max(0.01, iaString::toFloat(_fresnelPower->getText())));
+    comp->setUnderwaterFogDistance(std::max(0.01, iaString::toFloat(_underwaterFogDistance->getText())));
+    if (!(_edgeFadeDistance->getText() == iaString::toString(comp->getEdgeFadeDistance(), 3)))
+    {
+        comp->setEdgeFadeDistance(std::max(0.0, iaString::toFloat(_edgeFadeDistance->getText())));
+    }
+    if (!(_seafloorTintDistance->getText() == iaString::toString(comp->getSeafloorTintDistance(), 2)))
+    {
+        comp->setSeafloorTintDistance(std::max(0.01, iaString::toFloat(_seafloorTintDistance->getText())));
+    }
+    const iaColor4f skyReflection = _skyReflectionColor->getColor();
+    const iaColor3f skyReflectionColor(skyReflection._r, skyReflection._g, skyReflection._b);
+    if (skyReflectionColor != comp->getSkyReflectionColor())
+    {
+        comp->setSkyReflectionColor(skyReflectionColor);
+    }
 }
 
 void UserControlComponentWater::onDestroyComponent(iEntityPtr entity)

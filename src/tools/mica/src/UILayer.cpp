@@ -64,6 +64,11 @@ void UILayer::onInit()
     rootSplitter->addWidget(_outliner);
     rootSplitter->addWidget(splitter0);
 
+    _materialsPanel = new MaterialsPanel();
+    _materialsPanel->setDockAnchor(_outliner);
+    _materialsPanel->getResourceSelectionChangedEvent().add(ResourceSelectionChangedDelegate(_propertiesDialog, &PropertiesEditor::setSelectionResource));
+    _mainDialog->getToggleMaterialsEvent().add(ToggleMaterialsDelegate(this, &UILayer::onToggleMaterials));
+
     splitter0->setOrientation(iSplitterOrientation::Vertical);
     splitter0->setRatio(0.8f);
     splitter0->addWidget(splitter1);
@@ -79,6 +84,16 @@ void UILayer::onInit()
     _propertiesDialog->setStickySize();
     _assetBrowser->setStickySize();
 
+    _mainDialog->getSyncMaterialsEvent().add(SyncMaterialsDelegate(this, &UILayer::onSyncMaterials));
+
+    if (iConfig::isInstantiated() &&
+        iConfig::getInstance().hasValue("mica.materialsPanel.open") &&
+        iConfig::getInstance().getValue("mica.materialsPanel.open") == "true")
+    {
+        _materialsPanel->showPanel();
+    }
+
+    onSyncMaterials();
 }
 
 void UILayer::onDeinit()
@@ -86,6 +101,10 @@ void UILayer::onDeinit()
     // TODO unique pointers
     delete _propertiesDialog;
     _propertiesDialog = nullptr;
+
+    _materialsPanel->saveLayout();
+    delete _materialsPanel;
+    _materialsPanel = nullptr;
 
     delete _assetBrowser;
     _assetBrowser = nullptr;
@@ -363,8 +382,31 @@ bool UILayer::onExitRequest()
     return !askUnsavedChanges(PendingAction::Quit);
 }
 
+void UILayer::onToggleMaterials()
+{
+    if (_materialsPanel->isVisible())
+    {
+        _materialsPanel->close();
+    }
+    else
+    {
+        _materialsPanel->showPanel();
+    }
+
+    onSyncMaterials();
+}
+
+void UILayer::onSyncMaterials()
+{
+    if (_materialsPanel != nullptr)
+    {
+        _mainDialog->setMaterialsPanelOpen(_materialsPanel->isVisible());
+    }
+}
+
 void UILayer::updateWindowTitle()
 {
+    onSyncMaterials();
     iaString title = "Mica";
     if (iProject::getInstance().isLoaded())
     {

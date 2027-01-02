@@ -3,6 +3,7 @@
 // see copyright notice in corresponding header file
 
 #include <igor/ui/iWidgetManager.h>
+#include <igor/resources/shader/iShaderUtils.h>
 
 #include <igor/renderer/iRenderer.h>
 #include <igor/ui/dialogs/iDialog.h>
@@ -381,6 +382,7 @@ namespace igor
 
     void iWidgetManager::draw()
     {
+        iShaderUtils::beginPreviewFrame();
         con_assert(_currentTheme != nullptr, "no theme defined");
         iWidget::s_scale = getSystemScale();
 

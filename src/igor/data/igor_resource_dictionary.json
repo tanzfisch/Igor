@@ -552,6 +552,12 @@
         "source": "shaders/ocean_water.shader"
     },
     {
+        "alias": "igor_shader_material_underwater_fog",
+        "id": "af26-9cef-fb5d-1df5",
+        "internal": true,
+        "source": "shaders/underwater_fog.shader"
+    },
+    {
         "alias": "igor_icon_add_light",
         "id": "af93-65f7-59d0-c4c6",
         "internal": true,

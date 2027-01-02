@@ -71,7 +71,7 @@ namespace igor
         {
             filepath = resource->getSource();
         }
-        const iaString fullFilepath = iResourceManager::getInstance().resolvePath(filepath);
+        const iaString fullFilepath = iResourceManager::getInstance().resolveResourcePath(resource->getID(), filepath);
         return load(fullFilepath, animation);
     }
 

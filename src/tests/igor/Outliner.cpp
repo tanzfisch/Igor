@@ -760,3 +760,481 @@ IAUX_TEST(OutlinerTests, ContextMenuBesideEntityRowUsesThatEntity)
         createEmptyEntityFromMenu(fixture, fixture._parent);
     }
 }
+#include <algorithm>
+
+#include "../../tools/mica/src/properties_editor/entities/components/UserControlComponentParticleSystem.h"
+#include "../../tools/mica/src/properties_editor/entities/components/UserControlEmitterSelection.h"
+#include <igor/events/iEventMouse.h>
+#include <igor/ui/dialogs/iDialogDropDownMenu.h>
+#include <igor/ui/layouts/iWidgetGridLayout.h>
+#include <igor/ui/theme/iWidgetDefaultTheme.h>
+
+namespace
+{
+    struct EmitterTestMouseMove
+    {
+        typedef void (iWidget::*type)(const iEventMouseMove &);
+        friend type getOutlinerTestAccess(EmitterTestMouseMove);
+    };
+    struct EmitterTestMouseDown
+    {
+        typedef bool (iWidget::*type)(const iEventMouseKeyDown &);
+        friend type getOutlinerTestAccess(EmitterTestMouseDown);
+    };
+    struct EmitterTestMouseUp
+    {
+        typedef bool (iWidget::*type)(const iEventMouseKeyUp &);
+        friend type getOutlinerTestAccess(EmitterTestMouseUp);
+    };
+    struct EmitterTestItemPressed
+    {
+        typedef void (iUserControlTreeView::*type)(const iWidgetPtr);
+        friend type getOutlinerTestAccess(EmitterTestItemPressed);
+    };
+    struct EmitterTestItemDrag
+    {
+        typedef void (iUserControlTreeView::*type)(const iWidgetPtr);
+        friend type getOutlinerTestAccess(EmitterTestItemDrag);
+    };
+    template struct OutlinerTestAccess<EmitterTestMouseMove, &iWidget::onMouseMove>;
+    template struct OutlinerTestAccess<EmitterTestMouseDown, &iWidget::onMouseKeyDown>;
+    template struct OutlinerTestAccess<EmitterTestMouseUp, &iWidget::onMouseKeyUp>;
+    template struct OutlinerTestAccess<EmitterTestItemPressed, &iUserControlTreeView::onItemPressed>;
+    template struct OutlinerTestAccess<EmitterTestItemDrag, &iUserControlTreeView::onItemDrag>;
+
+    struct EmitterTestEndDrag
+    {
+        typedef void (iWidgetManager::*type)();
+        friend type getOutlinerTestAccess(EmitterTestEndDrag);
+    };
+    struct EmitterTestContent
+    {
+        typedef void (iWidgetManager::*type)(iWidgetPtr);
+        friend type getOutlinerTestAccess(EmitterTestContent);
+    };
+    struct EmitterTestAlign
+    {
+        typedef void (iWidgetManager::*type)(iWidgetPtr, int32, int32, int32, int32);
+        friend type getOutlinerTestAccess(EmitterTestAlign);
+    };
+    template struct OutlinerTestAccess<EmitterTestEndDrag, &iWidgetManager::endDrag>;
+    template struct OutlinerTestAccess<EmitterTestContent, &iWidgetManager::traverseContentSize>;
+    template struct OutlinerTestAccess<EmitterTestAlign, &iWidgetManager::traverseAlignment>;
+
+    void emitterTestEndDrag()
+    {
+        (iWidgetManager::getInstance().*getOutlinerTestAccess(EmitterTestEndDrag()))();
+    }
+
+    void emitterTestLayout(iWidgetPtr widget, int32 x, int32 y, int32 width, int32 height)
+    {
+        auto &manager = iWidgetManager::getInstance();
+        (manager.*getOutlinerTestAccess(EmitterTestContent()))(widget);
+        (manager.*getOutlinerTestAccess(EmitterTestAlign()))(widget, x, y, width, height);
+    }
+
+    iaVector2f emitterTestCenter(iWidgetPtr widget)
+    {
+        return iaVector2f(widget->getActualPosX() + widget->getActualWidth() * 0.5f,
+                          widget->getActualPosY() + widget->getActualHeight() * 0.5f);
+    }
+
+    void emitterTestMove(iWidgetPtr root, const iaVector2f &position)
+    {
+        iEventMouseMove move(nullptr, position, position);
+        (root->*getOutlinerTestAccess(EmitterTestMouseMove()))(move);
+        (root->*getOutlinerTestAccess(EmitterTestMouseMove()))(move);
+    }
+
+    void emitterTestClick(iWidgetPtr root, const iaVector2f &position)
+    {
+        emitterTestMove(root, position);
+        iEventMouseKeyDown down(nullptr, iKeyCode::MouseLeft, position);
+        (root->*getOutlinerTestAccess(EmitterTestMouseDown()))(down);
+        iEventMouseKeyUp up(nullptr, iKeyCode::MouseLeft, position);
+        (root->*getOutlinerTestAccess(EmitterTestMouseUp()))(up);
+    }
+
+    iDialogDropDownMenuPtr emitterTestDropDown()
+    {
+        std::vector<iDialogPtr> dialogs;
+        (iWidgetManager::getInstance().*getOutlinerTestAccess(OutlinerTestActiveDialogs()))(dialogs, true);
+        for (auto dialog : dialogs)
+        {
+            if (dialog->getWidgetType() == iWidgetType::iDialogDropDownMenu && dialog->isOpen())
+            {
+                return static_cast<iDialogDropDownMenuPtr>(dialog);
+            }
+        }
+        return nullptr;
+    }
+
+    struct EmitterTestFixture : public OutlinerCreateTestFixture
+    {
+        iResourceManagerLoadMode _previousLoadMode = iResourceManager::isInstantiated() ? iResourceManager::getInstance().getLoadMode() : iResourceManagerLoadMode::Synchronized;
+        iWidgetThemePtr _previousTheme;
+        iDialog *_dialog = nullptr;
+        UserControlComponentParticleSystem *_control = nullptr;
+        iEntityPtr _emitter = nullptr;
+        iEntityPtr _inactiveEmitter = nullptr;
+        iEntityPtr _particles = nullptr;
+        iParticleSystemComponent *_system = nullptr;
+
+        EmitterTestFixture(bool &ok, bool persistentScene = false)
+            : OutlinerCreateTestFixture(ok)
+        {
+            auto &manager = iWidgetManager::getInstance();
+            _previousTheme = manager.getTheme();
+            manager.setTheme(std::make_shared<iWidgetDefaultTheme>(iTexturePtr()));
+
+            if (persistentScene)
+            {
+                iProject::getInstance().unload();
+                const auto example = std::filesystem::path(__FILE__).parent_path().parent_path().parent_path().parent_path() / "examples" / "01_scripting";
+                std::filesystem::copy(example, _projectFolder, std::filesystem::copy_options::recursive | std::filesystem::copy_options::overwrite_existing);
+                iResourceManager::getInstance().setLoadMode(iResourceManagerLoadMode::Synchronized);
+                iProject::getInstance().load(iaString((_projectFolder / "project_config.project").string().c_str()), iProject::iMode::Edit);
+                _scene = iProject::getInstance().getRootScene();
+                for (auto rootChild : _scene->getRootEntity()->getChildren())
+                {
+                    auto prefab = rootChild->getComponent<iPrefabComponent>();
+                    if (prefab != nullptr)
+                    {
+                        _parent = rootChild;
+                    }
+                }
+                (_scene->*getOutlinerTestAccess(OutlinerTestFlushQueues()))();
+                _other = _scene->createEntity("other");
+                _other->setParent(_parent);
+            }
+
+            _emitter = _scene->createEntity("smoke");
+            _emitter->setParent(_parent);
+            _emitter->addComponent(new iParticleEmitterComponent());
+
+            _inactiveEmitter = _scene->createEntity("fire");
+            _inactiveEmitter->setParent(_parent);
+            _inactiveEmitter->addComponent(new iParticleEmitterComponent());
+            _inactiveEmitter->setActive(false);
+
+            _particles = _scene->createEntity("particles");
+            _particles->setParent(_parent);
+            _system = _particles->addComponent(new iParticleSystemComponent());
+            refresh();
+
+            _dialog = new iDialog();
+            _dialog->open();
+            _control = new UserControlComponentParticleSystem(_scene->getID(), _particles->getID(), _dialog);
+            _control->onInit();
+            _control->onUpdateUI();
+            frame();
+        }
+
+        ~EmitterTestFixture()
+        {
+            emitterTestEndDrag();
+            auto dropDown = emitterTestDropDown();
+            if (dropDown != nullptr)
+            {
+                dropDown->close();
+                iWidgetManager::getInstance().onUpdate();
+            }
+            _dialog->removeWidget(_control);
+            delete _control;
+            delete _dialog;
+            (iWidgetManager::getInstance().*getOutlinerTestAccess(OutlinerTestFlushDeleteQueue()))();
+            iWidgetManager::getInstance().setTheme(_previousTheme);
+            iResourceManager::getInstance().setLoadMode(_previousLoadMode);
+        }
+
+        void frame()
+        {
+            auto &manager = iWidgetManager::getInstance();
+            refresh();
+            manager.onUpdate();
+            _dialog->setPos(iaVector2f(900, 100));
+            emitterTestLayout(_dialog, 900, 100, 700, 500);
+        }
+
+        UserControlEmitterSelection *selection() const
+        {
+            return _control->getEmitterSelection();
+        }
+
+        iDialogDropDownMenuPtr openList()
+        {
+            frame();
+            emitterTestClick(_dialog, emitterTestCenter(selection()->getSelectBox()));
+            auto dropDown = emitterTestDropDown();
+            if (dropDown != nullptr)
+            {
+                for (auto child : dropDown->getChildren())
+                {
+                    for (auto entry : child->getChildren())
+                    {
+                        entry->setGrowingByContent(false);
+                        entry->setMinWidth(200);
+                        entry->setMinHeight(20);
+                    }
+                }
+                dropDown->setMinWidth(250);
+                emitterTestLayout(dropDown, 900, 600, 400, 400);
+            }
+            return dropDown;
+        }
+
+        bool pick(const iaString &label)
+        {
+            auto dropDown = openList();
+            if (dropDown == nullptr || dropDown->getChildren().empty())
+            {
+                return false;
+            }
+            for (auto entry : dropDown->getChildren().front()->getChildren())
+            {
+                if (static_cast<iWidgetLabelPtr>(entry)->getText() == label)
+                {
+                    emitterTestClick(dropDown, emitterTestCenter(entry));
+                    frame();
+                    return !dropDown->isOpen();
+                }
+            }
+            dropDown->close();
+            frame();
+            return false;
+        }
+
+        std::vector<iaString> listEntries()
+        {
+            std::vector<iaString> result;
+            auto dropDown = openList();
+            if (dropDown != nullptr)
+            {
+                if (!dropDown->getChildren().empty())
+                {
+                    for (auto entry : dropDown->getChildren().front()->getChildren())
+                    {
+                        result.push_back(static_cast<iWidgetLabelPtr>(entry)->getText());
+                    }
+                }
+                dropDown->close();
+                frame();
+            }
+            return result;
+        }
+
+        bool startOutlinerDrag(const iaString &name)
+        {
+            tree()->expandAll();
+            refresh();
+            iWidgetPtr item = findVisibleOutlinerItem(_outliner, name);
+            if (item == nullptr)
+            {
+                return false;
+            }
+            (tree()->*getOutlinerTestAccess(EmitterTestItemPressed()))(item);
+            (tree()->*getOutlinerTestAccess(EmitterTestItemDrag()))(item);
+            return iWidgetManager::getInstance().inDrag();
+        }
+
+        iDragState dropOn(iWidgetPtr target)
+        {
+            auto &manager = iWidgetManager::getInstance();
+            frame();
+            const iaVector2f position = emitterTestCenter(target);
+            emitterTestMove(_dialog, iaVector2f(-1000, -1000));
+            emitterTestMove(_dialog, position);
+            const iDragState state = manager.getDrag().getDragState();
+            iEventMouseKeyUp up(nullptr, iKeyCode::MouseLeft, position);
+            (static_cast<iWidget *>(_dialog)->*getOutlinerTestAccess(EmitterTestMouseUp()))(up);
+            emitterTestEndDrag();
+            return state;
+        }
+    };
+
+    bool containsLabel(const std::vector<iaString> &labels, const iaString &label)
+    {
+        return std::find(labels.begin(), labels.end(), label) != labels.end();
+    }
+
+    iDrag emitterTestDrag(const iEntityID &entity, const iEntitySceneID &scene)
+    {
+        iMimeData mime;
+        mime.setEntityID(entity, scene);
+        iDrag drag;
+        drag.setMimeData(mime);
+        return drag;
+    }
+}
+
+IAUX_TEST(EmitterSelectionTests, CollectsOnlyEmittersOfTheScene)
+{
+    EmitterTestFixture f(_ok);
+    iEntityScenePtr otherScene = iEntitySystemModule::getInstance().createScene("other emitter scene");
+    iEntityPtr foreign = otherScene->createEntity("foreign");
+    foreign->addComponent(new iParticleEmitterComponent());
+
+    auto emitters = ParticleEmitterSelection::collect(f._scene);
+    IAUX_EXPECT_EQUAL(emitters.size(), (size_t)2);
+    if (emitters.size() == 2)
+    {
+        IAUX_EXPECT_TRUE(emitters[0] == f._inactiveEmitter);
+        IAUX_EXPECT_TRUE(emitters[1] == f._emitter);
+    }
+    IAUX_EXPECT_TRUE(ParticleEmitterSelection::collect(nullptr).empty());
+
+    const iEntityID id = f._emitter->getID();
+    const iaString label = iaString("smoke (") + id.toString() + iaString(")");
+    IAUX_EXPECT_TRUE(ParticleEmitterSelection::getLabel(f._scene, iEntityID::getInvalid()) == "None");
+    IAUX_EXPECT_TRUE(ParticleEmitterSelection::getLabel(f._scene, id) == label);
+    IAUX_EXPECT_TRUE(ParticleEmitterSelection::getLabel(f._scene, foreign->getID()) == iaString("missing (") + foreign->getID().toString() + iaString(")"));
+
+    iEntityID parsed = iEntityID::getInvalid();
+    IAUX_EXPECT_TRUE(ParticleEmitterSelection::parse(f._scene, iaString(" \t") + id.toString() + iaString("\n"), parsed));
+    IAUX_EXPECT_TRUE(parsed == id);
+    IAUX_EXPECT_TRUE(ParticleEmitterSelection::parse(f._scene, label, parsed));
+    IAUX_EXPECT_FALSE(ParticleEmitterSelection::parse(f._scene, "not an id", parsed));
+    IAUX_EXPECT_FALSE(ParticleEmitterSelection::parse(f._scene, f._other->getID().toString(), parsed));
+    IAUX_EXPECT_FALSE(ParticleEmitterSelection::parse(f._scene, foreign->getID().toString(), parsed));
+    IAUX_EXPECT_TRUE(parsed == id);
+
+    iEntitySystemModule::getInstance().destroyScene(otherScene);
+}
+
+IAUX_TEST(EmitterSelectionTests, SelectingAndPastingMarkProjectModified)
+{
+    EmitterTestFixture f(_ok, true);
+    auto selection = f.selection();
+    IAUX_EXPECT_TRUE(selection != nullptr);
+    if (selection == nullptr)
+    {
+        return;
+    }
+
+    iProject::getInstance().save();
+    IAUX_EXPECT_FALSE(iProject::getInstance().isModified());
+    IAUX_EXPECT_TRUE(selection->getSelectBox()->getSelectedValue() == "None");
+
+    const iaString smoke = ParticleEmitterSelection::getLabel(f._scene, f._emitter->getID());
+    IAUX_EXPECT_TRUE(f.pick(smoke));
+    IAUX_EXPECT_TRUE(f._system->getEmitter() == f._emitter->getID());
+    IAUX_EXPECT_TRUE(selection->getSelectBox()->getSelectedValue() == smoke);
+    IAUX_EXPECT_TRUE(iProject::getInstance().isModified());
+
+    iProject::getInstance().save();
+    IAUX_EXPECT_FALSE(iProject::getInstance().isModified());
+
+    IAUX_EXPECT_FALSE(selection->pasteEmitter("invalid"));
+    IAUX_EXPECT_FALSE(selection->pasteEmitter(f._other->getID().toString()));
+    IAUX_EXPECT_TRUE(f._system->getEmitter() == f._emitter->getID());
+    IAUX_EXPECT_FALSE(iProject::getInstance().isModified());
+
+    IAUX_EXPECT_TRUE(selection->pasteEmitter(f._inactiveEmitter->getID().toString()));
+    IAUX_EXPECT_TRUE(f._system->getEmitter() == f._inactiveEmitter->getID());
+    IAUX_EXPECT_TRUE(iProject::getInstance().isModified());
+
+    IAUX_EXPECT_TRUE(f.pick("None"));
+    IAUX_EXPECT_FALSE(f._system->getEmitter().isValid());
+
+    iEntityPtr entity = f._particles;
+    f._control->setEnabled(false);
+    IAUX_EXPECT_FALSE(selection->pasteEmitter(f._emitter->getID().toString()));
+    selection->dropDrag(emitterTestDrag(f._emitter->getID(), f._scene->getID()));
+    IAUX_EXPECT_FALSE(entity->getComponent<iParticleSystemComponent>()->getEmitter().isValid());
+    f._control->setEnabled(true);
+}
+
+IAUX_TEST(EmitterSelectionTests, ListRefreshesAndKeepsMissingEmitter)
+{
+    EmitterTestFixture f(_ok);
+    auto selection = f.selection();
+    const iEntityID smokeID = f._emitter->getID();
+
+    auto entries = f.listEntries();
+    IAUX_EXPECT_EQUAL(entries.size(), (size_t)3);
+    if (!entries.empty())
+    {
+        IAUX_EXPECT_TRUE(entries[0] == "None");
+    }
+
+    f._other->addComponent(new iParticleEmitterComponent());
+    f._emitter->setName("renamed");
+    IAUX_EXPECT_TRUE(selection->pasteEmitter(smokeID.toString()));
+
+    entries = f.listEntries();
+    IAUX_EXPECT_EQUAL(entries.size(), (size_t)4);
+    IAUX_EXPECT_TRUE(containsLabel(entries, iaString("renamed (") + smokeID.toString() + iaString(")")));
+    IAUX_EXPECT_TRUE(containsLabel(entries, ParticleEmitterSelection::getLabel(f._scene, f._other->getID())));
+
+    f._emitter->destroyComponent<iParticleEmitterComponent>();
+    f.frame();
+    const iaString missing = iaString("missing (") + smokeID.toString() + iaString(")");
+    IAUX_EXPECT_TRUE(selection->getSelectBox()->getSelectedValue() == missing);
+    IAUX_EXPECT_TRUE(f._system->getEmitter() == smokeID);
+
+    f._control->onUpdateUI();
+    f._control->onUpdateComponent();
+    entries = f.listEntries();
+    IAUX_EXPECT_TRUE(containsLabel(entries, missing));
+    IAUX_EXPECT_TRUE(f._system->getEmitter() == smokeID);
+    IAUX_EXPECT_TRUE(selection->getSelectBox()->getSelectedValue() == missing);
+
+    f._other->destroyComponent<iParticleEmitterComponent>();
+    f._scene->destroyEntity(f._inactiveEmitter);
+    f.frame();
+    entries = f.listEntries();
+    IAUX_EXPECT_EQUAL(entries.size(), (size_t)2);
+
+    f._emitter->addComponent(new iParticleEmitterComponent());
+    f.frame();
+    IAUX_EXPECT_TRUE(selection->getSelectBox()->getSelectedValue() == iaString("renamed (") + smokeID.toString() + iaString(")"));
+}
+
+IAUX_TEST(EmitterSelectionTests, DroppingOutlinerEntitiesAcceptsOnlyEmittersOfSameScene)
+{
+    EmitterTestFixture f(_ok);
+    auto selection = f.selection();
+    auto &manager = iWidgetManager::getInstance();
+
+    f._scene->setSelection({f._particles->getID()});
+    IAUX_EXPECT_TRUE(f.startOutlinerDrag("smoke"));
+    if (manager.inDrag())
+    {
+        const iMimeData &mime = manager.getDrag().getMimeData();
+        IAUX_EXPECT_TRUE(mime.hasEntityID());
+        IAUX_EXPECT_TRUE(mime.getEntityID() == f._emitter->getID());
+        IAUX_EXPECT_TRUE(mime.getEntitySceneID() == f._scene->getID());
+        IAUX_EXPECT_FALSE(mime.hasResourceID());
+        IAUX_EXPECT_TRUE(f.dropOn(selection->getSelectBox()) == iDragState::Accepted);
+    }
+    IAUX_EXPECT_TRUE(f._system->getEmitter() == f._emitter->getID());
+    IAUX_EXPECT_EQUAL(f._scene->getSelection().size(), (size_t)1);
+    if (f._scene->getSelection().size() == 1)
+    {
+        IAUX_EXPECT_TRUE(f._scene->getSelection()[0] == f._particles->getID());
+    }
+    IAUX_EXPECT_FALSE(selection->getSelectBox()->isDropDownOpen());
+    IAUX_EXPECT_TRUE(emitterTestDropDown() == nullptr);
+
+    IAUX_EXPECT_TRUE(f.startOutlinerDrag("other"));
+    if (manager.inDrag())
+    {
+        IAUX_EXPECT_TRUE(f.dropOn(selection->getSelectBox()) == iDragState::Rejected);
+    }
+    IAUX_EXPECT_TRUE(f._system->getEmitter() == f._emitter->getID());
+
+    iEntityScenePtr otherScene = iEntitySystemModule::getInstance().createScene("foreign drop scene");
+    iEntityPtr foreign = otherScene->createEntity("foreign");
+    foreign->addComponent(new iParticleEmitterComponent());
+    iDrag foreignDrag = emitterTestDrag(foreign->getID(), otherScene->getID());
+    selection->checkDrag(foreignDrag);
+    IAUX_EXPECT_TRUE(foreignDrag.getDragState() == iDragState::Rejected);
+    selection->dropDrag(foreignDrag);
+    IAUX_EXPECT_TRUE(f._system->getEmitter() == f._emitter->getID());
+    iEntitySystemModule::getInstance().destroyScene(otherScene);
+
+    iDrag fireDrag = emitterTestDrag(f._inactiveEmitter->getID(), f._scene->getID());
+    fireDrag.execute();
+    IAUX_EXPECT_TRUE(f.dropOn(selection->getPasteButton()) == iDragState::Accepted);
+    IAUX_EXPECT_TRUE(f._system->getEmitter() == f._inactiveEmitter->getID());
+}

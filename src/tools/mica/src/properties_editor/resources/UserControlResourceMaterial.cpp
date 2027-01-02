@@ -19,6 +19,13 @@ void UserControlResourceMaterial::onInit()
     mainLayout->setHorizontalAlignment(iHorizontalAlignment::Stretch);
     mainLayout->setVerticalAlignment(iVerticalAlignment::Top);
 
+    _preview = new iWidgetMaterialPreview(mainLayout);
+    _preview->setMinSize(256, 256);
+    _preview->setMaxSize(256, 256);
+    _preview->setHorizontalAlignment(iHorizontalAlignment::Center);
+    _preview->setVerticalAlignment(iVerticalAlignment::Top);
+    _preview->setTooltip("Preview of a sphere with this material applied.");
+
     iWidgetGroupBox *lightGroupBox = new iWidgetGroupBox(mainLayout);
     lightGroupBox->setHorizontalAlignment(iHorizontalAlignment::Stretch);
     lightGroupBox->setText("Material");
@@ -108,6 +115,11 @@ void UserControlResourceMaterial::onInit()
 
 void UserControlResourceMaterial::onUpdateResource()
 {
+    if (iResourceManager::getInstance().isEngineResource(getResourceID()))
+    {
+        return;
+    }
+
     iMaterialPtr material = iResourceManager::getInstance().getResource<iMaterial>(getResourceID());
 
     if (_ignoreUpdate ||
@@ -155,6 +167,7 @@ void UserControlResourceMaterial::onUpdateShaderUI()
 {
     _shaderMaterialChooser->blockEvents();
     iMaterialPtr material = iResourceManager::getInstance().loadResource<iMaterial>(getResourceID());
+    _preview->setPreviewMaterial(material);
     if (material->getShader() != nullptr)
     {
         _shaderMaterialChooser->setMaterial(material);
@@ -201,6 +214,11 @@ void UserControlResourceMaterial::onUpdateUI()
 
 void UserControlResourceMaterial::onUpdateMaterial(const iWidgetPtr source)
 {
+    if (iResourceManager::getInstance().isEngineResource(getResourceID()))
+    {
+        return;
+    }
+
     if (source == _sliderShininess)
     {
         _numberChooserShininess->setValue(_sliderShininess->getValue());
@@ -210,7 +228,7 @@ void UserControlResourceMaterial::onUpdateMaterial(const iWidgetPtr source)
         _sliderShininess->setValue(_numberChooserShininess->getValue());
     }
     
-    onUpdateShaderUI();
-
     onUpdateResource();
+
+    onUpdateShaderUI();
 }

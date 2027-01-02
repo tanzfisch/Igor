@@ -75,7 +75,7 @@ namespace igor
          */
         void clear();
 
-        /*! eturns ids of all resources in the dictionary
+        /*! \returns ids of all resources in the dictionary
          */
         std::vector<iResourceID> getResourceIDs() const;
 
@@ -112,11 +112,34 @@ namespace igor
         */
         const iResourceID addResource(const iaString &filename, const iaString &alias = "", bool internal = false);
 
+        /*! changes the filename of a project resource while keeping its id and alias
+
+        \param resourceID the given resource id
+        \param filename the new filename
+        */
+        void setFilename(iResourceID resourceID, const iaString &filename);
+
         /*! removes resource with given id
 
         \param resourceID the given resource id
         */
         void removeResource(iResourceID resourceID);
+
+        /*! \returns true if the resource is an internal engine resource
+
+        \param resourceID the resource id
+        */
+        bool isInternal(iResourceID resourceID) const;
+
+        /*! \returns ids of all internal engine resources
+         */
+        std::vector<iResourceID> getInternalResourceIDs() const;
+
+        /*! \returns id of the internal engine resource with the given filename
+
+        \param filename the filename relative to the engine data folder
+        */
+        iResourceID getInternalResource(const iaString &filename) const;
 
     private:
         /*! for faster access aliases and resource ids are all resource ids
@@ -132,6 +155,12 @@ namespace igor
         resource id, filename, alias
         */
         std::vector<std::tuple<iResourceID, iaString, iaString>> _data;
+
+        /*! internal engine resources, which are excluded from export
+
+        resource id, filename, alias
+        */
+        std::vector<std::tuple<iResourceID, iaString, iaString>> _internalData;
 
         /*! internal add resource implementation
 
