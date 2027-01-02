@@ -220,6 +220,8 @@ namespace igor
 
         /*! read texture coordinate attributes
 
+        The v coordinate is flipped from OBJ's bottom-up origin to top-down texture mapping.
+
         \param attributes list of attributes
         */
         bool readTexcoord(std::vector<iaString> &attributes);

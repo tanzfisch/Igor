@@ -495,7 +495,7 @@ namespace igor
 
 		iaVector2f result;
 		result[0] = (float32)iaString::toFloat(attributes[1]);
-		result[1] = (float32)iaString::toFloat(attributes[2]);
+		result[1] = 1.0f - (float32)iaString::toFloat(attributes[2]);
 		_texcoord.push_back(result);
 		return true;
 	}

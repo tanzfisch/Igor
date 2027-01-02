@@ -326,3 +326,118 @@ IAUX_TEST(ModelAndOMPF, OBJImportLoadsMaterialLibraryAndDiffuseTexture)
         IAUX_EXPECT_TRUE(plainMaterial->getShader() == iResourceManager::getInstance().loadResource<iShader>("igor_shader_material_default"));
     }
 }
+
+
+namespace
+{
+    struct OBJTestVertex
+    {
+        iaVector3f _position;
+        iaVector3f _normal;
+        iaVector2f _texCoord;
+    };
+
+    struct OBJTestMesh
+    {
+        bool _valid = false;
+        uint32 _vertexCount = 0;
+        std::vector<OBJTestVertex> _corners;
+    };
+
+    OBJTestMesh importOBJTestMesh(const std::string &name, const std::string &data, int join = -1)
+    {
+        OBJTestMesh result;
+        const std::string path = "/tmp/" + name + ".obj";
+        {
+            std::ofstream out(path);
+            out << data;
+        }
+
+        iParameters params({{IGOR_RESOURCE_PARAM_SOURCE, iaString(path.c_str())},
+                            {IGOR_RESOURCE_PARAM_TYPE, IGOR_RESOURCE_MODEL},
+                            {IGOR_RESOURCE_PARAM_GENERATE, true},
+                            {IGOR_RESOURCE_PARAM_KEEP_MESH, true},
+                            {IGOR_RESOURCE_PARAM_CACHE_MODE, iResourceCacheMode::DontCache}});
+        if (join >= 0)
+        {
+            params.setParameter(IGOR_RESOURCE_PARAM_JOIN_VERTICES, join == 1);
+        }
+
+        iModelPtr model = iResourceManager::getInstance().loadResource<iModel>(params);
+        if (model == nullptr || !model->isValid() || model->getRootEntity() == nullptr)
+        {
+            return result;
+        }
+
+        iMeshPtr mesh = nullptr;
+        for (auto child : model->getRootEntity()->getChildren())
+        {
+            auto *component = child->getComponent<iMeshRenderComponent>();
+            if (component != nullptr && !component->getMeshReferences().empty())
+            {
+                mesh = component->getMeshReferences()[0]._mesh;
+                break;
+            }
+        }
+        if (mesh == nullptr)
+        {
+            return result;
+        }
+
+        void *indexData = nullptr;
+        void *vertexData = nullptr;
+        uint32 indexDataSize = 0;
+        uint32 vertexDataSize = 0;
+        mesh->getRawData(indexData, indexDataSize, vertexData, vertexDataSize);
+        const uint32 stride = mesh->getLayout().getStride();
+        if (indexData == nullptr || vertexData == nullptr || stride != 8 * sizeof(float32))
+        {
+            return result;
+        }
+
+        const uint32 *indices = static_cast<const uint32 *>(indexData);
+        const uint8 *vertices = static_cast<const uint8 *>(vertexData);
+        for (uint32 i = 0; i < indexDataSize / sizeof(uint32); ++i)
+        {
+            float32 v[8];
+            memcpy(v, vertices + indices[i] * stride, sizeof(v));
+            result._corners.push_back({iaVector3f(v[0], v[1], v[2]), iaVector3f(v[3], v[4], v[5]), iaVector2f(v[6], v[7])});
+        }
+        result._vertexCount = mesh->getVertexCount();
+        result._valid = true;
+        return result;
+    }
+}
+
+IAUX_TEST(ModelAndOMPF, OBJImportFlipsTextureVCoordinate)
+{
+    iModelTestGuard guard;
+    const std::string data =
+        "v 0.0 0.0 0.0\n"
+        "v 1.0 0.0 0.0\n"
+        "v 0.0 1.0 0.0\n"
+        "vt 0.1 0.0\n"
+        "vt 0.8 0.25\n"
+        "vt 0.3 1.0\n"
+        "vn 0.0 0.0 1.0\n"
+        "f 1/1/1 2/2/1 3/3/1\n";
+
+    const OBJTestMesh mesh = importOBJTestMesh("igor_test_obj_flip_v", data);
+    IAUX_EXPECT_TRUE(mesh._valid);
+    if (!mesh._valid)
+    {
+        return;
+    }
+    IAUX_EXPECT_EQUAL(mesh._corners.size(), static_cast<size_t>(3));
+    if (mesh._corners.size() != 3)
+    {
+        return;
+    }
+
+    IAUX_EXPECT_NEAR(mesh._corners[0]._texCoord._x, 0.1f, 1e-6);
+    IAUX_EXPECT_NEAR(mesh._corners[0]._texCoord._y, 1.0f, 1e-6);
+    IAUX_EXPECT_NEAR(mesh._corners[1]._texCoord._x, 0.8f, 1e-6);
+    IAUX_EXPECT_NEAR(mesh._corners[1]._texCoord._y, 0.75f, 1e-6);
+    IAUX_EXPECT_NEAR(mesh._corners[2]._texCoord._x, 0.3f, 1e-6);
+    IAUX_EXPECT_NEAR(mesh._corners[2]._texCoord._y, 0.0f, 1e-6);
+}
