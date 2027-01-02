@@ -77,6 +77,7 @@ namespace igor
         _vboxLayout = new iWidgetBoxLayout(iWidgetBoxLayoutType::Vertical);
         _vboxLayout->setSpacing(0);
         _scroll->addWidget(_vboxLayout);
+        _vboxLayout->getContextMenuEvent().add(iContextMenuDelegate(this, &iUserControlTreeView::onContextMenu));
 
         _topSpacer = new TreeViewPixelSpacer();
         _rowsLayout = new iWidgetBoxLayout(iWidgetBoxLayoutType::Vertical);
@@ -86,6 +87,9 @@ namespace igor
         _vboxLayout->addWidget(_topSpacer);
         _vboxLayout->addWidget(_rowsLayout);
         _vboxLayout->addWidget(_bottomSpacer);
+        _topSpacer->getContextMenuEvent().add(iContextMenuDelegate(this, &iUserControlTreeView::onContextMenu));
+        _rowsLayout->getContextMenuEvent().add(iContextMenuDelegate(this, &iUserControlTreeView::onContextMenu));
+        _bottomSpacer->getContextMenuEvent().add(iContextMenuDelegate(this, &iUserControlTreeView::onContextMenu));
     }
 
     iClickTreeViewEvent &iUserControlTreeView::getClickEvent()
@@ -274,6 +278,7 @@ namespace igor
         {
             auto spacer = new iWidgetSpacer(0, 0);
             spacer->setHorizontalAlignment(iHorizontalAlignment::Stretch);
+            spacer->getContextMenuEvent().add(iContextMenuDelegate(this, &iUserControlTreeView::onContextMenu));
             rowWidget._layout->addWidget(spacer);
         }
 
@@ -291,6 +296,7 @@ namespace igor
             button->setMinSize(20, 0);
             button->getClickEvent().add(iClickDelegate(this, &iUserControlTreeView::onColumnClick));
             rowWidget._layout->addWidget(button);
+            button->getContextMenuEvent().add(iContextMenuDelegate(this, &iUserControlTreeView::onContextMenu));
             rowWidget._columnButtons.push_back(button);
         }
     }
@@ -398,14 +404,17 @@ namespace igor
     {
         RowWidget rowWidget;
         rowWidget._layout = new iWidgetBoxLayout(iWidgetBoxLayoutType::Horizontal);
+        rowWidget._layout->getContextMenuEvent().add(iContextMenuDelegate(this, &iUserControlTreeView::onContextMenu));
 
         rowWidget._indentSpacer = new iWidgetSpacer(0, 0);
+        rowWidget._indentSpacer->getContextMenuEvent().add(iContextMenuDelegate(this, &iUserControlTreeView::onContextMenu));
 
         rowWidget._toggleButton = new iWidgetButton();
         rowWidget._toggleButton->setBackground(iaColor4f::transparent);
         rowWidget._toggleButton->setSelectable(false);
         rowWidget._toggleButton->setMinSize(0, 0);
         rowWidget._toggleButton->getClickEvent().add(iClickDelegate(this, &iUserControlTreeView::onToggleClick));
+        rowWidget._toggleButton->getContextMenuEvent().add(iContextMenuDelegate(this, &iUserControlTreeView::onContextMenu));
 
         rowWidget._button = new iWidgetButton();
         rowWidget._button->setHorizontalAlignment(iHorizontalAlignment::Left);
@@ -646,8 +655,27 @@ namespace igor
 
     void iUserControlTreeView::onContextMenu(const iWidgetPtr source)
     {
-        _contextMenuTreeViewEvent(source);
-        onClick(source);
+        iWidgetPtr target = source;
+        for (iWidgetPtr widget = source; widget != nullptr && widget != _rowsLayout; widget = widget->getParent())
+        {
+            bool found = false;
+            for (size_t i = 0; i < _activeRowCount; ++i)
+            {
+                if (_rowPool[i]._layout == widget)
+                {
+                    target = _rowPool[i]._button;
+                    found = true;
+                    break;
+                }
+            }
+            if (found || widget == this)
+            {
+                break;
+            }
+        }
+
+        _contextMenuTreeViewEvent(target);
+        onClick(target);
     }
 
     void iUserControlTreeView::onScrollChanged(const iWidgetPtr source)
