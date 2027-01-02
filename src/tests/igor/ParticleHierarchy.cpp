@@ -358,4 +358,3 @@ IAUX_TEST(ParticleHierarchyTests, ReparentingAndEditModeUpdateChildEmitter)
     const iaVector3d expectedDescendant = (f._emitter->getTransform().getMatrix() * descendantTransform->getTransform().getMatrix())._pos;
     IAUX_EXPECT_NEAR(descendantTransform->getWorldPosition().distance(expectedDescendant), 0.0, 1e-6);
 }
-
