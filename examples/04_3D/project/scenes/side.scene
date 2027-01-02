@@ -5,6 +5,67 @@
                 "active": true,
                 "components": [
                     {
+                        "componentType": "particleEmitter",
+                        "emitterType": 1,
+                        "size": 1.0
+                    },
+                    {
+                        "componentType": "transform",
+                        "orientation": {
+                            "x": 0.0,
+                            "y": 0.0,
+                            "z": 0.0
+                        },
+                        "position": {
+                            "x": 0.0,
+                            "y": 0.0,
+                            "z": 0.0
+                        },
+                        "scale": {
+                            "x": 1.0,
+                            "y": 1.0,
+                            "z": 1.0
+                        }
+                    }
+                ],
+                "id": "6850-bdc9-053c-8003",
+                "name": "Particle Emitter",
+                "parent": "05d6-6bc1-72d8-139a"
+            },
+            {
+                "active": true,
+                "components": [
+                    {
+                        "componentType": "particleSystem",
+                        "loop": true,
+                        "maxParticleCount": 100
+                    },
+                    {
+                        "componentType": "transform",
+                        "orientation": {
+                            "x": 0.0,
+                            "y": 0.0,
+                            "z": 0.0
+                        },
+                        "position": {
+                            "x": 0.0,
+                            "y": 0.0,
+                            "z": 0.0
+                        },
+                        "scale": {
+                            "x": 1.0,
+                            "y": 1.0,
+                            "z": 1.0
+                        }
+                    }
+                ],
+                "id": "166a-ac29-29e3-508d",
+                "name": "Particle System"
+            },
+            {
+                "active": true,
+                "components": [
+                    {
                         "componentType": "meshReference",
                         "model": "9886-1236-315c-cdf1"
                     },
