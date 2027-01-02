@@ -424,7 +424,7 @@ IAUX_TEST(ParticleParameterTests, LegacyPrefabLoadsDefaults)
                              component.erase("vortexTorqueMin"); });
 
     iEntityScenePtr partial = loadParticleTestScene(iaString(path.c_str()));
-        auto partialComponent = getParticleTestComponent(partial, secondID);
+    auto partialComponent = getParticleTestComponent(partial, secondID);
     IAUX_EXPECT_TRUE(partialComponent != nullptr);
     if (partialComponent != nullptr)
     {
