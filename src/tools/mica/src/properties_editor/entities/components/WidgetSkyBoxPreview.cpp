@@ -19,8 +19,8 @@
 
 namespace
 {
-    const uint32 PREVIEW_WIDTH = 256;
-    const uint32 PREVIEW_HEIGHT = 192;
+    const uint32 PREVIEW_WIDTH = 512;
+    const uint32 PREVIEW_HEIGHT = 512;
 }
 
 WidgetSkyBoxPreview::WidgetSkyBoxPreview(const iWidgetPtr parent)
@@ -31,7 +31,6 @@ WidgetSkyBoxPreview::WidgetSkyBoxPreview(const iWidgetPtr parent)
     setMaxSize(PREVIEW_WIDTH, PREVIEW_HEIGHT);
     setHorizontalAlignment(iHorizontalAlignment::Center);
     setVerticalAlignment(iVerticalAlignment::Top);
-    setTooltip("Drag with the left mouse button to look around inside the sky box.");
 }
 
 void WidgetSkyBoxPreview::setSkyBoxTexture(iTexturePtr texture)
