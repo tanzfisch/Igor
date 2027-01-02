@@ -611,12 +611,10 @@ namespace igor
     {
         const auto rect = widget->getActualRect();
         const auto state = widget->getState();
-        const auto &text = widget->getText();
-        const auto textwidth = _font->measureWidth(text, getFontSize());
+        const auto text = widget->getDisplayText();
         const auto enabled = widget->isEnabled();
-        const auto hTextAlign = widget->getHorizontalTextAlignment();
         const auto vTextAlign = widget->getVerticalTextAlignment();
-        const auto cursorPos = widget->getCursorPosPix();
+        const auto cursorPos = widget->getDisplayPosition(widget->getCursorPos());
         const auto keyboardFocus = widget->hasKeyboardFocus();
 
         // force draw call before changing the stencil settings
@@ -633,20 +631,7 @@ namespace igor
         int32 relativeTextPosX = 0;
         int32 relatoveTextPosY = 0;
 
-        switch (hTextAlign)
-        {
-        case iHorizontalAlignment::Left:
-            relativeTextPosX += 2;
-            break;
-
-        case iHorizontalAlignment::Right:
-            relativeTextPosX += rect._width - 2 - static_cast<int32>(textwidth);
-            break;
-
-        case iHorizontalAlignment::Center:
-            relativeTextPosX += static_cast<int32>((static_cast<float32>(rect._width) - textwidth) * 0.5f);
-            break;
-        };
+        relativeTextPosX = widget->getTextOffset();
 
         switch (vTextAlign)
         {
@@ -669,22 +654,11 @@ namespace igor
         iRenderer::getInstance().setStencilMask(0xff);
         iRenderer::getInstance().setStencilFunction(iStencilFunction::Equal, 1, 0xff);
 
-        if (keyboardFocus)
+        if (keyboardFocus && widget->hasSelection())
         {
-            int scrollOffset = 0;
-
-            if (relativeTextPosX + cursorPos > rect._width)
-            {
-                scrollOffset = rect._width - (relativeTextPosX + cursorPos) - 5;
-            }
-            else if (relativeTextPosX + cursorPos < 0)
-            {
-                scrollOffset = 5 - relativeTextPosX;
-            }
-
-            relativeTextPosX += scrollOffset;
-
-            iRenderer::getInstance().drawFilledRectangle(rect._x + relativeTextPosX + cursorPos, rect._y + relatoveTextPosY, 2.0f, getFontSize(), COLOR_ACCENT);
+            const float32 selectionStart = widget->getDisplayPosition(widget->getSelectionStart());
+            const float32 selectionEnd = widget->getDisplayPosition(widget->getSelectionEnd());
+            iRenderer::getInstance().drawFilledRectangle(rect._x + relativeTextPosX + selectionStart, rect._y + relatoveTextPosY, selectionEnd - selectionStart, getFontSize(), enabled ? COLOR_ACCENT_FILL : COLOR_BUTTON_DISABLED);
         }
 
         // render text
@@ -693,6 +667,11 @@ namespace igor
         iRenderer::getInstance().setFontLineHeight(_fontLineHeight);
 
         iRenderer::getInstance().drawString(rect._x + relativeTextPosX, rect._y + relatoveTextPosY, text, enabled ? COLOR_TEXT : COLOR_TEXT_DISABLED);
+
+        if (keyboardFocus)
+        {
+            iRenderer::getInstance().drawFilledRectangle(rect._x + relativeTextPosX + cursorPos, rect._y + relatoveTextPosY, 2.0f, getFontSize(), COLOR_ACCENT);
+        }
 
         // force draw call before changing the stencil settings
         iRenderer::getInstance().flush();
