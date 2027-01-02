@@ -223,11 +223,24 @@ namespace igor
 
         /*! samples ocean surface elevation at given world XZ coordinates
 
+        accounts for the horizontal chop displacement of the rendered surface
+
         \param worldX world X coordinate
         \param worldZ world Z coordinate
         \returns wave height offset in meters
         */
         float64 sampleHeight(float64 worldX, float64 worldZ);
+
+        /*! samples displacement of the visible ocean surface at given world XZ coordinates
+
+        accounts for the horizontal chop displacement; the y component equals sampleHeight
+        at the same coordinates
+
+        \param worldX world X coordinate of the visible surface
+        \param worldZ world Z coordinate of the visible surface
+        \returns displacement offset in meters of the surface point rendered at the given coordinates
+        */
+        iaVector3d sampleDisplacement(float64 worldX, float64 worldZ);
 
         /*! updates ocean FFT and renders the camera-following disc at given water height
 

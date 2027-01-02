@@ -399,39 +399,121 @@ namespace igor
         return pixmap;
     }
 
+    namespace
+    {
+        static constexpr uint32 SURFACE_INVERSION_ITERATIONS = 4;
+
+        struct OceanSampleLocation
+        {
+            uint32 _i00;
+            uint32 _i10;
+            uint32 _i01;
+            uint32 _i11;
+            float64 _tx;
+            float64 _tz;
+        };
+
+        OceanSampleLocation getOceanSampleLocation(const iOceanParameters &parameters, float64 worldX, float64 worldZ)
+        {
+            const uint32 n = parameters._resolution;
+            const float64 L = std::max(parameters._patchSize, 1.0);
+
+            float64 u = std::fmod(worldX / L, 1.0);
+            if (u < 0.0)
+            {
+                u += 1.0;
+            }
+            float64 v = std::fmod(worldZ / L, 1.0);
+            if (v < 0.0)
+            {
+                v += 1.0;
+            }
+
+            const float64 fx = u * n;
+            const float64 fz = v * n;
+            const uint32 x0 = static_cast<uint32>(fx) % n;
+            const uint32 z0 = static_cast<uint32>(fz) % n;
+            const uint32 x1 = (x0 + 1) % n;
+            const uint32 z1 = (z0 + 1) % n;
+
+            return {z0 * n + x0, z0 * n + x1, z1 * n + x0, z1 * n + x1, fx - std::floor(fx), fz - std::floor(fz)};
+        }
+
+        float64 interpolateOceanValue(const OceanSampleLocation &location, float64 h00, float64 h10, float64 h01, float64 h11)
+        {
+            const float64 h0 = h00 + (h10 - h00) * location._tx;
+            const float64 h1 = h01 + (h11 - h01) * location._tx;
+            return h0 + (h1 - h0) * location._tz;
+        }
+    }
+
     float64 iOceanSimulation::sampleHeight(float64 worldX, float64 worldZ) const
     {
-        const uint32 n = _parameters._resolution;
-        const float64 L = std::max(_parameters._patchSize, 1.0);
+        const OceanSampleLocation location = getOceanSampleLocation(_parameters, worldX, worldZ);
+        return interpolateOceanValue(location, _displacements[location._i00]._y, _displacements[location._i10]._y, _displacements[location._i01]._y, _displacements[location._i11]._y);
+    }
 
-        float64 u = std::fmod(worldX / L, 1.0);
-        if (u < 0.0)
+    iaVector3d iOceanSimulation::sampleSurfaceDisplacement(float64 worldX, float64 worldZ) const
+    {
+        if (_parameters._choppiness == 0.0)
         {
-            u += 1.0;
-        }
-        float64 v = std::fmod(worldZ / L, 1.0);
-        if (v < 0.0)
-        {
-            v += 1.0;
+            return iaVector3d(0.0, sampleHeight(worldX, worldZ), 0.0);
         }
 
-        const float64 fx = u * n;
-        const float64 fz = v * n;
-        const uint32 x0 = static_cast<uint32>(fx) % n;
-        const uint32 z0 = static_cast<uint32>(fz) % n;
-        const uint32 x1 = (x0 + 1) % n;
-        const uint32 z1 = (z0 + 1) % n;
-        const float64 tx = fx - std::floor(fx);
-        const float64 tz = fz - std::floor(fz);
+        const float64 scale = _parameters._resolution / std::max(_parameters._patchSize, 1.0);
+        float64 x = worldX;
+        float64 z = worldZ;
 
-        const float64 h00 = _displacements[z0 * n + x0]._y;
-        const float64 h10 = _displacements[z0 * n + x1]._y;
-        const float64 h01 = _displacements[z1 * n + x0]._y;
-        const float64 h11 = _displacements[z1 * n + x1]._y;
+        // Newton inversion of p + D(p) = (worldX, worldZ), with fixed-point fallback near folded crests
+        for (uint32 i = 0; i < SURFACE_INVERSION_ITERATIONS; ++i)
+        {
+            const OceanSampleLocation location = getOceanSampleLocation(_parameters, x, z);
+            const iaVector3d &d00 = _displacements[location._i00];
+            const iaVector3d &d10 = _displacements[location._i10];
+            const iaVector3d &d01 = _displacements[location._i01];
+            const iaVector3d &d11 = _displacements[location._i11];
 
-        const float64 h0 = h00 + (h10 - h00) * tx;
-        const float64 h1 = h01 + (h11 - h01) * tx;
-        return h0 + (h1 - h0) * tz;
+            const float64 dx = interpolateOceanValue(location, d00._x, d10._x, d01._x, d11._x);
+            const float64 dz = interpolateOceanValue(location, d00._z, d10._z, d01._z, d11._z);
+
+            const float64 a = 1.0 + ((d10._x - d00._x) * (1.0 - location._tz) + (d11._x - d01._x) * location._tz) * scale;
+            const float64 b = ((d01._x - d00._x) * (1.0 - location._tx) + (d11._x - d10._x) * location._tx) * scale;
+            const float64 c = ((d10._z - d00._z) * (1.0 - location._tz) + (d11._z - d01._z) * location._tz) * scale;
+            const float64 d = 1.0 + ((d01._z - d00._z) * (1.0 - location._tx) + (d11._z - d10._z) * location._tx) * scale;
+            const float64 determinant = a * d - b * c;
+
+            if (determinant > 0.1)
+            {
+                const float64 rx = x + dx - worldX;
+                const float64 rz = z + dz - worldZ;
+                float64 stepX = (d * rx - b * rz) / determinant;
+                float64 stepZ = (a * rz - c * rx) / determinant;
+                const float64 stepLengthSquared = stepX * stepX + stepZ * stepZ;
+                const float64 maxStep = 3.0 * std::sqrt(rx * rx + rz * rz) + 0.01;
+                if (stepLengthSquared > maxStep * maxStep)
+                {
+                    const float64 factor = maxStep / std::sqrt(stepLengthSquared);
+                    stepX *= factor;
+                    stepZ *= factor;
+                }
+                x -= stepX;
+                z -= stepZ;
+            }
+            else
+            {
+                x = worldX - dx;
+                z = worldZ - dz;
+            }
+        }
+
+        const OceanSampleLocation location = getOceanSampleLocation(_parameters, x, z);
+        const iaVector3d &d00 = _displacements[location._i00];
+        const iaVector3d &d10 = _displacements[location._i10];
+        const iaVector3d &d01 = _displacements[location._i01];
+        const iaVector3d &d11 = _displacements[location._i11];
+        return iaVector3d(interpolateOceanValue(location, d00._x, d10._x, d01._x, d11._x),
+                          interpolateOceanValue(location, d00._y, d10._y, d01._y, d11._y),
+                          interpolateOceanValue(location, d00._z, d10._z, d01._z, d11._z));
     }
 
     iMeshPtr iOceanSimulation::buildRadialDiscMesh(float64 radius, uint32 rings, uint32 segments, float64 radialExponent)
