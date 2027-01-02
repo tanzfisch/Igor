@@ -74,6 +74,7 @@ Changelog                           {#changelog}
 - #529 line text edit supports maximum length, password masking, input filters and unicode typing
 - #532 added checkable menu items and used one for the materials panel in mica view menu
 - #534 fix sky box clipping by camera near and far clip planes
+- #539 mica materials panel creates new materials in the project materials subfolder
 
 0.46.0
 ------

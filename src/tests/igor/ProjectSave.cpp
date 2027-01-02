@@ -385,3 +385,66 @@ IAUX_TEST(ProjectSaveTests, EveryParticleParameterEditMarksProjectModified)
     material.reset();
     std::filesystem::remove_all(projectFolder);
 }
+
+IAUX_TEST(ProjectSaveTests, NewMaterialInMissingSubfolderIsWrittenOnSaveAndReloaded)
+{
+    createModules();
+    const std::filesystem::path projectFolder = prepareProject("igor_project_save_new_subfolder");
+    const iaString projectFile((projectFolder / "project_config.project").string().c_str());
+    const std::filesystem::path materialsFolder = projectFolder / "materials";
+
+    iResourceManager::getInstance().setLoadMode(iResourceManagerLoadMode::Synchronized);
+    auto &project = iProject::getInstance();
+    auto &resources = iResourceManager::getInstance();
+    project.load(projectFile, iProject::iMode::Edit);
+    instantiateScenes();
+    const auto before = snapshot(projectFolder);
+    IAUX_EXPECT_FALSE(std::filesystem::exists(materialsFolder));
+
+    iActionContextPtr context = std::make_shared<iFilesystemActionContext>(project.getProjectPath() + IGOR_PATHSEPARATOR + "materials");
+    iActionManager::getInstance().getAction("igor:create_material")->execute(*context);
+
+    const iResourceID id = resources.getResourceID("materials/material.mat");
+    IAUX_EXPECT_TRUE(id != iResourceID(IGOR_INVALID_ID));
+    iMaterialPtr material = std::dynamic_pointer_cast<iMaterial>(resources.getResource(id));
+    IAUX_EXPECT_TRUE(material != nullptr);
+    if (material != nullptr)
+    {
+        material->setShininess(37.0f);
+    }
+    material = nullptr;
+
+    IAUX_EXPECT_TRUE(project.isModified());
+    IAUX_EXPECT_FALSE(std::filesystem::exists(materialsFolder));
+    IAUX_EXPECT_EQUAL(changedFiles(before, snapshot(projectFolder)).size(), (size_t)0);
+    IAUX_EXPECT_TRUE(resources.getFilename(id) == iaString("materials/material.mat"));
+
+    project.save();
+
+    IAUX_EXPECT_TRUE(std::filesystem::is_directory(materialsFolder));
+    IAUX_EXPECT_TRUE(std::filesystem::is_regular_file(materialsFolder / "material.mat"));
+    IAUX_EXPECT_FALSE(std::filesystem::exists(projectFolder / "material.mat"));
+    IAUX_EXPECT_FALSE(project.isModified());
+
+    iActionManager::getInstance().getAction("igor:create_material")->execute(*context);
+    IAUX_EXPECT_TRUE(resources.getResourceID("materials/material1.mat") != iResourceID(IGOR_INVALID_ID));
+    IAUX_EXPECT_FALSE(std::filesystem::exists(materialsFolder / "material1.mat"));
+
+    project.unload();
+    project.load(projectFile, iProject::iMode::Edit);
+    instantiateScenes();
+
+    const iResourceID reloadedID = resources.getResourceID("materials/material.mat");
+    IAUX_EXPECT_TRUE(reloadedID == id);
+    iMaterialPtr reloaded = resources.loadResource<iMaterial>(reloadedID);
+    IAUX_EXPECT_TRUE(reloaded != nullptr && reloaded->isValid());
+    if (reloaded != nullptr)
+    {
+        IAUX_EXPECT_NEAR(reloaded->getShininess(), 37.0f, 1e-5);
+    }
+    IAUX_EXPECT_TRUE(resources.getResourceID("materials/material1.mat") == iResourceID(IGOR_INVALID_ID));
+    reloaded = nullptr;
+
+    project.unload();
+    std::filesystem::remove_all(projectFolder);
+}
