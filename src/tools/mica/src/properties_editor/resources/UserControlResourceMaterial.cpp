@@ -149,7 +149,6 @@ void UserControlResourceMaterial::onUpdateResource()
         material->setShader(nullptr);
     }
 
-    iResourceManager::getInstance().saveResource(getResourceID());
 }
 
 void UserControlResourceMaterial::onUpdateShaderUI()

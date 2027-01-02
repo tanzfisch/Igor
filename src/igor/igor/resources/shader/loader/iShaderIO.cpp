@@ -10,6 +10,7 @@
 #include <tinyxml.h>
 
 #include <fstream>
+#include <sstream>
 #include <iostream>
 
 namespace igor
@@ -264,19 +265,9 @@ namespace igor
         return readMaterial(materialXML, shader);
     }
 
-    bool iShaderIO::write(const iaString &filename, const iShaderPtr &shader)
+    iaString iShaderIO::serialize(const iShaderPtr &shader)
     {
-        char temp[2048];
-        filename.getData(temp, 2048);
-
-        std::wofstream file;
-        file.open(temp);
-
-        if (!file.is_open())
-        {
-            con_err("can't open to write \"" << temp << "\"");
-            return false;
-        }
+        std::wstringstream file;
 
         file << "<?xml version=\"1.0\"?>\n";
         file << "<Igor>\n";
@@ -319,6 +310,25 @@ namespace igor
 
         file << "\t</ShaderMaterial>\n";
         file << "</Igor>\n";
+
+        return iaString(file.str().c_str());
+    }
+
+    bool iShaderIO::write(const iaString &filename, const iShaderPtr &shader)
+    {
+        char temp[2048];
+        filename.getData(temp, 2048);
+
+        std::wofstream file;
+        file.open(temp);
+
+        if (!file.is_open())
+        {
+            con_err("can't open to write \"" << temp << "\"");
+            return false;
+        }
+
+        file << serialize(shader).getData();
 
         return true;
     }

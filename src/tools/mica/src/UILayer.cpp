@@ -6,6 +6,8 @@
 #include "UILayer.h"
 #include "outliner/WriteProtection.h"
 
+#include <igor/system/iApplication.h>
+
 UILayer::UILayer(iWindowPtr window, int32 zIndex)
     : iLayerWidgets(iWidgetThemePtr(new iWidgetDefaultTheme(iResourceManager::getInstance().loadResource<iTexture>("igor_font_default"))), window, "Widgets", zIndex)
 {
@@ -48,6 +50,9 @@ void UILayer::onInit()
     _mainDialog->getSaveProjectEvent().add(SaveProjectDelegate(this, &UILayer::onSaveProject));
     _mainDialog->getCloseProjectEvent().add(SaveProjectDelegate(this, &UILayer::onCloseProject));
     _mainDialog->getOpenSettingsEvent().add(SaveProjectDelegate(this, &UILayer::onOpenSettings));
+
+    iProject::getInstance().setLoadProjectRequestCallback([this](const iaString &path, iProject::iMode mode) { return onLoadProjectRequest(path, mode); });
+    iApplication::getInstance().setExitRequestCallback(std::bind(&UILayer::onExitRequest, this));
 
     // TODO load layout configuration here instead of this hack
     iWidgetSplitterPtr rootSplitter = static_cast<iWidgetSplitterPtr>(_mainDialog->getChildren()[0]->getChildren()[1]->getChildren()[0]);
@@ -104,6 +109,9 @@ void UILayer::onDeinit()
     _settings = nullptr;
 
 
+    iProject::getInstance().setLoadProjectRequestCallback(nullptr);
+    iApplication::getInstance().setExitRequestCallback(nullptr);
+
     // call base class
     iLayerWidgets::onDeinit();
 }
@@ -120,8 +128,14 @@ void UILayer::onCreateProjectDialogClosed(iDialogPtr dialog)
         return;
     }
 
-    iProject::getInstance().create(_fileDialog.getFullPath());
-    _assetBrowser->setProjectFolder(iProject::getInstance().getProjectPath());
+    _pendingPath = _fileDialog.getFullPath();
+    if (askUnsavedChanges(PendingAction::CreateProject))
+    {
+        return;
+    }
+
+    _pendingAction = PendingAction::CreateProject;
+    performPendingAction();
 }
 
 void UILayer::onLoadProject()
@@ -136,7 +150,6 @@ void UILayer::onLoadProjectDialogClosed(iDialogPtr dialog)
         return;
     }
 
-    iProject::getInstance().unload();
     iProject::getInstance().load(_fileDialog.getFullPath(), iProject::iMode::Edit);
 }
 
@@ -152,6 +165,11 @@ void UILayer::onOpenSettings()
 
 void UILayer::onCloseProject()
 {
+    if (askUnsavedChanges(PendingAction::CloseProject))
+    {
+        return;
+    }
+
     iProject::getInstance().unload();
 }
 
@@ -169,7 +187,7 @@ bool UILayer::onKeyDown(iEventKeyDown &event)
     case iKeyCode::N:
         if (iKeyboard::getInstance().keyPressed(iKeyCode::LControl))
         {
-            iProject::getInstance().unload();
+            onCloseProject();
             return true;
         }
 
@@ -259,4 +277,114 @@ bool UILayer::onKeyDown(iEventKeyDown &event)
     }
 
     return false;
+}
+
+
+bool UILayer::askUnsavedChanges(PendingAction action)
+{
+    if (!iProject::getInstance().isLoaded() ||
+        !iProject::getInstance().isModified())
+    {
+        return false;
+    }
+
+    _pendingAction = action;
+    _unsavedChangesDialog.open(iaString("The project \"") + iProject::getInstance().getName() + "\" has unsaved changes.", iMessageBoxButtons::YesNoCancel,
+                               iDialogCloseDelegate(this, &UILayer::onUnsavedChangesDialogClosed), "Save", "Discard", "Cancel");
+    return true;
+}
+
+void UILayer::performPendingAction()
+{
+    const PendingAction action = _pendingAction;
+    _pendingAction = PendingAction::None;
+
+    switch (action)
+    {
+    case PendingAction::CloseProject:
+        iProject::getInstance().unload();
+        break;
+
+    case PendingAction::Quit:
+        _quitApproved = true;
+        iApplication::getInstance().exit();
+        break;
+
+    case PendingAction::LoadProject:
+        iProject::getInstance().approveNextLoad();
+        iProject::getInstance().load(_pendingPath, _pendingMode);
+        break;
+
+    case PendingAction::CreateProject:
+        iProject::getInstance().unload();
+        iProject::getInstance().create(_pendingPath);
+        _assetBrowser->setProjectFolder(iProject::getInstance().getProjectPath());
+        break;
+
+    case PendingAction::None:
+        break;
+    }
+}
+
+void UILayer::onUnsavedChangesDialogClosed(iDialogPtr dialog)
+{
+    switch (_unsavedChangesDialog.getReturnState())
+    {
+    case iDialogReturnState::Yes:
+        iProject::getInstance().save();
+        performPendingAction();
+        break;
+
+    case iDialogReturnState::No:
+        iProject::getInstance().discardChanges();
+        performPendingAction();
+        break;
+
+    default:
+        _pendingAction = PendingAction::None;
+        break;
+    }
+}
+
+bool UILayer::onLoadProjectRequest(const iaString &path, iProject::iMode mode)
+{
+    _pendingPath = path;
+    _pendingMode = mode;
+    return askUnsavedChanges(PendingAction::LoadProject);
+}
+
+bool UILayer::onExitRequest()
+{
+    if (_quitApproved)
+    {
+        return true;
+    }
+
+    return !askUnsavedChanges(PendingAction::Quit);
+}
+
+void UILayer::updateWindowTitle()
+{
+    iaString title = "Mica";
+    if (iProject::getInstance().isLoaded())
+    {
+        title += iaString(" - ") + iProject::getInstance().getName();
+        if (iProject::getInstance().isModified())
+        {
+            title += "*";
+        }
+    }
+
+    if (title != _windowTitle)
+    {
+        _windowTitle = title;
+        getWindow()->setTitle(title);
+    }
+}
+
+void UILayer::onUpdate()
+{
+    iLayerWidgets::onUpdate();
+
+    updateWindowTitle();
 }

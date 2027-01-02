@@ -61,10 +61,6 @@ void MainDialog::onPlayStop(iWidgetPtr source)
     bool playing = _playStopButton->isChecked();
     _playStopButton->setIcon(playing ? "igor_icon_stop" : "igor_icon_play");
 
-    if (playing)
-    {
-        iProject::getInstance().save();
-    }
     iProject::getInstance().setMode(playing ? iProject::iMode::Runtime : iProject::iMode::Edit);
 }
 

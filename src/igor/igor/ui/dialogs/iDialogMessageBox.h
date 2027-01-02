@@ -71,6 +71,17 @@ namespace igor
 		*/
         void open(iaString message, iMessageBoxButtons buttons = iMessageBoxButtons::Ok, iDialogCloseDelegate dialogCloseDelegate = iDialogCloseDelegate());
 
+        /*! initializes gui and opens the message box dialog with custom button texts
+
+        \param message the message to display
+        \param buttons the button configuration to use
+        \param dialogCloseDelegate the close delegate
+        \param yesText text of the yes button
+        \param noText text of the no button
+        \param cancelText text of the cancel button
+        */
+        void open(iaString message, iMessageBoxButtons buttons, iDialogCloseDelegate dialogCloseDelegate, const iaString &yesText, const iaString &noText, const iaString &cancelText);
+
     private:
         /*! handles ok button clicked event
 

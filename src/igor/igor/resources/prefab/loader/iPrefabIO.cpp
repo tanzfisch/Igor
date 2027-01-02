@@ -1,3 +1,4 @@
+#include <vector>
 // Igor game engine
 // (c) Copyright 2012-2026 by Martin A. Loga
 // see copyright notice in corresponding header file
@@ -1530,17 +1531,15 @@ namespace igor
         }
     }
 
-    bool iPrefabIO::write(const iaString &filename, const iPrefabPtr &prefab)
+    iaString iPrefabIO::serialize(const iPrefabPtr &prefab)
+    {
+        return serializeScene(iEntitySystemModule::getInstance().getScene(prefab->getSceneID()));
+    }
+
+    iaString iPrefabIO::serializeScene(iEntityScenePtr scene)
     {
         try // for catching json exceptions
         {
-            char temp[2048];
-            filename.getData(temp, 2048);
-
-            std::ofstream stream;
-            stream.open(temp);
-
-            auto scene = iEntitySystemModule::getInstance().getScene(prefab->getSceneID());
 
             json entitiesJson = json::array();
             for (const auto entity : scene->getEntities())
@@ -1567,7 +1566,7 @@ namespace igor
             json dataJson;
             dataJson["entityScene"] = sceneJson;
 
-            stream << dataJson.dump(4);
+            return iaString(dataJson.dump(4).c_str());
         }
         catch (const std::exception &e)
         {
@@ -1577,6 +1576,28 @@ namespace igor
         {
             con_err("Caught an unknown exception.");
         }
+
+        return iaString();
+    }
+
+    bool iPrefabIO::write(const iaString &filename, const iPrefabPtr &prefab)
+    {
+        char temp[2048];
+        filename.getData(temp, 2048);
+
+        std::ofstream stream;
+        stream.open(temp);
+
+        if (!stream.is_open())
+        {
+            con_err("can't open to write \"" << temp << "\"");
+            return false;
+        }
+
+        const iaString text = serialize(prefab);
+        std::vector<char> buffer(text.getUTF8Size() + 1);
+        text.getUTF8(buffer.data(), buffer.size());
+        stream << buffer.data();
 
         return true;
     }

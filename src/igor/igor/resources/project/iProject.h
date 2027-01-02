@@ -37,6 +37,8 @@
 using namespace iaux;
 
 #include <memory>
+#include <unordered_map>
+#include <functional>
 
 namespace igor
 {
@@ -81,6 +83,13 @@ namespace igor
             Runtime
         };
 
+        /*! callback asked before loading a project replaces the loaded project
+
+        the callback gets the path and mode of the project to load and returns true if it took over,
+        e.g. to ask about unsaved changes first. in that case the project is not loaded
+        */
+        typedef std::function<bool(const iaString &, iMode)> iLoadProjectRequestCallback;
+
         /*! opens project
 
         closes active project if any
@@ -98,6 +107,16 @@ namespace igor
          */
         void unload();
 
+        /*! sets the callback asked before loading a project replaces a loaded project with unsaved changes
+
+        \param callback the callback, or nullptr to remove it
+        */
+        void setLoadProjectRequestCallback(const iLoadProjectRequestCallback &callback);
+
+        /*! lets the next call to load replace the loaded project without asking the callback
+         */
+        void approveNextLoad();
+
         /*! creates new project in given project folder and loads it
 
         \param path given project folder
@@ -109,6 +128,20 @@ namespace igor
         saves it in to existing project folder
         */
         void save();
+
+        /*!
+        \returns true if the project has changes that are not saved to disk
+
+        compares the project configuration, the resource dictionary, the scenes and the
+        loaded materials, shaders, sprites and scripts with their content at the last load or save
+        */
+        bool isModified() const;
+
+        /*! discards all changes that are not saved to disk
+
+        reloads the project and its resources from disk
+        */
+        void discardChanges();
 
         /*! \returns project folder
          */
@@ -181,6 +214,30 @@ namespace igor
         iProject::iMode getMode() const;
 
     private:
+        /*! serialized content of the project files as of the last load or save, by resource id
+         */
+        std::unordered_map<iResourceID, iaString> _savedResources;
+
+        /*! serialized project configuration as of the last load or save
+         */
+        iaString _savedConfig;
+
+        /*! serialized resource dictionary as of the last load or save
+         */
+        iaString _savedDictionary;
+
+        /*! listener for resources that finished loading
+         */
+        uint64 _resourceProcessedListener = 0;
+
+        /*! callback asked before loading a project replaces a loaded project with unsaved changes
+         */
+        iLoadProjectRequestCallback _loadProjectRequestCallback;
+
+        /*! true while loading a project that the callback already approved
+         */
+        bool _loadProjectRequestApproved = false;
+
         /*! project folder
          */
         iaString _projectFolder;
@@ -259,7 +316,31 @@ namespace igor
         */
         bool write(const iaString &filename);
 
-        /*! save prefab if it has changed
+        /*! serializes project configuration to the text that write would store in its file
+
+        \returns the serialized project configuration
+        */
+        iaString serialize();
+
+        /*! serializes a savable resource
+
+        \param resource the resource to serialize
+        \param content receives the serialized content
+        \returns true if the resource is a savable type
+        */
+        static bool serializeResource(iResourcePtr resource, iaString &content);
+
+        /*! remembers the current content of the project as saved
+         */
+        void captureSavedState();
+
+        /*! remembers the content of a resource that finished loading as saved
+
+        \param resourceID the resource that was processed
+        */
+        void onResourceProcessed(iResourceID resourceID);
+
+        /*! copies the edited content of a scene back into its prefab
 
         \param prefabEntity entity with prefab component
         */

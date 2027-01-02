@@ -1,3 +1,4 @@
+#include <vector>
 // Igor game engine
 // (c) Copyright 2012-2026 by Martin A. Loga
 // see copyright notice in corresponding header file
@@ -90,19 +91,8 @@ namespace igor
         return true;
     }
 
-    bool iMaterialIO::write(const iaString &filename, const iMaterialPtr &material)
+    iaString iMaterialIO::serialize(const iMaterialPtr &material)
     {
-        char temp[2048];
-        filename.getData(temp, 2048);
-
-        std::ofstream stream;
-        stream.open(temp);
-
-        if (!stream.is_open())
-        {
-            con_err("can't open to write \"" << temp << "\"");
-            return false;
-        }
 
         json materialJson = {
             {"diffuse", material->getDiffuse()},
@@ -140,7 +130,27 @@ namespace igor
 
         json dataJson;
         dataJson["material"] = materialJson;
-        stream << dataJson.dump(4);
+        return iaString(dataJson.dump(4).c_str());
+    }
+
+    bool iMaterialIO::write(const iaString &filename, const iMaterialPtr &material)
+    {
+        char temp[2048];
+        filename.getData(temp, 2048);
+
+        std::ofstream stream;
+        stream.open(temp);
+
+        if (!stream.is_open())
+        {
+            con_err("can't open to write \"" << temp << "\"");
+            return false;
+        }
+
+        const iaString text = serialize(material);
+        std::vector<char> buffer(text.getUTF8Size() + 1);
+        text.getUTF8(buffer.data(), buffer.size());
+        stream << buffer.data();
 
         return true;
     }

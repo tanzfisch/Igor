@@ -54,6 +54,13 @@ namespace igor
         */
         static bool write(const iaString &filename, const iShaderPtr &material);
 
+        /*! serializes shader to the text that write would store in its file
+
+        \param material the shader to serialize
+        \returns the serialized shader
+        */
+        static iaString serialize(const iShaderPtr &material);
+
     private:
 
         /*! read material info and put it in to shader material

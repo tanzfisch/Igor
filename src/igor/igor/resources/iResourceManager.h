@@ -300,6 +300,17 @@ namespace igor
         */
         void clearResourceDictionary();
 
+        /*!
+        \returns ids of all resources in the resource dictionary of the current project
+         */
+        std::vector<iResourceID> getDictionaryResourceIDs() const;
+
+        /*! serializes the resource dictionary to the text that saveResourceDictionary would store
+
+        \returns the serialized resource dictionary
+        */
+        iaString serializeResourceDictionary();
+
         /*! \returns resource id for given alias or filepath
 
         If it does not exist yet but it represents a valid file path within one of the search path. We add a new resource.
@@ -322,7 +333,7 @@ namespace igor
         void removeFromDictionary(const iResourceID &resourceID);
 
         /*! \returns resource type for given filename
-        
+
         this is purely based on file extension
 
         \param filename the file name to guess the type of
@@ -337,7 +348,7 @@ namespace igor
         */
         const iaString getType(const iResourceID &resourceID) const;
 
-        /*! saves a resource to the filesystem        
+        /*! saves a resource to the filesystem
 
         \param resource the given resource to save (must be valid and have a valid source/filename)
         \param filename optional filename if resource is to be saved in a new location
@@ -345,13 +356,22 @@ namespace igor
         */
         bool saveResource(iResourcePtr resource, const iaString &filename = "");
 
-        /*! saves a resource to the filesystem        
+        /*! saves a resource to the filesystem
 
         \param resourceID the given resource ID to save (must be valid and have a valid source/filename)
         \param filename optional filename if resource is to be saved in a new location
         \returns true if successfully saved
         */
         bool saveResource(iResourceID resourceID, const iaString &filename = "");
+
+        /*! reloads a loaded resource from its file, discarding changes made in memory
+
+        prefabs are reloaded into their existing scene, which is cleared first
+
+        \param resourceID the given resource ID
+        \returns true if the resource was loaded and reloaded successfully
+        */
+        bool reloadResource(const iResourceID &resourceID);
 
         /*! \returns resource process event
         */
@@ -392,7 +412,7 @@ namespace igor
 
         /*! resource processed event
          */
-        iResourceProcessedEvent _resourceProcessedEvent;        
+        iResourceProcessedEvent _resourceProcessedEvent;
 
         /*! \returns factory for given resource parameters
 

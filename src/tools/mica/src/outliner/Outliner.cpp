@@ -384,7 +384,6 @@ void Outliner::onSavePrefab(const iWidgetPtr source)
         traverser.traverse(entity);
     }
 
-    iResourceManager::getInstance().saveResource(prefab->getID());
 }
 
 void Outliner::onLoadScene(const iWidgetPtr source)
