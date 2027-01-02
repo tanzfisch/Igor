@@ -57,7 +57,7 @@ namespace igor
                 return false;
             }
 
-            const iaString fullFilepath = iResourceManager::getInstance().resolvePath(filepath);
+            const iaString fullFilepath = iResourceManager::getInstance().resolveResourcePath(resource->getID(), filepath);
             parameters.setParameter(IGOR_RESOURCE_PARAM_SOURCE, fullFilepath);
 
             iaFile file(fullFilepath);

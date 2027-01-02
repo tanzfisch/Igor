@@ -101,9 +101,15 @@ namespace igor
             return false;
         }
 
+        if (iWidgetManager::getInstance().inDrag())
+        {
+            return iWidget::onMouseKeyUp(event);
+        }
+
         if (event.getKey() == iKeyCode::MouseLeft)
         {
             _buttonState = iWidgetState::Standby;
+            _open(this);
 
             _selectBox = std::make_unique<iDialogDropDownMenu>();
             _selectBox->setMinWidth(static_cast<int32>(getActualWidth() / getScale())); // min width is given unscaled
@@ -213,6 +219,21 @@ namespace igor
     iWidgetState iWidgetSelectBox::getButtonState() const
     {
         return _buttonState;
+    }
+
+    void iWidgetSelectBox::setElideText(bool elide)
+    {
+        _elideText = elide;
+    }
+
+    bool iWidgetSelectBox::isElidingText() const
+    {
+        return _elideText;
+    }
+
+    iChangeEvent &iWidgetSelectBox::getOpenEvent()
+    {
+        return _open;
     }
 
     void iWidgetSelectBox::draw()

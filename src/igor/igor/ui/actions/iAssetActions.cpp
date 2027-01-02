@@ -48,12 +48,23 @@ namespace igor
             return false;
         }        
 
+        if (iResourceManager::getInstance().isInEngineDataFolder(actionContext->getPath()))
+        {
+            return false;
+        }
+
         return true;
     }
 
     void iActionCreateScene::execute(const iActionContext &context)
     {
         const iFilesystemActionContext *actionContext = static_cast<const iFilesystemActionContext *>(&context);
+
+        if (iResourceManager::getInstance().isInEngineDataFolder(actionContext->getPath()))
+        {
+            con_warn("can't create asset in read-only engine data folder " << actionContext->getPath());
+            return;
+        }
 
         iPrefabPtr resource = iResourceManager::getInstance().createResource<iPrefab>();
         auto path = actionContext->getPath() + IGOR_PATHSEPARATOR + "scene.scene";
@@ -77,12 +88,23 @@ namespace igor
             return false;
         }
 
+        if (iResourceManager::getInstance().isInEngineDataFolder(actionContext->getPath()))
+        {
+            return false;
+        }
+
         return true;
     }
 
     void iActionCreateMaterial::execute(const iActionContext &context)
     {
         const iFilesystemActionContext *actionContext = static_cast<const iFilesystemActionContext *>(&context);
+
+        if (iResourceManager::getInstance().isInEngineDataFolder(actionContext->getPath()))
+        {
+            con_warn("can't create asset in read-only engine data folder " << actionContext->getPath());
+            return;
+        }
 
         iMaterialPtr resource = iResourceManager::getInstance().createResource<iMaterial>();
         auto path = actionContext->getPath() + IGOR_PATHSEPARATOR + "material.mat";
@@ -106,12 +128,23 @@ namespace igor
             return false;
         }
 
+        if (iResourceManager::getInstance().isInEngineDataFolder(actionContext->getPath()))
+        {
+            return false;
+        }
+
         return true;
     }
 
     void iActionCreateShader::execute(const iActionContext &context)
     {
         const iFilesystemActionContext *actionContext = static_cast<const iFilesystemActionContext *>(&context);
+
+        if (iResourceManager::getInstance().isInEngineDataFolder(actionContext->getPath()))
+        {
+            con_warn("can't create asset in read-only engine data folder " << actionContext->getPath());
+            return;
+        }
 
         iShaderPtr resource = iResourceManager::getInstance().createResource<iShader>();
         auto path = actionContext->getPath() + IGOR_PATHSEPARATOR + "shader.shader";
@@ -160,12 +193,23 @@ namespace igor
             return false;
         }
 
+        if (iResourceManager::getInstance().isInEngineDataFolder(actionContext->getPath()))
+        {
+            return false;
+        }
+
         return true;
     }
 
     void iActionCreateSprite::execute(const iActionContext &context)
     {
         const iFilesystemActionContext *actionContext = static_cast<const iFilesystemActionContext *>(&context);
+
+        if (iResourceManager::getInstance().isInEngineDataFolder(actionContext->getPath()))
+        {
+            con_warn("can't create asset in read-only engine data folder " << actionContext->getPath());
+            return;
+        }
 
         iSpritePtr resource = iResourceManager::getInstance().createResource<iSprite>();
         auto path = actionContext->getPath() + IGOR_PATHSEPARATOR + "sprite.sprite";
@@ -189,12 +233,23 @@ namespace igor
             return false;
         }
 
+        if (iResourceManager::getInstance().isInEngineDataFolder(actionContext->getPath()))
+        {
+            return false;
+        }
+
         return true;
     }
 
     void iActionCreateScript::execute(const iActionContext &context)
     {
         const iFilesystemActionContext *actionContext = static_cast<const iFilesystemActionContext *>(&context);
+
+        if (iResourceManager::getInstance().isInEngineDataFolder(actionContext->getPath()))
+        {
+            con_warn("can't create asset in read-only engine data folder " << actionContext->getPath());
+            return;
+        }
 
         iScriptPtr resource = iResourceManager::getInstance().createResource<iScript>();
         auto path = actionContext->getPath() + IGOR_PATHSEPARATOR + "script.lua";

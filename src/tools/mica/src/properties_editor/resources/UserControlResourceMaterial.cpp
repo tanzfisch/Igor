@@ -115,6 +115,11 @@ void UserControlResourceMaterial::onInit()
 
 void UserControlResourceMaterial::onUpdateResource()
 {
+    if (iResourceManager::getInstance().isEngineResource(getResourceID()))
+    {
+        return;
+    }
+
     iMaterialPtr material = iResourceManager::getInstance().getResource<iMaterial>(getResourceID());
 
     if (_ignoreUpdate ||
@@ -209,6 +214,11 @@ void UserControlResourceMaterial::onUpdateUI()
 
 void UserControlResourceMaterial::onUpdateMaterial(const iWidgetPtr source)
 {
+    if (iResourceManager::getInstance().isEngineResource(getResourceID()))
+    {
+        return;
+    }
+
     if (source == _sliderShininess)
     {
         _numberChooserShininess->setValue(_sliderShininess->getValue());

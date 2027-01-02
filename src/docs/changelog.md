@@ -4,6 +4,7 @@ Changelog                           {#changelog}
 0.47.0
 ------
 
+- #519 added emitter select box to particle system properties in mica and generic entity dragging from the outliner
 - #460 mica splash screen
 - added special handling of const char* in iAny forcing it to convert to iaString
 - replaced long time ago depricated texture2D in all shaders
@@ -53,6 +54,7 @@ Changelog                           {#changelog}
 - #510 physics shape cast queries for spheres, capsules and boxes
 - #508 shared colliders for physics bodies with identical shapes
 - #508 compound sub collisions are released after the compound is built
+- #518 mica asset browser shows built-in igor assets in a separate read-only tree
 - #520 restored material preview spheres in mica properties and asset browser
 
 0.46.0

@@ -36,7 +36,7 @@ namespace igor
             filepath = resource->getSource();
         }
 
-        const iaString fullFilepath = iResourceManager::getInstance().resolvePath(filepath);
+        const iaString fullFilepath = iResourceManager::getInstance().resolveResourcePath(resource->getID(), filepath);
         iSpritePtr sprite = std::dynamic_pointer_cast<iSprite>(resource);
         return iSpriteIO::read(fullFilepath, sprite);
     }

@@ -10,6 +10,8 @@ namespace igor
     static const iaString s_mimeTypeTextPlain = "text/plain";
     static const iaString s_mimeTypeIgorWidgetID = "application/vnd.igor.widget-id";
     static const iaString s_mimeTypeIgorResourceID = "application/vnd.igor.resource-id";
+    static const iaString s_mimeTypeIgorEntityID = "application/vnd.igor.entity-id";
+    static const iaString s_mimeTypeIgorEntitySceneID = "application/vnd.igor.entity-scene-id";
 
     void iMimeData::setData(const iaString &mimeType, const uint8 *data, uint32 dataSize)
     {
@@ -97,6 +99,53 @@ namespace igor
     bool iMimeData::hasResourceID() const
     {
         return _data.find(s_mimeTypeIgorResourceID) != _data.end();
+    }
+
+    void iMimeData::setEntityID(const iEntityID &entityID, const iaUUID &sceneID)
+    {
+        uint64 entityValue = entityID;
+        uint64 sceneValue = sceneID;
+        setData(s_mimeTypeIgorEntityID, reinterpret_cast<const uint8 *>(&entityValue), sizeof(uint64));
+        setData(s_mimeTypeIgorEntitySceneID, reinterpret_cast<const uint8 *>(&sceneValue), sizeof(uint64));
+    }
+
+    iEntityID iMimeData::getEntityID() const
+    {
+        uint8 *data = nullptr;
+        uint32 dataSize = 0;
+        getData(s_mimeTypeIgorEntityID, &data, dataSize);
+
+        if (data == nullptr ||
+            dataSize != sizeof(uint64))
+        {
+            return iEntityID::getInvalid();
+        }
+
+        uint64 value = 0;
+        std::memcpy(&value, data, sizeof(uint64));
+        return iEntityID(value);
+    }
+
+    bool iMimeData::hasEntityID() const
+    {
+        return _data.find(s_mimeTypeIgorEntityID) != _data.end();
+    }
+
+    iaUUID iMimeData::getEntitySceneID() const
+    {
+        uint8 *data = nullptr;
+        uint32 dataSize = 0;
+        getData(s_mimeTypeIgorEntitySceneID, &data, dataSize);
+
+        if (data == nullptr ||
+            dataSize != sizeof(uint64))
+        {
+            return iaUUID::getInvalid();
+        }
+
+        uint64 value = 0;
+        std::memcpy(&value, data, sizeof(uint64));
+        return iaUUID(value);
     }
 
     void iMimeData::setWidgetID(iWidgetID widgetID)

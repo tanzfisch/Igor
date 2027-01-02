@@ -23,6 +23,11 @@ void UserControlResourceShader::updateMaterialDisplay(iShaderPtr shader)
 
 void UserControlResourceShader::onUpdateResource()
 {
+    if (iResourceManager::getInstance().isEngineResource(getResourceID()))
+    {
+        return;
+    }
+
     iShaderPtr shader = iResourceManager::getInstance().getResource<iShader>(getResourceID());
 
     if (_ignoreMaterialUpdate ||

@@ -87,5 +87,6 @@ void UserControlProperties::initResourceUI(const iResourceID &resourceID)
     }
 
     userControl->onInit();
+    userControl->updateWriteProtection();
     userControl->onUpdateUI();
 }

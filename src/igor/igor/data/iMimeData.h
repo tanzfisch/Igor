@@ -31,6 +31,7 @@
 
 #include <igor/ui/widgets/iWidget.h>
 #include <igor/resources/iResource.h>
+#include <igor/entities/iEntityComponent.h>
 
 #include <iaux/data/iaString.h>
 using namespace iaux;
@@ -116,6 +117,29 @@ namespace igor
         /*! \returns true if mime type "application/vnd.igor.resource-id" is present
          */
         bool hasResourceID() const;
+
+        /*! sets mime type "application/vnd.igor.entity-id" and "application/vnd.igor.entity-scene-id"
+
+        generic entity drag payload: the Mica outliner carries the dragged entity in these types,
+        and any control can accept the drop and decide itself which entities it supports.
+        Each type stores one 64-bit UUID.
+
+        \param entityID the entity id to set
+        \param sceneID the id of the scene containing the entity
+        */
+        void setEntityID(const iEntityID &entityID, const iaUUID &sceneID);
+
+        /*! \returns entity id from mime type "application/vnd.igor.entity-id", or an invalid id if there is none
+         */
+        iEntityID getEntityID() const;
+
+        /*! \returns true if mime type "application/vnd.igor.entity-id" is present
+         */
+        bool hasEntityID() const;
+
+        /*! \returns scene id from mime type "application/vnd.igor.entity-scene-id", or an invalid id if there is none
+         */
+        iaUUID getEntitySceneID() const;
 
         /*! clear all data
         */
