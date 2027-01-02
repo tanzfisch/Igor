@@ -55,6 +55,8 @@ uniform vec3 igor_eyePosition;
 uniform vec4 igor_viewport;
 uniform vec2 igor_cameraClipPlanes;
 uniform vec4 igor_waterDepthParams;
+uniform vec4 igor_waterShadingParams;
+uniform mat4 igor_waterInverseViewProjection;
 
 uniform vec3 igor_matAmbient;
 uniform vec3 igor_matDiffuse;
@@ -72,6 +74,12 @@ float linearizeDepth(float depthSample, float nearPlane, float farPlane)
 	return (2.0 * nearPlane * farPlane) / (farPlane + nearPlane - zNdc * (farPlane - nearPlane));
 }
 
+vec3 reconstructCameraRelative(vec2 uv, float depthSample)
+{
+	vec4 position = igor_waterInverseViewProjection * vec4(uv * 2.0 - 1.0, depthSample * 2.0 - 1.0, 1.0);
+	return position.xyz / position.w;
+}
+
 void main()
 {
 	vec4 normalFoam = texture(igor_matTexture1, WaterUV);
@@ -83,32 +91,43 @@ void main()
 	vec3 H = normalize(L + V);
 
 	float NdotV = max(dot(N, V), 0.0);
-	float fresnel = 0.02 + 0.98 * pow(1.0 - NdotV, 5.0);
+	float fresnelBias = clamp(igor_waterShadingParams.y, 0.0, 1.0);
+	float fresnelPower = max(igor_waterShadingParams.z, 0.01);
+	float fresnel = fresnelBias + (1.0 - fresnelBias) * pow(1.0 - NdotV, fresnelPower);
 
 	float colorAbsorption = max(igor_waterDepthParams.x, 0.01);
 	float opacityAbsorption = max(igor_waterDepthParams.y, 0.01);
 	float shoreFoamWidth = max(igor_waterDepthParams.z, 0.0);
 	float refractionStrength = max(igor_waterDepthParams.w, 0.0);
+	float verticalBlend = clamp(igor_waterShadingParams.x, 0.0, 1.0);
 
 	vec2 screenUV = (gl_FragCoord.xy - igor_viewport.xy) / max(igor_viewport.zw, vec2(1.0));
 	float nearPlane = max(igor_cameraClipPlanes.x, 0.0001);
 	float farPlane = max(igor_cameraClipPlanes.y, nearPlane + 0.01);
 
-	float sceneLinearDepth = linearizeDepth(texture(igor_sceneDepth, screenUV).r, nearPlane, farPlane);
+	float sceneDepthSample = texture(igor_sceneDepth, screenUV).r;
+	float sceneLinearDepth = linearizeDepth(sceneDepthSample, nearPlane, farPlane);
 	float waterLinearDepth = linearizeDepth(gl_FragCoord.z, nearPlane, farPlane);
-	float waterDepth = max(sceneLinearDepth - waterLinearDepth, 0.0);
+	float rayDepth = max(sceneLinearDepth - waterLinearDepth, 0.0);
+	vec3 waterRelative = reconstructCameraRelative(screenUV, gl_FragCoord.z);
+	vec3 sceneRelative = reconstructCameraRelative(screenUV, sceneDepthSample);
+	float verticalDepth = max(waterRelative.y - sceneRelative.y, 0.0);
+	float waterDepth = mix(rayDepth, verticalDepth, verticalBlend);
 
 	float refractScale = clamp(waterDepth / opacityAbsorption, 0.0, 1.0);
 	vec2 refractUV = clamp(screenUV + N.xz * refractionStrength * refractScale, vec2(0.001), vec2(0.999));
-	float refractedSceneDepth = linearizeDepth(texture(igor_sceneDepth, refractUV).r, nearPlane, farPlane);
+	float refractedDepthSample = texture(igor_sceneDepth, refractUV).r;
+	float refractedSceneDepth = linearizeDepth(refractedDepthSample, nearPlane, farPlane);
 	float refractedWaterDepth = refractedSceneDepth - waterLinearDepth;
-	if (refractedWaterDepth <= 0.0)
+	vec3 refractedSceneRelative = reconstructCameraRelative(refractUV, refractedDepthSample);
+	float refractedVerticalDepth = waterRelative.y - refractedSceneRelative.y;
+	float effectiveDepth = mix(max(refractedWaterDepth, 0.0), max(refractedVerticalDepth, 0.0), verticalBlend);
+	if (refractedWaterDepth <= 0.0 || (verticalBlend > 0.0 && refractedVerticalDepth <= 0.0))
 	{
 		refractUV = screenUV;
-		refractedWaterDepth = waterDepth;
+		effectiveDepth = waterDepth;
 	}
 
-	float effectiveDepth = max(refractedWaterDepth, 0.0);
 	vec3 underwaterColor = texture(igor_sceneColor, refractUV).rgb;
 
 	vec3 deepColor = igor_matAmbient;
@@ -121,8 +140,14 @@ void main()
 	vec3 litWater = waterBase * (igor_lightAmbient * 0.4 + igor_lightDiffuse * diffuseFactor * 0.6);
 
 	float underwaterVisibility = exp(-effectiveDepth / opacityAbsorption);
-	vec3 shallowTint = mix(vec3(1.0), shallowColor * 1.4 + vec3(0.35), clamp(colorFactor * 0.5, 0.0, 1.0));
-	vec3 bodyColor = mix(litWater, underwaterColor * shallowTint, underwaterVisibility);
+	vec3 positiveShallow = max(shallowColor, vec3(0.0));
+	float shallowPeak = max(max(positiveShallow.r, positiveShallow.g), positiveShallow.b);
+	vec3 shallowFilter = shallowPeak > 0.0001 ? positiveShallow / shallowPeak : vec3(1.0);
+	// Color filtering acts on light travelling down to the seafloor and back, much sooner than the shallow-to-deep transition.
+	float tintAmount = 1.0 - exp(-20.0 * effectiveDepth / colorAbsorption);
+	float floorLuminance = dot(underwaterColor, vec3(0.30, 0.59, 0.11));
+	vec3 filteredFloor = mix(underwaterColor, vec3(floorLuminance), tintAmount) * mix(vec3(1.0), shallowFilter, tintAmount);
+	vec3 bodyColor = mix(litWater, filteredFloor, underwaterVisibility);
 	vec3 surfaceColor = mix(bodyColor, skyReflect, fresnel * 0.75);
 
 	float spec = pow(max(dot(N, H), 0.0), 128.0);
@@ -131,16 +156,17 @@ void main()
 	float shoreFoam = 0.0;
 	if (shoreFoamWidth > 0.0)
 	{
-		float edgeFactor = 1.0 - smoothstep(0.0, shoreFoamWidth, waterDepth);
+		float edgeFactor = 1.0 - smoothstep(0.0, shoreFoamWidth, verticalDepth);
+		float contactFade = smoothstep(0.0, min(shoreFoamWidth * 0.2, 0.1), verticalDepth);
 		float waveMod = clamp(0.65 + 0.35 * (N.x + N.z) + crestFoam * 0.5, 0.3, 1.0);
-		shoreFoam = edgeFactor * waveMod;
+		shoreFoam = contactFade * edgeFactor * waveMod;
 	}
 	float totalFoam = clamp(max(crestFoam * 0.75, shoreFoam), 0.0, 1.0);
 
 	vec3 foamColor = igor_matEmissive;
 	vec3 finalColor = mix(surfaceColor + specular, foamColor, totalFoam);
 
-	float edgeAlpha = smoothstep(0.0, 0.08, waterDepth);
+	float edgeAlpha = smoothstep(0.0, 0.08, verticalDepth);
 	float finalAlpha = clamp(max(edgeAlpha, totalFoam), 0.0, 1.0);
 	out_color = vec4(finalColor, finalAlpha);
 }
