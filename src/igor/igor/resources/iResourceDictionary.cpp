@@ -108,6 +108,19 @@ namespace igor
         return true;
     }
 
+    void iResourceDictionary::setFilename(iResourceID resourceID, const iaString &filename)
+    {
+        for (auto &entry : _data)
+        {
+            if (std::get<0>(entry) == resourceID)
+            {
+                std::get<1>(entry) = filename;
+                _resourceDictionaryLookup[resourceID] = filename;
+                return;
+            }
+        }
+    }
+
     void iResourceDictionary::removeResource(iResourceID resourceID)
     {
         if (!resourceID.isValid())

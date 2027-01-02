@@ -8,6 +8,7 @@
 #include <igor/resources/config/iConfig.h>
 #include <igor/threading/iTaskManager.h>
 #include <filesystem>
+#include <iterator>
 #include <fstream>
 #include <unistd.h>
 #include <cerrno>
@@ -17,6 +18,7 @@
 
 // the asset browser lives in mica, which is an executable, so compile it into this test directly
 #include "../../tools/mica/src/asset_browser/AssetBrowser.cpp"
+#include "../../tools/mica/src/asset_browser/AssetBrowserFolders.h"
 #include "../../tools/mica/src/asset_browser/UserControlResourceIcon.cpp"
 #include "../../tools/mica/src/properties_editor/resources/UserControlResource.cpp"
 #include "../../tools/mica/src/properties_editor/resources/UserControlResourceMaterial.cpp"
@@ -269,6 +271,137 @@ IAUX_TEST(AssetBrowserTests, EngineTreeIsSeparateAndReadOnly)
     browser->close();
     delete browser;
     (iWidgetManager::getInstance().*getAssetBrowserAccess(FlushAccess()))();
+    resources.removeSearchPath(dataPath);
+    std::filesystem::remove_all(project);
+}
+
+IAUX_TEST(AssetBrowserTests, ProjectFolderOperationsUpdateResourceDictionary)
+{
+    const int subprocessResult = runAssetBrowserTestSubprocess("AssetBrowserTests.ProjectFolderOperationsUpdateResourceDictionary");
+    if (subprocessResult >= 0)
+    {
+        IAUX_EXPECT_EQUAL(subprocessResult, 0);
+        return;
+    }
+
+    ensureModule<iTimer>();
+    ensureModule<iConfig>();
+    ensureModule<iResourceManager>();
+    ensureModule<iScriptEngine>();
+    ensureModule<iTaskManager>();
+    ensureModule<iFilesystem>();
+    ensureModule<iEntitySystemModule>();
+    ensureModule<iProject>();
+
+    auto &resources = iResourceManager::getInstance();
+    std::filesystem::path buildDir = std::filesystem::canonical("/proc/self/exe").parent_path();
+    while (buildDir != buildDir.parent_path() && !std::filesystem::exists(buildDir / "data" / "igor_resource_dictionary.json"))
+    {
+        buildDir = buildDir.parent_path();
+    }
+    const std::filesystem::path data = buildDir / "data";
+    const iaString dataPath(data.string().c_str());
+    resources.setLoadMode(iResourceManagerLoadMode::Synchronized);
+    resources.addSearchPath(dataPath);
+    resources.clearResourceDictionary();
+
+    const std::filesystem::path project = std::filesystem::temp_directory_path() / ("igor_asset_folders_" + std::to_string(getpid()));
+    std::filesystem::remove_all(project);
+    std::filesystem::copy(data / "projects" / "default", project, std::filesystem::copy_options::recursive);
+    std::filesystem::create_directories(project / "textures" / "nested");
+    std::filesystem::create_directories(project / "textures_other");
+    std::filesystem::copy_file(data / "textures" / "white.png", project / "textures" / "a.png");
+    std::filesystem::copy_file(data / "textures" / "white.png", project / "textures" / "nested" / "b.png");
+    std::filesystem::copy_file(data / "textures" / "white.png", project / "textures_other" / "c.png");
+    {
+        std::ofstream dictionary(project / "resource_dictionary.json");
+        dictionary << "[{\"id\":\"1111-2222-3333-4531\",\"source\":\"textures/a.png\",\"alias\":\"folder_a\"},"
+                   << "{\"id\":\"1111-2222-3333-4532\",\"source\":\"textures/nested/b.png\"},"
+                   << "{\"id\":\"1111-2222-3333-4533\",\"source\":\"textures_other/c.png\"},"
+                   << "{\"id\":\"1111-2222-3333-4534\",\"source\":\"textures/missing.png\"}]";
+    }
+
+    iProject::getInstance().load(iaString((project / "project_config.project").string().c_str()), iProject::iMode::Edit);
+    const iaString root(project.string().c_str());
+    iaString error;
+
+    IAUX_EXPECT_TRUE(AssetBrowserFolders::create(root, "", "created", error));
+    IAUX_EXPECT_TRUE(std::filesystem::is_directory(project / "created"));
+    IAUX_EXPECT_TRUE(AssetBrowserFolders::create(root, "created", "child", error));
+    IAUX_EXPECT_TRUE(std::filesystem::is_directory(project / "created" / "child"));
+    IAUX_EXPECT_FALSE(AssetBrowserFolders::create(root, "", "created", error));
+    IAUX_EXPECT_FALSE(AssetBrowserFolders::create(root, "does_not_exist", "child", error));
+
+    const std::vector<iaString> invalid = {"", " ", ".", "..", "../outside", "a/b", "/tmp", iaString((std::string("a") + char(92) + "b").c_str()), iaString((std::string("line") + char(10) + "break").c_str())};
+    for (const auto &name : invalid)
+    {
+        IAUX_EXPECT_FALSE(AssetBrowserFolders::isValidName(name));
+        IAUX_EXPECT_FALSE(AssetBrowserFolders::create(root, "", name, error));
+        IAUX_EXPECT_FALSE(AssetBrowserFolders::rename(root, "textures", name, error));
+    }
+    IAUX_EXPECT_FALSE(AssetBrowserFolders::create(root, "..", "outside", error));
+    IAUX_EXPECT_FALSE(AssetBrowserFolders::rename(root, "", "renamed_root", error));
+    IAUX_EXPECT_FALSE(AssetBrowserFolders::remove(root, "", error));
+    IAUX_EXPECT_FALSE(AssetBrowserFolders::remove(root, "..", error));
+    IAUX_EXPECT_FALSE(AssetBrowserFolders::rename(root, "textures", "textures_other", error));
+    IAUX_EXPECT_TRUE(std::filesystem::is_directory(project));
+    IAUX_EXPECT_TRUE(std::filesystem::is_directory(project / "textures"));
+
+    std::filesystem::create_directory_symlink(data, project / "linked");
+    IAUX_EXPECT_FALSE(AssetBrowserFolders::remove(root, "linked", error));
+    IAUX_EXPECT_FALSE(AssetBrowserFolders::rename(root, "linked", "linked_renamed", error));
+    IAUX_EXPECT_FALSE(AssetBrowserFolders::create(root, "linked", "child", error));
+    IAUX_EXPECT_TRUE(std::filesystem::is_directory(data));
+
+    const iResourceID a("1111-2222-3333-4531");
+    const iResourceID b("1111-2222-3333-4532");
+    const iResourceID c("1111-2222-3333-4533");
+    const iResourceID missing("1111-2222-3333-4534");
+    iTexturePtr loaded = resources.loadResource<iTexture>(a);
+
+    IAUX_EXPECT_TRUE(AssetBrowserFolders::rename(root, "textures", "images", error));
+    IAUX_EXPECT_FALSE(std::filesystem::exists(project / "textures"));
+    IAUX_EXPECT_TRUE(std::filesystem::exists(project / "images" / "nested" / "b.png"));
+    IAUX_EXPECT_TRUE(resources.getFilename(a) == iaString("images/a.png"));
+    IAUX_EXPECT_TRUE(resources.getFilename(b) == iaString("images/nested/b.png"));
+    IAUX_EXPECT_TRUE(resources.getFilename(missing) == iaString("images/missing.png"));
+    IAUX_EXPECT_TRUE(resources.getFilename(c) == iaString("textures_other/c.png"));
+    IAUX_EXPECT_TRUE(resources.getResourceID("folder_a") == a);
+    IAUX_EXPECT_TRUE(resources.getResourceID("images/a.png") == a);
+    if (loaded != nullptr)
+    {
+        IAUX_EXPECT_TRUE(loaded->getSource() == iaString("images/a.png"));
+    }
+    IAUX_EXPECT_TRUE(iProject::getInstance().isModified());
+
+    const auto readDictionary = [&]()
+    {
+        std::ifstream stream(project / "resource_dictionary.json");
+        return std::string((std::istreambuf_iterator<char>(stream)), std::istreambuf_iterator<char>());
+    };
+    IAUX_EXPECT_TRUE(readDictionary().find("textures/a.png") != std::string::npos);
+
+    IAUX_EXPECT_TRUE(AssetBrowserFolders::rename(root, "images/nested", "deeper", error));
+    IAUX_EXPECT_TRUE(resources.getFilename(b) == iaString("images/deeper/b.png"));
+
+    loaded.reset();
+    std::filesystem::create_directory_symlink(project / "textures_other", project / "images" / "link");
+    IAUX_EXPECT_TRUE(AssetBrowserFolders::remove(root, "images", error));
+    IAUX_EXPECT_FALSE(std::filesystem::exists(project / "images"));
+    IAUX_EXPECT_TRUE(std::filesystem::exists(project / "textures_other" / "c.png"));
+    IAUX_EXPECT_TRUE(resources.getFilename(a).isEmpty());
+    IAUX_EXPECT_TRUE(resources.getFilename(b).isEmpty());
+    IAUX_EXPECT_TRUE(resources.getFilename(missing).isEmpty());
+    IAUX_EXPECT_TRUE(resources.getFilename(c) == iaString("textures_other/c.png"));
+    IAUX_EXPECT_TRUE(resources.getResourceID("igor_texture_checker") != iResourceID(IGOR_INVALID_ID));
+    IAUX_EXPECT_TRUE(iProject::getInstance().isModified());
+
+    iProject::getInstance().save();
+    IAUX_EXPECT_TRUE(readDictionary().find("images/") == std::string::npos);
+    IAUX_EXPECT_TRUE(readDictionary().find("textures/a.png") == std::string::npos);
+    IAUX_EXPECT_FALSE(iProject::getInstance().isModified());
+
+    iProject::getInstance().unload();
     resources.removeSearchPath(dataPath);
     std::filesystem::remove_all(project);
 }
