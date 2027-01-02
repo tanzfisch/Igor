@@ -23,6 +23,7 @@ Changelog                           {#changelog}
 - #496 flip obj texture v coordinate on import
 - #495 join obj vertices only when position texture coordinate and normal match
 - #485 meshes render without octree component
+- #482 cache ui scale and use default when x resources are missing
 
 0.46.0
 ------

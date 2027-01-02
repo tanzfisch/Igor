@@ -379,9 +379,23 @@ namespace igor
 
         /*! \returns system ui system scale
 
+        The scale is read on first use and cached for the lifetime of the widget manager.
+        If the X server has no resource database, the scale is 1.
         (tested only with gnome)
         */
         float32 getSystemScale() const;
+
+        /*! \returns system ui system scale read from the operating system
+         */
+        float32 readSystemScale() const;
+
+        /*! cached system ui system scale
+         */
+        mutable float32 _systemScale = 1.0f;
+
+        /*! true once the system ui system scale has been read
+         */
+        mutable bool _systemScaleRead = false;
 
         /*! init
          */
