@@ -53,6 +53,8 @@ namespace igor
         iaVector3d _position;
 
         /*! unit surface normal of the hit body in world space, facing the incoming cast
+
+        for a shape cast that starts overlapping, this is the outward normal of the overlapped body
          */
         iaVector3d _normal;
 

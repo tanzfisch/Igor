@@ -521,3 +521,28 @@ IAUX_TEST(PhysicsQueryTests, SeesMovedBodiesAndSupportsConcurrentQueries)
     iPhysics::getInstance().stop();
     IAUX_EXPECT_EQUAL(failures.load(), 0);
 }
+
+IAUX_TEST(PhysicsQueryTests, SweepCanLeaveOrSlideAlongInitialContact)
+{
+    iQueryTestScene test;
+    iEntityPtr ground = test.ground();
+    iEntityPtr wall = test.box(iaVector3d(5, 2, 0), iaVector3d(2, 4, 10));
+    test.init();
+
+    const auto capsule = iPhysicsCastShape::createCapsule(0.5, 2.0);
+    const iaVector3d start(0, 0.9, 0);
+    iPhysicsHit hit;
+
+    IAUX_EXPECT_TRUE(test.physics()->shapeCast(capsule, start, iaVector3d(0, -1, 0), hit));
+    IAUX_EXPECT_TRUE(hit._entityID == ground->getID());
+    IAUX_EXPECT_NEAR(hit._fraction, 0.0, 1e-6);
+    IAUX_EXPECT_NEAR(hit._normal._y, 1.0, 0.01);
+
+    IAUX_EXPECT_FALSE(test.physics()->shapeCast(capsule, start, iaVector3d(0, 3, 0), hit));
+
+    iPhysicsHit slide;
+    IAUX_EXPECT_TRUE(test.physics()->shapeCast(capsule, start, iaVector3d(8, 0.9, 0), slide));
+    IAUX_EXPECT_TRUE(slide._entityID == wall->getID());
+    IAUX_EXPECT_NEAR(slide._fraction, 3.5 / 8.0, 0.02);
+    IAUX_EXPECT_NEAR(slide._normal._x, -1.0, 0.01);
+}

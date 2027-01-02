@@ -85,7 +85,9 @@ namespace igor
 
         /*! sweeps a convex shape along a segment and returns the first hit in this system's scene
 
-        the shape keeps its orientation during the sweep. if the shape overlaps a body at the start, the hit fraction is zero.
+        the shape keeps its orientation during the sweep. if the shape overlaps or touches a body at the start and moves
+        into it (or does not move), the hit fraction is zero. if it moves away from or along that body, that body is skipped
+        for the rest of this sweep.
         same threading rules as raycast()
 
         \param shape shape to sweep

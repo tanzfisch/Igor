@@ -28,6 +28,7 @@ namespace igor
             bool _found = false;
             iPhysicsHit _hit;
             std::vector<iPhysicsHit> _hits;
+            std::vector<const NewtonBody *> _separatedBodies;
         };
 
         struct CollisionGuard
@@ -60,6 +61,11 @@ namespace igor
                 return nullptr;
             }
 
+            if (std::find(context._separatedBodies.begin(), context._separatedBodies.end(), newtonBody) != context._separatedBodies.end())
+            {
+                return nullptr;
+            }
+
             iPhysicsBody *body = static_cast<iPhysicsBody *>(NewtonBodyGetUserData(newtonBody));
             if (body == nullptr || body->getEntitySceneID() != context._sceneID || !body->getEntityID().isValid())
             {
@@ -86,7 +92,7 @@ namespace igor
             return acceptedBody(*static_cast<QueryContext *>(userData), body) != nullptr ? 1 : 0;
         }
 
-        iPhysicsHit makeHit(const QueryContext &context, const iPhysicsBody *body, const dFloat *position, const dFloat *normal, float64 fraction)
+        iPhysicsHit makeHit(const QueryContext &context, const iPhysicsBody *body, const dFloat *position, const dFloat *normal, float64 fraction, bool initialOverlap = false)
         {
             fraction = std::clamp(fraction, 0.0, 1.0);
             const iaVector3d direction = context._to - context._from;
@@ -102,7 +108,7 @@ namespace igor
             {
                 hit._normal = direction * -1.0;
             }
-            else if (hit._normal.dot(direction) > 0.0)
+            else if (!initialOverlap && hit._normal.dot(direction) > 0.0)
             {
                 hit._normal = hit._normal * -1.0;
             }
@@ -302,9 +308,33 @@ namespace igor
         NewtonWorldConvexCastReturnInfo info[maxContacts] = {};
 
         int32 count = NewtonWorldCollide(world, matrix.getData(), collision._collision, &context, queryPrefilter, info, maxContacts, 0);
-        if (count > 0 && selectContact(context, info, count, 0.0, hit))
+        const iaVector3d movement = to - from;
+        for (int32 i = 0; i < count; ++i)
         {
-            return true;
+            const NewtonBody *newtonBody = info[i].m_hitBody;
+            if (newtonBody == nullptr)
+            {
+                continue;
+            }
+
+            const iPhysicsBody *body = static_cast<const iPhysicsBody *>(NewtonBodyGetUserData(newtonBody));
+            if (body == nullptr)
+            {
+                continue;
+            }
+
+            const iaVector3d normal(info[i].m_normal[0], info[i].m_normal[1], info[i].m_normal[2]);
+            const bool movingAway = movement.length() > 0.0 && normal.dot(normal) > 1.0e-20 && movement.dot(normal) >= -1.0e-9;
+            if (!movingAway)
+            {
+                hit = makeHit(context, body, info[i].m_point, info[i].m_normal, 0.0, true);
+                return true;
+            }
+
+            if (std::find(context._separatedBodies.begin(), context._separatedBodies.end(), newtonBody) == context._separatedBodies.end())
+            {
+                context._separatedBodies.push_back(newtonBody);
+            }
         }
 
         if ((to - from).length() <= 0.0 || !isFinite(to - from))
