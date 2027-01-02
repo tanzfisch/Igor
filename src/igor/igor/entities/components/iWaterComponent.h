@@ -244,6 +244,11 @@ namespace igor
 
         /*! updates ocean FFT and renders the camera-following disc at given water height
 
+        the disc origin is snapped to the nearest multiple of the height field texel size
+        (patch size divided by resolution) on the world X and Z axes, so disc vertices remain
+        stationary while the camera moves within one texel cell. The disc and its world-space
+        texture coordinates do not depend on camera rotation
+
         \param timeSeconds absolute simulation time in seconds
         \param waterHeightY world Y plane of the water surface
         */
@@ -319,6 +324,14 @@ namespace igor
         \returns the created texture
         */
         static iTexturePtr createSimulationTexture();
+
+        /*! snaps a world coordinate to the nearest multiple of a grid size
+
+        \param coordinate world coordinate
+        \param gridSize grid spacing in meters (greater than zero)
+        \returns snapped world coordinate
+        */
+        static float64 snapToGrid(float64 coordinate, float64 gridSize);
 
         /*! ensures CPU simulation is initialized and up to date
          */
