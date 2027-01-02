@@ -32,6 +32,7 @@
 #include <igor/resources/iResource.h>
 
 #include <unordered_map>
+#include <vector>
 
 class TiXmlElement;
 
@@ -56,6 +57,12 @@ namespace igor
         */
         bool write(const iaString &filename);
 
+        /*! serializes the resource dictionary to the text that write would store in its file
+
+        \returns the serialized resource dictionary
+        */
+        iaString serialize();
+
         /*! imports resource dictionary
 
         \param filename filename of resource dictionary to import
@@ -67,6 +74,10 @@ namespace igor
         /*! clears the resource dictionary
          */
         void clear();
+
+        /*! eturns ids of all resources in the dictionary
+         */
+        std::vector<iResourceID> getResourceIDs() const;
 
         /*! \returns filename for given resource id
 

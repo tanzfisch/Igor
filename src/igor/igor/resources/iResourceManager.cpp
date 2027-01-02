@@ -13,6 +13,9 @@
 #include <igor/resources/shader/iShaderFactory.h>
 #include <igor/resources/material/iMaterialFactory.h>
 #include <igor/resources/prefab/iPrefabFactory.h>
+#include <igor/resources/prefab/iPrefab.h>
+#include <igor/entities/iEntitySystemModule.h>
+#include <igor/entities/iEntityScene.h>
 #include <igor/resources/config/iConfig.h>
 #include <igor/threading/iTaskManager.h>
 #include <igor/resources/iResourceDictionary.h>
@@ -106,6 +109,34 @@ namespace igor
         _factories.clear();
     }
 
+    bool iResourceManager::reloadResource(const iResourceID &resourceID)
+    {
+        iResourcePtr resource = getResource(resourceID);
+        if (resource == nullptr)
+        {
+            return false;
+        }
+
+        iFactoryPtr factory = getFactory(resource->getParameters());
+        if (factory == nullptr)
+        {
+            con_err("no factory found for given resource " << resource->getInfo());
+            return false;
+        }
+
+        if (resource->getType() == IGOR_RESOURCE_PREFAB)
+        {
+            iPrefabPtr prefab = std::dynamic_pointer_cast<iPrefab>(resource);
+            iEntityScenePtr scene = iEntitySystemModule::getInstance().getScene(prefab->getSceneID());
+            if (scene != nullptr)
+            {
+                scene->clear();
+            }
+        }
+
+        return factory->loadResource(resource);
+    }
+
     bool iResourceManager::saveResource(iResourceID resourceID, const iaString &filename)
     {
         return saveResource(getResource(resourceID), filename);
@@ -175,6 +206,16 @@ namespace igor
     void iResourceManager::saveResourceDictionary(const iaString &filename)
     {
         _resourceDictionary.write(resolvePath(filename));
+    }
+
+    iaString iResourceManager::serializeResourceDictionary()
+    {
+        return _resourceDictionary.serialize();
+    }
+
+    std::vector<iResourceID> iResourceManager::getDictionaryResourceIDs() const
+    {
+        return _resourceDictionary.getResourceIDs();
     }
 
     void iResourceManager::clearResourceDictionary()

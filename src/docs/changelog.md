@@ -23,6 +23,7 @@ Changelog                           {#changelog}
 - #496 flip obj texture v coordinate on import
 - #495 join obj vertices only when position texture coordinate and normal match
 - #485 meshes render without octree component
+- #503 mica only writes project changes on explicit save
 - #482 cache ui scale and use default when x resources are missing
 - iaString utf-8 decoding independent of locale
 - fixed task manager shutdown deadlock and script engine thread race

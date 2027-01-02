@@ -1,3 +1,4 @@
+#include <vector>
 
 // Igor game engine
 // (c) Copyright 2012-2026 by Martin A. Loga
@@ -14,20 +15,8 @@ using namespace iaux;
 namespace igor
 {
 
-    bool iResourceDictionary::write(const iaString &filename)
+    iaString iResourceDictionary::serialize()
     {
-        char temp[2048];
-        filename.getData(temp, 2048);
-
-        std::ofstream stream;
-        stream.open(temp);
-
-        if (!stream.is_open())
-        {
-            con_err("can't open to write \"" << temp << "\"");
-            return false;
-        }
-
         // just ordering it to reduce the diff we potentially have to commit
         std::sort(_data.begin(), _data.end(), [](std::tuple<iResourceID, iaString, iaString> const &a, std::tuple<iResourceID, iaString, iaString> const &b)
                   { return std::get<0>(a) < std::get<0>(b); });
@@ -52,7 +41,27 @@ namespace igor
             dictionaryJson.push_back(resourceJson);
         }
 
-        stream << dictionaryJson.dump(4);
+        return iaString(dictionaryJson.dump(4).c_str());
+    }
+
+    bool iResourceDictionary::write(const iaString &filename)
+    {
+        char temp[2048];
+        filename.getData(temp, 2048);
+
+        std::ofstream stream;
+        stream.open(temp);
+
+        if (!stream.is_open())
+        {
+            con_err("can't open to write \"" << temp << "\"");
+            return false;
+        }
+
+        const iaString text = serialize();
+        std::vector<char> buffer(text.getUTF8Size() + 1);
+        text.getUTF8(buffer.data(), buffer.size());
+        stream << buffer.data();
 
         con_info("written resource dictionary " << filename);
         return true;
@@ -154,6 +163,16 @@ namespace igor
 
         con_info("loaded resource dictionary \"" << filename << "\"");
         return true;
+    }
+
+    std::vector<iResourceID> iResourceDictionary::getResourceIDs() const
+    {
+        std::vector<iResourceID> result;
+        for (const auto &entry : _data)
+        {
+            result.push_back(std::get<0>(entry));
+        }
+        return result;
     }
 
     void iResourceDictionary::clear()
