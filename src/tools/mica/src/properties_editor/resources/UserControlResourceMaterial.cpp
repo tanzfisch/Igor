@@ -19,6 +19,13 @@ void UserControlResourceMaterial::onInit()
     mainLayout->setHorizontalAlignment(iHorizontalAlignment::Stretch);
     mainLayout->setVerticalAlignment(iVerticalAlignment::Top);
 
+    _preview = new iWidgetMaterialPreview(mainLayout);
+    _preview->setMinSize(256, 256);
+    _preview->setMaxSize(256, 256);
+    _preview->setHorizontalAlignment(iHorizontalAlignment::Center);
+    _preview->setVerticalAlignment(iVerticalAlignment::Top);
+    _preview->setTooltip("Preview of a sphere with this material applied.");
+
     iWidgetGroupBox *lightGroupBox = new iWidgetGroupBox(mainLayout);
     lightGroupBox->setHorizontalAlignment(iHorizontalAlignment::Stretch);
     lightGroupBox->setText("Material");
@@ -160,6 +167,7 @@ void UserControlResourceMaterial::onUpdateShaderUI()
 {
     _shaderMaterialChooser->blockEvents();
     iMaterialPtr material = iResourceManager::getInstance().loadResource<iMaterial>(getResourceID());
+    _preview->setPreviewMaterial(material);
     if (material->getShader() != nullptr)
     {
         _shaderMaterialChooser->setMaterial(material);
@@ -220,7 +228,7 @@ void UserControlResourceMaterial::onUpdateMaterial(const iWidgetPtr source)
         _sliderShininess->setValue(_numberChooserShininess->getValue());
     }
     
-    onUpdateShaderUI();
-
     onUpdateResource();
+
+    onUpdateShaderUI();
 }

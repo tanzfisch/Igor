@@ -105,6 +105,10 @@ namespace igor
         */
         void bind(uint32 textureUnit);
 
+        /*! \returns counter that increases every time the texture data changes
+         */
+        uint64 getRevision() const;
+
         /*! calculates mip map levels
 
         \param width the width of the texture
@@ -150,6 +154,10 @@ namespace igor
         /*! renderer specific texture handle
          */
         uint32 _textureID = 0;
+
+        /*! number of times the texture data was set
+         */
+        uint64 _revision = 0;
 
         /*! if true data has alpha channel with values != 1.0
          */

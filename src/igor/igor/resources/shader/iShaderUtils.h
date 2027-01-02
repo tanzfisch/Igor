@@ -56,6 +56,31 @@ namespace igor
         \returns generated pixmap
         */
         static iPixmapPtr materialToPixmap(iMaterialPtr material, uint32 width, uint32 height);
+
+        /*! creates a default material for previewing a shader
+
+        \param shader the shader to preview
+        \returns generated material or nullptr if no shader was given
+        */
+        static iMaterialPtr createShaderPreviewMaterial(iShaderPtr shader);
+
+        /*! returns a cached preview texture of a lit sphere with the given material
+
+        the preview is rendered again only when the material, its textures or its shader changed
+
+        \param material the material to preview
+        \param allowDefer if true rendering may be postponed to a later frame to keep the UI responsive
+        \returns preview texture or nullptr if no preview is available yet
+        */
+        static iTexturePtr getMaterialPreview(const iMaterialPtr &material, bool allowDefer = false);
+
+        /*! resets the rendering budget for deferred material previews
+         */
+        static void beginPreviewFrame();
+
+        /*! releases all cached material previews and preview meshes
+         */
+        static void clearMaterialPreviews();
     };
 }
 

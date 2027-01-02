@@ -3,6 +3,7 @@
 // see copyright notice in corresponding header file
 
 #include <igor/resources/iResourceManager.h>
+#include <igor/resources/shader/iShaderUtils.h>
 
 #include <igor/resources/sound/iSoundFactory.h>
 #include <igor/resources/texture/iTextureFactory.h>
@@ -67,6 +68,8 @@ namespace igor
 
     iResourceManager::~iResourceManager()
     {
+        iShaderUtils::clearMaterialPreviews();
+
         // first remove all resources that where not loaded until now
         _mutex.lock();
         _loadingQueue.clear();

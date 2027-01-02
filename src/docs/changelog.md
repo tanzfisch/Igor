@@ -55,6 +55,7 @@ Changelog                           {#changelog}
 - #508 shared colliders for physics bodies with identical shapes
 - #508 compound sub collisions are released after the compound is built
 - #518 mica asset browser shows built-in igor assets in a separate read-only tree
+- #520 restored material preview spheres in mica properties and asset browser
 
 0.46.0
 ------

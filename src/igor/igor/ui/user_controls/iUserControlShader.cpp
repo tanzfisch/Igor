@@ -6,7 +6,6 @@
 
 #include <igor/ui/layouts/iWidgetBoxLayout.h>
 #include <igor/resources/iResourceManager.h>
-#include <igor/resources/texture/iTextureFactory.h>
 #include <igor/resources/shader/iShaderUtils.h>
 #include <igor/data/iMimeData.h>
 #include <igor/ui/iDrag.h>
@@ -32,11 +31,10 @@ namespace igor
     void iUserControlShader::onInitUI()
     {
         iWidgetBoxLayoutPtr layout = new iWidgetBoxLayout(iWidgetBoxLayoutType::Horizontal, this);
-        _picture = new iWidgetPicture(layout);
+        _picture = new iWidgetMaterialPreview(layout);
         _picture->setKeepAspectRatio(false);
         _picture->setMaxSize(128, 128);
         _picture->setMinSize(128, 128);
-        _picture->setCheckerBoard(true);
 
         iWidgetBoxLayoutPtr labelLayout = new iWidgetBoxLayout(iWidgetBoxLayoutType::Vertical, layout);
         _labelID = new iWidgetLabel(labelLayout);
@@ -55,16 +53,14 @@ namespace igor
             !material->getShader()->getID().isValid())
         {
             _shaderID = iShaderID::getInvalid();
-            _picture->setTexture(iTexturePtr());
+            _picture->setPreviewMaterial(nullptr);
             _labelID->setText("");
             _labelAlias->setText("");
             return;
         }
 
         _shaderID = material->getShader()->getID();
-
-        auto texture = iTextureFactory::pixmapToTexture(iShaderUtils::materialToPixmap(material, 128, 128));
-        _picture->setTexture(texture);
+        _picture->setPreviewMaterial(material);
         _labelID->setText(_shaderID.toString());
         _labelAlias->setText(iResourceManager::getInstance().getAlias(_shaderID));
 
@@ -77,14 +73,14 @@ namespace igor
 
         if (!_shaderID.isValid())
         {
-            _picture->setTexture(iTexturePtr());
+            _picture->setPreviewMaterial(nullptr);
             _labelID->setText("");
             _labelAlias->setText("");
             return;
         }
 
-        auto texture = iTextureFactory::pixmapToTexture(iShaderUtils::shaderToPixmap(iResourceManager::getInstance().loadResource<iShader>(_shaderID), 128, 128));
-        _picture->setTexture(texture);
+        iShaderPtr shader = iResourceManager::getInstance().requestResource<iShader>(_shaderID);
+        _picture->setPreviewMaterial(iShaderUtils::createShaderPreviewMaterial(shader));
         _labelID->setText(_shaderID.toString());
         _labelAlias->setText(iResourceManager::getInstance().getAlias(_shaderID));
 

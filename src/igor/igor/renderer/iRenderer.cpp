@@ -3,6 +3,7 @@
 // see copyright notice in corresponding header file
 
 #include <igor/renderer/iRenderer.h>
+#include <igor/resources/shader/iShaderUtils.h>
 
 #include <igor/renderer/utils/iRendererUtils.h>
 
@@ -356,6 +357,14 @@ namespace igor
          */
         std::map<int32, iRendererLight> _lights;
 
+        /*! saved light 0 while rendering a preview
+         */
+        iRendererLight _savedPreviewLight;
+
+        /*! true if light 0 existed before rendering a preview
+         */
+        bool _hadPreviewLight = false;
+
         /////////// SETTINGS //////
         /*! if true render order will be kept by the cost of more draw calls beeing used
          */
@@ -612,6 +621,8 @@ namespace igor
 
     void iRenderer::deinit()
     {
+        iShaderUtils::clearMaterialPreviews();
+
         /////////// MATERIALS ////////
         _data->_defaultShader = nullptr;
         _data->_colorIDShader = nullptr;
@@ -2055,6 +2066,41 @@ namespace igor
     void iRenderer::setLightSpecular(int32 lightnum, const iaColor3f &specular)
     {
         _data->_lights[lightnum]._specular = specular;
+    }
+
+    void iRenderer::pushPreviewLight()
+    {
+        auto iter = _data->_lights.find(0);
+        _data->_hadPreviewLight = iter != _data->_lights.end();
+        if (_data->_hadPreviewLight)
+        {
+            _data->_savedPreviewLight = iter->second;
+        }
+        iRendererLight light;
+        light._vector.set(-0.5f, 0.6f, 0.8f);
+        light._ambient = iaColor3f(0.6f, 0.6f, 0.6f);
+        light._diffuse = iaColor3f(0.85f, 0.85f, 0.85f);
+        light._specular = iaColor3f(0.8f, 0.8f, 0.8f);
+        light._type = iLightType::Directional;
+        _data->_lights[0] = light;
+    }
+
+    void iRenderer::popPreviewLight()
+    {
+        if (_data->_hadPreviewLight)
+        {
+            _data->_lights[0] = _data->_savedPreviewLight;
+        }
+        else
+        {
+            _data->_lights.erase(0);
+        }
+    }
+
+    void iRenderer::restoreClipPlanes(float32 nearPlane, float32 farPlane)
+    {
+        _data->_nearPlane = nearPlane;
+        _data->_farPlane = farPlane;
     }
 
     void iRenderer::setColorID(uint32 colorID)
