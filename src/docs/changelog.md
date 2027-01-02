@@ -16,6 +16,14 @@ Changelog                           {#changelog}
 - reworking widget theme
 - improving tree view
 - #464 mica support for voxel terrain
+- iaString utf-8 decoding independent of locale
+- fixed task manager shutdown deadlock and script engine thread race
+- fixed use after free in entity scene flush
+- texture upload flushes non mipmapped textures
+- categorised add component menu in mica
+- collapsible group box and taller terrain editor layout in mica
+- entity water component
+- entity ompf loader
 
 0.46.0
 ------
