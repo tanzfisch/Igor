@@ -8,12 +8,9 @@
 using namespace iaux;
 
 #include <cstring>
-#include <mutex>
 
 namespace igor
 {
-    static std::recursive_mutex s_meshDataMutex;
-
     class iMeshDeleter
     {
     public:
@@ -228,8 +225,6 @@ namespace igor
 
     bool iMesh::retainRawData()
     {
-        std::lock_guard<std::recursive_mutex> lock(s_meshDataMutex);
-
         if (!hasRawData() && _restoreRawData)
         {
             _restoreRawData(*this);
