@@ -38,6 +38,7 @@ Changelog                           {#changelog}
 - #500 water height sampling accounts for horizontal chop displacement
 - #502 fixed water vertex swimming when the camera moves
 - #511 fixed water component setChoppiness not updating simulation
+- #512 mica context menu can create an empty entity
 
 0.46.0
 ------
