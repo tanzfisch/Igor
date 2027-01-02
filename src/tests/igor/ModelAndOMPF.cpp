@@ -441,3 +441,70 @@ IAUX_TEST(ModelAndOMPF, OBJImportFlipsTextureVCoordinate)
     IAUX_EXPECT_NEAR(mesh._corners[2]._texCoord._x, 0.3f, 1e-6);
     IAUX_EXPECT_NEAR(mesh._corners[2]._texCoord._y, 0.0f, 1e-6);
 }
+
+IAUX_TEST(ModelAndOMPF, OBJImportJoinsOnlyVerticesWithMatchingAttributes)
+{
+    iModelTestGuard guard;
+    const std::string prefix =
+        "v 0 0 0\n"
+        "v 1 0 0\n"
+        "v 0 1 0\n"
+        "v 1 1 0\n"
+        "v -1 0 0\n"
+        "v 0 -1 0\n"
+        "vt 0.0 0.25\n"
+        "vt 1.0 0.25\n"
+        "vt 0.0 0.25\n"
+        "vt 0.6 0.75\n"
+        "vn 0 0 1\n"
+        "vn 0 0 1\n"
+        "vn 0 1 0\n";
+
+    const std::string identical = prefix +
+        "f 1/1/1 2/2/1 3/3/1\n"
+        "f 2/2/2 4/4/2 3/3/2\n";
+
+    const OBJTestMesh joined = importOBJTestMesh("igor_test_obj_join_identical", identical);
+    IAUX_EXPECT_TRUE(joined._valid);
+    IAUX_EXPECT_EQUAL(joined._vertexCount, static_cast<uint32>(4));
+    IAUX_EXPECT_EQUAL(joined._corners.size(), static_cast<size_t>(6));
+
+    const OBJTestMesh separate = importOBJTestMesh("igor_test_obj_join_disabled", identical, 0);
+    IAUX_EXPECT_TRUE(separate._valid);
+    IAUX_EXPECT_EQUAL(separate._vertexCount, static_cast<uint32>(6));
+
+    const std::string uvSeam = prefix +
+        "f 1/1/1 2/2/1 3/3/1\n"
+        "f 1/4/1 2/2/1 5/3/1\n";
+    const OBJTestMesh uv = importOBJTestMesh("igor_test_obj_join_uv", uvSeam, 1);
+    IAUX_EXPECT_TRUE(uv._valid);
+    IAUX_EXPECT_EQUAL(uv._vertexCount, static_cast<uint32>(5));
+    if (uv._corners.size() == 6)
+    {
+        IAUX_EXPECT_NEAR(uv._corners[0]._texCoord._x, 0.0f, 1e-6);
+        IAUX_EXPECT_NEAR(uv._corners[3]._texCoord._x, 0.6f, 1e-6);
+        IAUX_EXPECT_TRUE(uv._corners[0]._texCoord != uv._corners[3]._texCoord);
+    }
+    else
+    {
+        IAUX_EXPECT_EQUAL(uv._corners.size(), static_cast<size_t>(6));
+    }
+
+    const std::string hardEdge = prefix +
+        "f 1/1/1 2/2/1 3/3/1\n"
+        "f 1/1/3 2/2/3 6/4/3\n";
+    const OBJTestMesh hard = importOBJTestMesh("igor_test_obj_join_normals", hardEdge, 1);
+    IAUX_EXPECT_TRUE(hard._valid);
+    IAUX_EXPECT_EQUAL(hard._vertexCount, static_cast<uint32>(6));
+    if (hard._corners.size() == 6)
+    {
+        IAUX_EXPECT_NEAR(hard._corners[0]._normal._z, 1.0f, 1e-6);
+        IAUX_EXPECT_NEAR(hard._corners[1]._normal._z, 1.0f, 1e-6);
+        IAUX_EXPECT_NEAR(hard._corners[3]._normal._y, 1.0f, 1e-6);
+        IAUX_EXPECT_NEAR(hard._corners[4]._normal._y, 1.0f, 1e-6);
+    }
+    else
+    {
+        IAUX_EXPECT_EQUAL(hard._corners.size(), static_cast<size_t>(6));
+    }
+}

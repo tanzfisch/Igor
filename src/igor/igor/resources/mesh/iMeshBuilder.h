@@ -150,6 +150,19 @@ namespace igor
         */
         uint32 addVertex(const iaVector4f &vertex);
 
+        /*! adds vertex with optional texture coordinate and normal
+
+        When joining is enabled, an existing vertex is reused only if its position
+        and all supplied attributes match. When both attributes are null, vertices
+        are joined by position only.
+
+        \param vertex the vertex to add
+        \param texCoord texture coordinate for texture unit 0, or null if not specified
+        \param normal the normal, or null if not specified
+        \returns index of vertex added or reused
+        */
+        uint32 addVertex(const iaVector3f &vertex, const iaVector2f *texCoord, const iaVector3f *normal);
+
         /*! sets normal of last added vertex
 
         \param normal the normal to add
@@ -314,6 +327,10 @@ namespace igor
         /*! map for vertex positions
          */
         std::unordered_map<iaVector3f, uint32, VectorHasher, VectorEqualFn> _indexMap;
+
+        /*! map of vertex positions to vertices added with attributes
+         */
+        std::unordered_map<iaVector3f, std::vector<uint32>, VectorHasher, VectorEqualFn> _attributeIndexMap;
 
         /*! if true all vertexes that have the same position will be joined
          */
