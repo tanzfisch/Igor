@@ -117,6 +117,18 @@ private:
      */
     iWidgetLineTextEditPtr _underwaterFogDistance = nullptr;
 
+    /*! text field for waterline edge fade distance
+     */
+    iWidgetLineTextEditPtr _edgeFadeDistance = nullptr;
+
+    /*! text field for seafloor tint distance
+     */
+    iWidgetLineTextEditPtr _seafloorTintDistance = nullptr;
+
+    /*! color control for sky reflection when no skybox is active
+     */
+    iUserControlColorPtr _skyReflectionColor = nullptr;
+
     void onValueChanged(iWidgetPtr source);
     void onDestroyComponent(iEntityPtr entity) override;
 };

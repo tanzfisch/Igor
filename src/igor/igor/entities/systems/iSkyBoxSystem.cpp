@@ -31,6 +31,23 @@ namespace igor
         return iEntitySystemStage::PreRender;
     }
 
+    iTexturePtr iSkyBoxSystem::getActiveTexture() const
+    {
+        const auto &entities = _view->getEntities();
+        for (auto iter = entities.rbegin(); iter != entities.rend(); ++iter)
+        {
+            if ((*iter)->isActive())
+            {
+                iTexturePtr texture = (*iter)->getComponent<iSkyBoxComponent>()->getTexture();
+                if (texture != nullptr && !texture->useFallback())
+                {
+                    return texture;
+                }
+            }
+        }
+        return nullptr;
+    }
+
     void iSkyBoxSystem::onUpdate(const iEntitySceneUpdateContext &context)
     {
         if (context._renderEngine != nullptr && !context._renderEngine->isSkyBoxVisible())

@@ -4,6 +4,8 @@
 
 #include <igor/entities/components/iWaterComponent.h>
 
+#include <igor/entities/iEntityScene.h>
+#include <igor/entities/systems/iSkyBoxSystem.h>
 #include <igor/renderer/iRenderer.h>
 #include <igor/resources/iResourceManager.h>
 #include <igor/resources/shader/iShader.h>
@@ -58,6 +60,10 @@ namespace igor
         copy->_fresnelBias = _fresnelBias;
         copy->_fresnelPower = _fresnelPower;
         copy->_underwaterFogDistance = _underwaterFogDistance;
+        copy->_edgeFadeDistance = _edgeFadeDistance;
+        copy->_seafloorTintDistance = _seafloorTintDistance;
+        copy->_skyReflectionColor = _skyReflectionColor;
+        copy->_customSkyReflectionColor = _customSkyReflectionColor;
         return copy;
     }
 
@@ -407,6 +413,84 @@ namespace igor
         return _underwaterFogDistance;
     }
 
+    void iWaterComponent::setEdgeFadeDistance(float64 distance)
+    {
+        if (!std::isfinite(distance))
+        {
+            return;
+        }
+
+        distance = std::max(0.0, distance);
+        if (distance != _edgeFadeDistance)
+        {
+            _edgeFadeDistance = distance;
+            increaseVersion();
+        }
+    }
+
+    float64 iWaterComponent::getEdgeFadeDistance() const
+    {
+        return _edgeFadeDistance;
+    }
+
+    void iWaterComponent::setSeafloorTintDistance(float64 distance)
+    {
+        if (!std::isfinite(distance))
+        {
+            return;
+        }
+
+        distance = std::max(0.01, distance);
+        if (distance != _seafloorTintDistance)
+        {
+            _seafloorTintDistance = distance;
+            increaseVersion();
+        }
+    }
+
+    float64 iWaterComponent::getSeafloorTintDistance() const
+    {
+        return _seafloorTintDistance;
+    }
+
+    void iWaterComponent::setSkyReflectionColor(const iaColor3f &color)
+    {
+        if (!std::isfinite(color._r) || !std::isfinite(color._g) || !std::isfinite(color._b))
+        {
+            return;
+        }
+
+        const iaColor3f clamped(std::clamp(color._r, 0.0f, 1.0f),
+                                std::clamp(color._g, 0.0f, 1.0f),
+                                std::clamp(color._b, 0.0f, 1.0f));
+        if (!_customSkyReflectionColor || clamped != _skyReflectionColor)
+        {
+            _skyReflectionColor = clamped;
+            _customSkyReflectionColor = true;
+            increaseVersion();
+        }
+    }
+
+    const iaColor3f &iWaterComponent::getSkyReflectionColor() const
+    {
+        return _skyReflectionColor;
+    }
+
+    bool iWaterComponent::hasCustomSkyReflectionColor() const
+    {
+        return _customSkyReflectionColor;
+    }
+
+    void iWaterComponent::resetSkyReflectionColor()
+    {
+        if (_customSkyReflectionColor)
+        {
+            _skyReflectionColor = iaColor3f(0.2f, 0.35f, 0.55f);
+            _customSkyReflectionColor = false;
+            increaseVersion();
+        }
+    }
+
     iTexturePtr iWaterComponent::createSimulationTexture()
     {
         iParameters params({{IGOR_RESOURCE_PARAM_TYPE, IGOR_RESOURCE_TEXTURE},
@@ -547,6 +631,41 @@ namespace igor
                                           static_cast<float32>(_underwaterFogDistance),
                                           static_cast<float32>(surfaceHeight - cameraPosition._y),
                                           0.0f));
+        }
+
+        iTexturePtr skyTexture;
+        if (!cameraUnderwater && getEntity() != nullptr && getEntity()->getScene() != nullptr)
+        {
+            iSkyBoxSystem *skyBoxSystem = getEntity()->getScene()->getSystem<iSkyBoxSystem>();
+            if (skyBoxSystem != nullptr)
+            {
+                skyTexture = skyBoxSystem->getActiveTexture();
+            }
+        }
+        if (skyTexture != nullptr)
+        {
+            _material->setTexture(skyTexture, 2);
+        }
+        else if (_material->hasTextureUnit(2))
+        {
+            _material->setTexture(_normalFoamTexture, 2);
+        }
+
+        if (program != nullptr && program->isValid())
+        {
+            if (program->hasUniformLocation("igor_waterTintParams"))
+            {
+                program->setFloat4("igor_waterTintParams",
+                                   iaVector4f(static_cast<float32>(_edgeFadeDistance),
+                                              static_cast<float32>(_seafloorTintDistance),
+                                              skyTexture != nullptr ? 1.0f : 0.0f,
+                                              _customSkyReflectionColor ? 1.0f : 0.0f));
+            }
+            if (program->hasUniformLocation("igor_waterSkyReflectionColor"))
+            {
+                program->setFloat3("igor_waterSkyReflectionColor",
+                                   iaVector3f(_skyReflectionColor._r, _skyReflectionColor._g, _skyReflectionColor._b));
+            }
         }
 
         iRenderer::getInstance().setModelMatrix(model);
