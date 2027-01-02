@@ -3,6 +3,7 @@ Changelog                           {#changelog}
 0.47.0
 ------
 
+- #542 mica memorizes the layout of its dockable dialogs across launches
 - #522 optional debug drawing of physics colliders, terrain block colliders and character controller capsules
 - #522 mica viewport toggles physics collider debug drawing with f9
 - #523 keep or reload cpu mesh data automatically for mesh colliders

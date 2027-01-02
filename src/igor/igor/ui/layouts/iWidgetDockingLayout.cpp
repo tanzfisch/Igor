@@ -24,6 +24,11 @@ namespace igor
         iWidget::addWidget(new iWidgetSplitter(true));
     }
 
+    iWidgetSplitterPtr iWidgetDockingLayout::getRootSplitter()
+    {
+        return static_cast<iWidgetSplitterPtr>(_children[0]);
+    }
+
     void iWidgetDockingLayout::addWidget(iWidgetPtr widget)
     {
         con_warn("can't add or remove widgets from docking layout");

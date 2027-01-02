@@ -8,6 +8,8 @@
 
 #include <igor/system/iApplication.h>
 
+#include <cstdlib>
+
 UILayer::UILayer(iWindowPtr window, int32 zIndex)
     : iLayerWidgets(iWidgetThemePtr(new iWidgetDefaultTheme(iResourceManager::getInstance().loadResource<iTexture>("igor_font_default"))), window, "Widgets", zIndex)
 {
@@ -54,8 +56,7 @@ void UILayer::onInit()
     iProject::getInstance().setLoadProjectRequestCallback([this](const iaString &path, iProject::iMode mode) { return onLoadProjectRequest(path, mode); });
     iApplication::getInstance().setExitRequestCallback(std::bind(&UILayer::onExitRequest, this));
 
-    // TODO load layout configuration here instead of this hack
-    iWidgetSplitterPtr rootSplitter = static_cast<iWidgetSplitterPtr>(_mainDialog->getChildren()[0]->getChildren()[1]->getChildren()[0]);
+    iWidgetSplitterPtr rootSplitter = _mainDialog->getDockingLayout()->getRootSplitter();
     iWidgetSplitterPtr splitter0 = new iWidgetSplitter(true);
     iWidgetSplitterPtr splitter1 = new iWidgetSplitter(true);
 
@@ -88,7 +89,8 @@ void UILayer::onInit()
 
     _mainDialog->getSyncMaterialsEvent().add(SyncMaterialsDelegate(this, &UILayer::onSyncMaterials));
 
-    if (iConfig::isInstantiated() &&
+    if (!restoreLayout() &&
+        iConfig::isInstantiated() &&
         iConfig::getInstance().hasValue("mica.materialsPanel.open") &&
         iConfig::getInstance().getValue("mica.materialsPanel.open") == "true")
     {
@@ -98,9 +100,68 @@ void UILayer::onInit()
     onSyncMaterials();
 }
 
+std::vector<iDialogPtr> UILayer::getLayoutPanels() const
+{
+    return {_outliner, _viewport, _assetBrowser, _propertiesDialog, _materialsPanel, _voxelTerrainEditor};
+}
+
+iaString UILayer::getLayoutFilename() const
+{
+    const char *home = std::getenv("HOME");
+    if (home == nullptr)
+    {
+        return "";
+    }
+
+    return iaString(home) + "/.config/igor/mica_layout.json";
+}
+
+bool UILayer::restoreLayout()
+{
+    const iaString filename = getLayoutFilename();
+    if (filename.isEmpty())
+    {
+        return false;
+    }
+
+    iDockingLayoutState state;
+    if (!loadDockingLayouts(filename, state))
+    {
+        return false;
+    }
+
+    if (!applyDockingLayout(_mainDialog->getDockingLayout(), getLayoutPanels(), state))
+    {
+        return false;
+    }
+
+    if (state._windowWidth > 0 && state._windowHeight > 0 && !getWindow()->isFullscreen())
+    {
+        getWindow()->setSize(state._windowWidth, state._windowHeight);
+    }
+
+    return true;
+}
+
+void UILayer::saveLayout()
+{
+    const iaString filename = getLayoutFilename();
+    if (filename.isEmpty())
+    {
+        return;
+    }
+
+    iDockingLayoutState state = captureDockingLayout(_mainDialog->getDockingLayout(), getLayoutPanels());
+    state._windowWidth = getWindow()->getWidth();
+    state._windowHeight = getWindow()->getHeight();
+    saveDockingLayouts(filename, state);
+}
+
 void UILayer::onDeinit()
 {
     // TODO unique pointers
+    saveLayout();
+
     delete _propertiesDialog;
     _propertiesDialog = nullptr;
 
