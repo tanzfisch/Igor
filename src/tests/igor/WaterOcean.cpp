@@ -14,6 +14,7 @@
 #include <igor/resources/iResourceManager.h>
 #include <igor/system/iTimer.h>
 #include <igor/renderer/iRenderer.h>
+#include <igor/resources/mesh/iMeshBuilder.h>
 #include <igor/utils/iJsonUtil.h>
 
 #include <cmath>
@@ -997,5 +998,156 @@ IAUX_TEST(WaterOceanTests, WaterDiscOriginSnapsToHeightFieldTexels)
 
     renderer.setViewMatrixFromCam(previousCamera);
     renderer.setModelMatrix(previousModel);
+}
+
+IAUX_TEST(WaterOceanTests, SceneCopyCaptureBindingAndResize)
+{
+    WaterTestGPU gpu;
+    if (!gpu._available)
+    {
+        iaConsole::getInstance() << "offscreen OpenGL context is not available" << endl;
+        return;
+    }
+
+    iWaterTestGuard guard;
+    if (!iRenderer::isInstantiated())
+    {
+        iRenderer::createInstance();
+    }
+
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+
+    iRenderer &renderer = iRenderer::getInstance();
+    const iRenderTargetID prevTarget = renderer.getRenderTarget();
+    const iaRectanglei prevViewport = renderer.getViewport();
+    const iaMatrixd prevCamera = renderer.getCamMatrix();
+    const iaMatrixd prevModel = renderer.getModelMatrix();
+
+    iMeshBuilder builder;
+    builder.setJoinVertices(false);
+    const uint32 v0 = builder.addVertex(iaVector3f(-10.0f, -10.0f, 0.0f));
+    const uint32 v1 = builder.addVertex(iaVector3f(10.0f, -10.0f, 0.0f));
+    const uint32 v2 = builder.addVertex(iaVector3f(10.0f, 10.0f, 0.0f));
+    const uint32 v3 = builder.addVertex(iaVector3f(-10.0f, 10.0f, 0.0f));
+    builder.addTriangle(v0, v1, v2);
+    builder.addTriangle(v0, v2, v3);
+    iMeshPtr quad = builder.createMesh();
+    IAUX_EXPECT_TRUE(quad != nullptr);
+
+    auto makeShader = [](const char *vs, const char *fs, int32 order, iRenderStateValue blend) -> iShaderPtr
+    {
+        iShaderProgramPtr prog = iShaderProgram::create();
+        prog->addSource(vs, iShaderObjectType::Vertex);
+        prog->addSource(fs, iShaderObjectType::Fragment);
+        prog->compile();
+        iParameters params({{IGOR_RESOURCE_PARAM_TYPE, IGOR_RESOURCE_SHADER},
+                            {IGOR_RESOURCE_PARAM_GENERATE, true}});
+        iShaderPtr shader = iResourceManager::getInstance().loadResource<iShader>(params);
+        shader->setShaderProgram(prog);
+        shader->setOrder(order);
+        shader->setRenderState(iRenderState::DepthTest, iRenderStateValue::On);
+        shader->setRenderState(iRenderState::DepthMask, iRenderStateValue::On);
+        shader->setRenderState(iRenderState::CullFace, iRenderStateValue::Off);
+        shader->setRenderState(iRenderState::Blend, blend);
+        return shader;
+    };
+
+    const char *basicVS =
+        "#version 450\n"
+        "layout(location = 0) in vec3 in_position;\n"
+        "uniform mat4 igor_modelViewProjection;\n"
+        "void main() { gl_Position = igor_modelViewProjection * vec4(in_position, 1.0); }\n";
+
+    const char *opaqueFS =
+        "#version 450\n"
+        "layout(location = 0) out vec4 out_color;\n"
+        "void main() { out_color = vec4(1.0, 0.0, 0.0, 1.0); }\n";
+
+    const char *sceneCopyFS =
+        "#version 450\n"
+        "layout(location = 0) out vec4 out_color;\n"
+        "uniform sampler2D igor_sceneColor;\n"
+        "uniform sampler2D igor_sceneDepth;\n"
+        "uniform vec4 igor_viewport;\n"
+        "uniform vec2 igor_cameraClipPlanes;\n"
+        "float linearize(float d, float n, float f) {\n"
+        "    float z = d * 2.0 - 1.0;\n"
+        "    return (2.0 * n * f) / (f + n - z * (f - n));\n"
+        "}\n"
+        "void main() {\n"
+        "    vec2 uv = (gl_FragCoord.xy - igor_viewport.xy) / igor_viewport.zw;\n"
+        "    vec3 bg = texture(igor_sceneColor, uv).rgb;\n"
+        "    float sceneZ = linearize(texture(igor_sceneDepth, uv).r, igor_cameraClipPlanes.x, igor_cameraClipPlanes.y);\n"
+        "    float selfZ = linearize(gl_FragCoord.z, igor_cameraClipPlanes.x, igor_cameraClipPlanes.y);\n"
+        "    float diff = clamp((sceneZ - selfZ) / 10.0, 0.0, 1.0);\n"
+        "    out_color = vec4(bg.r, diff, 0.5, 1.0);\n"
+        "}\n";
+
+    iShaderPtr opaqueShader = makeShader(basicVS, opaqueFS, iShader::RENDER_ORDER_DEFAULT, iRenderStateValue::Off);
+    iShaderPtr sceneCopyShader = makeShader(basicVS, sceneCopyFS, iShader::RENDER_ORDER_TRANSPARENT, iRenderStateValue::On);
+
+    IAUX_EXPECT_TRUE(!opaqueShader->needsSceneCopy());
+    IAUX_EXPECT_TRUE(sceneCopyShader->hasSceneColor());
+    IAUX_EXPECT_TRUE(sceneCopyShader->hasSceneDepth());
+    IAUX_EXPECT_TRUE(sceneCopyShader->needsSceneCopy());
+    IAUX_EXPECT_TRUE(sceneCopyShader->hasViewport());
+    IAUX_EXPECT_TRUE(sceneCopyShader->hasCameraClipPlanes());
+    IAUX_EXPECT_TRUE(opaqueShader->getOrder() < sceneCopyShader->getOrder());
+
+    const iRenderTargetID rt = renderer.createRenderTarget(64, 64, iColorFormat::RGBA, iRenderTargetType::ToRenderBuffer, true);
+    IAUX_EXPECT_TRUE(rt != DEFAULT_RENDER_TARGET);
+    renderer.setRenderTarget(rt);
+    renderer.setViewport(0, 0, 1, 1);
+    renderer.setViewport(0, 0, 64, 64);
+    renderer.clearColorBuffer(iaColor4f(0.0f, 0.0f, 0.0f, 1.0f));
+    renderer.clearDepthBuffer(1.0f);
+    renderer.setPerspective(60.0, 0.5, 100.0);
+    renderer.setViewMatrixFromCam(iaMatrixd());
+
+    iaMatrixd backModel;
+    backModel.translate(0.0, 0.0, -5.0);
+    renderer.setModelMatrix(backModel);
+    renderer.setShader(opaqueShader);
+    renderer.drawMesh(quad, nullptr);
+    IAUX_EXPECT_TRUE(!renderer.hasValidSceneCopy());
+
+    iaMatrixd frontModel;
+    frontModel.translate(0.0, 0.0, -2.0);
+    renderer.setModelMatrix(frontModel);
+    renderer.setShader(sceneCopyShader);
+    renderer.drawMesh(quad, nullptr);
+    IAUX_EXPECT_TRUE(renderer.hasValidSceneCopy());
+    IAUX_EXPECT_TRUE(renderer.getSceneColorTextureID() != 0);
+    IAUX_EXPECT_TRUE(renderer.getSceneDepthTextureID() != 0);
+    IAUX_EXPECT_EQUAL(renderer.getSceneCopySize()._x, 64);
+    IAUX_EXPECT_EQUAL(renderer.getSceneCopySize()._y, 64);
+
+    uint8 pixel[4] = {0, 0, 0, 0};
+    renderer.readPixels(32, 32, 1, 1, iColorFormat::RGBA, pixel);
+    IAUX_EXPECT_TRUE(pixel[0] >= 250);
+    IAUX_EXPECT_TRUE(pixel[1] >= 70 && pixel[1] <= 84);
+    IAUX_EXPECT_TRUE(pixel[2] >= 120 && pixel[2] <= 135);
+
+    const iRenderTargetID rt2 = renderer.createRenderTarget(96, 48, iColorFormat::RGBA, iRenderTargetType::ToRenderBuffer, true);
+    renderer.setRenderTarget(rt2);
+    renderer.setViewport(0, 0, 96, 48);
+    IAUX_EXPECT_TRUE(!renderer.hasValidSceneCopy());
+    renderer.clearColorBuffer(iaColor4f(0.0f, 0.0f, 0.0f, 1.0f));
+    renderer.clearDepthBuffer(1.0f);
+    renderer.setPerspective(60.0, 0.5, 100.0);
+    renderer.setModelMatrix(frontModel);
+    renderer.setShader(sceneCopyShader);
+    renderer.drawMesh(quad, nullptr);
+    IAUX_EXPECT_TRUE(renderer.hasValidSceneCopy());
+    IAUX_EXPECT_EQUAL(renderer.getSceneCopySize()._x, 96);
+    IAUX_EXPECT_EQUAL(renderer.getSceneCopySize()._y, 48);
+
+    renderer.releaseSceneCopy();
+    renderer.setRenderTarget(prevTarget);
+    renderer.destroyRenderTarget(rt);
+    renderer.destroyRenderTarget(rt2);
+    renderer.setViewport(prevViewport);
+    renderer.setViewMatrixFromCam(prevCamera);
+    renderer.setModelMatrix(prevModel);
 }
 #endif

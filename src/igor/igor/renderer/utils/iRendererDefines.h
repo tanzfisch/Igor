@@ -42,6 +42,14 @@ namespace igor
      */
     static constexpr const int32 MAX_TEXTURE_UNITS = 8;
 
+    /*! dedicated texture unit for opaque scene color copy
+     */
+    static constexpr const int32 SCENE_COLOR_TEXTURE_UNIT = MAX_TEXTURE_UNITS;
+
+    /*! dedicated texture unit for opaque scene depth copy
+     */
+    static constexpr const int32 SCENE_DEPTH_TEXTURE_UNIT = MAX_TEXTURE_UNITS + 1;
+
     /*! render target id definition
      */
     typedef uint32 iRenderTargetID;

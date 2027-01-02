@@ -84,6 +84,11 @@ namespace igor
 
         for (const auto &materialGroup : _materialGroups)
         {
+            if (materialGroup._shader->needsSceneCopy() && !iRenderer::getInstance().hasValidSceneCopy())
+            {
+                iRenderer::getInstance().captureSceneCopy();
+            }
+
             iRenderer::getInstance().setShader(materialGroup._shader);
 
             if (materialGroup._shader->getRenderState(iRenderState::Instanced) == iRenderStateValue::On)
