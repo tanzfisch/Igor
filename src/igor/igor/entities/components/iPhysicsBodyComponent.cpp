@@ -111,7 +111,18 @@ namespace igor
             if (_collisionConfigID != iPhysicsCollisionConfig::INVALID_COLLISIONCONFIG_ID &&
                 iPhysics::getInstance().isCollisionConfig(_collisionConfigID))
             {
+                iPhysicsCollisionConfig *config = iPhysics::getInstance().getCollisionConfig(_collisionConfigID);
+                if (_sharedCollisionID == iPhysicsCollision::INVALID_PHYSICSCOLLISION_ID && config->isFinalized())
+                {
+                    _sharedCollisionID = config->getCollisionID();
+                }
+
                 iPhysics::getInstance().destroyCollisionConfig(_collisionConfigID);
+            }
+
+            if (_sharedCollisionID != iPhysicsCollision::INVALID_PHYSICSCOLLISION_ID)
+            {
+                iPhysics::getInstance().releaseSharedCollision(_sharedCollisionID);
             }
 
             if (_bodyID != iPhysicsBody::INVALID_PHYSICSBODY_ID &&
@@ -122,6 +133,7 @@ namespace igor
         }
 
         _collisionConfigID = iPhysicsCollisionConfig::INVALID_COLLISIONCONFIG_ID;
+        _sharedCollisionID = iPhysicsCollision::INVALID_PHYSICSCOLLISION_ID;
         _bodyID = iPhysicsBody::INVALID_PHYSICSBODY_ID;
         _initialized = false;
     }
@@ -252,7 +264,8 @@ namespace igor
             return false;
         }
 
-        iPhysicsCollision *collision = iPhysics::getInstance().getCollision(config->getCollisionID());
+        _sharedCollisionID = config->getCollisionID();
+        iPhysicsCollision *collision = iPhysics::getInstance().getCollision(_sharedCollisionID);
         iPhysicsBody *body = iPhysics::getInstance().createBody(collision);
         body->setMass(_mass);
         body->setMaterial(_materialID);
@@ -271,7 +284,6 @@ namespace igor
         iPhysics::getInstance().bindEntity(body, entity, false);
         _bodyID = body->getID();
 
-        iPhysics::getInstance().destroyCollision(collision);
         iPhysics::getInstance().destroyCollisionConfig(_collisionConfigID);
         _collisionConfigID = iPhysicsCollisionConfig::INVALID_COLLISIONCONFIG_ID;
         _initialized = true;

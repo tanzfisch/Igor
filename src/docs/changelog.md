@@ -51,6 +51,8 @@ Changelog                           {#changelog}
 - #517 fixed pale shoreline rim and shallow water tint over sand
 - #510 physics raycast queries returning closest or all hits with entity filters
 - #510 physics shape cast queries for spheres, capsules and boxes
+- #508 shared colliders for physics bodies with identical shapes
+- #508 compound sub collisions are released after the compound is built
 
 0.46.0
 ------
