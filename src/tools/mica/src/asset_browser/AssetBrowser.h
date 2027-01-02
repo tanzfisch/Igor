@@ -30,6 +30,8 @@
 #define ASSET_BROWSER_H
 
 #include <igor/igor.h>
+
+#include "AssetBrowserFolderDialog.h"
 using namespace igor;
 
 IGOR_EVENT_DEFINITION(ResourceSelectionChanged, const iResourceID &);
@@ -132,6 +134,26 @@ private:
      */
     iDialogMenu _contextMenu;
 
+    /*! dialog for creating and renaming project folders
+     */
+    AssetBrowserFolderDialog _folderDialog;
+
+    /*! confirmation dialog for deleting a project folder
+     */
+    iDialogMessageBox _deleteFolderDialog;
+
+    /*! dialog showing folder operation errors
+     */
+    iDialogMessageBox _folderErrorDialog;
+
+    /*! project folder targeted by the folder context menu
+     */
+    iaString _folderTarget;
+
+    /*! project that was open when the folder context menu was opened
+     */
+    iaString _folderProject;
+
     /*! current selected path
      */
     iaString _currentPath;
@@ -219,6 +241,57 @@ private:
     \param source the source widget of this event
     */
    void onSelectionChangedTree(const iWidgetPtr source);
+
+    /*! opens the context menu of a folder in the project tree
+
+    \param source the clicked tree widget
+     */
+    void onContextMenuProjectTree(const iWidgetPtr source);
+
+    /*! \returns true if the folder context menu target still belongs to the current editable project
+     */
+    bool isFolderTargetEditable() const;
+
+    /*! opens the dialog to create a subfolder
+
+    \param source the source widget
+     */
+    void onCreateFolder(iWidgetPtr source);
+
+    /*! opens the dialog to rename the target folder
+
+    \param source the source widget
+     */
+    void onRenameFolder(iWidgetPtr source);
+
+    /*! opens the confirmation dialog to delete the target folder
+
+    \param source the source widget
+     */
+    void onDeleteFolder(iWidgetPtr source);
+
+    /*! deletes the target folder if the user confirmed
+
+    \param dialog the confirmation dialog
+     */
+    void onDeleteFolderClosed(iDialogPtr dialog);
+
+    /*! kinds of project folder operations
+     */
+    enum class FolderOperation
+    {
+        Create,
+        Rename,
+        Delete
+    };
+
+    /*! refreshes the project tree after a folder operation and selects the resulting folder
+
+    \param operation the performed operation
+    \param folder the folder that was the target of the operation
+    \param result the resulting folder, or the parent after deletion
+     */
+    void refreshAfterFolderOperation(FolderOperation operation, const iaString &folder, const iaString &result);
 
     /*! handle context menu event
 

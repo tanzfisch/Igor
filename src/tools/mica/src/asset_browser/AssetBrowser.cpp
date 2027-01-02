@@ -5,8 +5,11 @@
 #include "AssetBrowser.h"
 
 #include "UserControlResourceIcon.h"
+#include "AssetBrowserFolders.h"
 
 #include <algorithm>
+#include <filesystem>
+#include <vector>
 #include <cmath>
 
 AssetBrowser::AssetBrowser()
@@ -92,6 +95,7 @@ void AssetBrowser::initUI()
     _treeView->setVerticalAlignment(iVerticalAlignment::Stretch);
     _treeView->setHorizontalAlignment(iHorizontalAlignment::Stretch);
     _treeView->getSelectionChangedEvent().add(iSelectionChangedDelegate(this, &AssetBrowser::onSelectionChangedTree));
+    _treeView->getContextMenuTreeViewEvent().add(iContextMenuTreeViewDelegate(this, &AssetBrowser::onContextMenuProjectTree));
     _treeView->setFilter(IGOR_ITEM_DATA_ICON, "igor_icon_folder");
     treeSplitter->addWidget(_treeView);
 
@@ -194,6 +198,244 @@ void AssetBrowser::updateViewLayout()
         _gridView->setMinCellSpacing(20);
         _gridView->setVerticalCellSpacing(22);
     }
+}
+
+namespace
+{
+    struct FolderTreeEntry
+    {
+        iItemPath _path;
+        iaString _relativePath;
+        bool _folder = false;
+    };
+
+    void collectFolderTree(iItemPtr item, const iItemPath &path, std::vector<FolderTreeEntry> &entries)
+    {
+        FolderTreeEntry entry;
+        entry._path = path;
+        if (item->hasValue("relativePath"))
+        {
+            entry._relativePath = item->getValue<iaString>("relativePath");
+        }
+        entry._folder = item->hasValue(IGOR_ITEM_DATA_ICON) && item->getValue<iaString>(IGOR_ITEM_DATA_ICON) == iaString("igor_icon_folder");
+        entries.push_back(entry);
+
+        for (auto child : item->getItems())
+        {
+            iItemPath childPath = path;
+            childPath += child->getID();
+            collectFolderTree(child, childPath, entries);
+        }
+    }
+
+    std::vector<FolderTreeEntry> getFolderTree(iItemData *data)
+    {
+        std::vector<FolderTreeEntry> entries;
+        if (data != nullptr)
+        {
+            for (auto item : data->getItems())
+            {
+                collectFolderTree(item, iItemPath(item->getID()), entries);
+            }
+        }
+        return entries;
+    }
+
+    bool isFolderOrBelow(const iaString &path, const iaString &folder)
+    {
+        const std::wstring p(path.getData());
+        const std::wstring f(folder.getData());
+        return p == f || (p.size() > f.size() && p.compare(0, f.size(), f) == 0 && p[f.size()] == L'/');
+    }
+}
+
+void AssetBrowser::onContextMenuProjectTree(const iWidgetPtr source)
+{
+    if (source == nullptr || !source->getUserData().hasValue() ||
+        source->getUserData().getType() != iAnyType::iItemPath || _itemData == nullptr)
+    {
+        return;
+    }
+
+    const iItemPath path = source->getUserData().getValue<iItemPath>();
+    const iItemPtr item = _itemData->getItem(path);
+    if (item == nullptr || !item->hasValue("relativePath") || !item->hasValue(IGOR_ITEM_DATA_ICON) ||
+        item->getValue<iaString>(IGOR_ITEM_DATA_ICON) != iaString("igor_icon_folder"))
+    {
+        return;
+    }
+
+    _folderTarget = item->getValue<iaString>("relativePath");
+    _folderProject = _projectFolder;
+    if (!isFolderTargetEditable())
+    {
+        return;
+    }
+
+    _contextMenu.clear();
+    _contextMenu.setPos(iMouse::getInstance().getPosition());
+    _contextMenu.addCallback(iClickDelegate(this, &AssetBrowser::onCreateFolder), "Create Folder", "Create a subfolder");
+    if (!_folderTarget.isEmpty() && path.getPath().size() > 1)
+    {
+        _contextMenu.addCallback(iClickDelegate(this, &AssetBrowser::onRenameFolder), "Rename Folder", "Rename this folder and update its registered assets");
+        _contextMenu.addCallback(iClickDelegate(this, &AssetBrowser::onDeleteFolder), "Delete Folder", "Delete this folder and its contents");
+    }
+    _contextMenu.open();
+}
+
+bool AssetBrowser::isFolderTargetEditable() const
+{
+    if (_projectFolder.isEmpty() || _projectFolder != _folderProject)
+    {
+        return false;
+    }
+    if (iProject::isInstantiated() && iProject::getInstance().isLoaded() &&
+        iProject::getInstance().getMode() != iProject::iMode::Edit)
+    {
+        return false;
+    }
+
+    const iaPath projectDir(_projectFolder);
+    const iaString path = _folderTarget.isEmpty() ? projectDir.getAbsolutePath() : iaPath::fixPath(projectDir.getAbsolutePath() + IGOR_PATHSEPARATOR + _folderTarget);
+    return !iResourceManager::getInstance().isInEngineDataFolder(path);
+}
+
+void AssetBrowser::onCreateFolder(iWidgetPtr source)
+{
+    if (!isFolderTargetEditable())
+    {
+        return;
+    }
+    _folderDialog.open("Create Folder", "", "Create", [this](const iaString &name, iaString &error)
+                       {
+                           if (!isFolderTargetEditable())
+                           {
+                               error = "The project is no longer editable.";
+                               return false;
+                           }
+                           if (!AssetBrowserFolders::create(_projectFolder, _folderTarget, name, error))
+                           {
+                               return false;
+                           }
+                           const iaString result = _folderTarget.isEmpty() ? name : _folderTarget + IGOR_PATHSEPARATOR + name;
+                           refreshAfterFolderOperation(FolderOperation::Create, _folderTarget, result);
+                           return true;
+                       });
+}
+
+void AssetBrowser::onRenameFolder(iWidgetPtr source)
+{
+    if (!isFolderTargetEditable() || _folderTarget.isEmpty())
+    {
+        return;
+    }
+    const std::filesystem::path folder(_folderTarget.getData());
+    const iaString initial(folder.filename().wstring().c_str());
+    _folderDialog.open("Rename Folder", initial, "Rename", [this](const iaString &name, iaString &error)
+                       {
+                           if (!isFolderTargetEditable())
+                           {
+                               error = "The project is no longer editable.";
+                               return false;
+                           }
+                           if (!AssetBrowserFolders::rename(_projectFolder, _folderTarget, name, error))
+                           {
+                               return false;
+                           }
+                           const std::filesystem::path result = std::filesystem::path(_folderTarget.getData()).parent_path() / std::filesystem::path(name.getData());
+                           refreshAfterFolderOperation(FolderOperation::Rename, _folderTarget, iaString(result.wstring().c_str()));
+                           return true;
+                       });
+}
+
+void AssetBrowser::onDeleteFolder(iWidgetPtr source)
+{
+    if (!isFolderTargetEditable() || _folderTarget.isEmpty())
+    {
+        return;
+    }
+    _deleteFolderDialog.open(iaString("Do you really want to delete the folder \"") + _folderTarget + "\" and all of its contents?",
+                             iMessageBoxButtons::YesNo, iDialogCloseDelegate(this, &AssetBrowser::onDeleteFolderClosed));
+}
+
+void AssetBrowser::onDeleteFolderClosed(iDialogPtr dialog)
+{
+    if (dialog->getReturnState() != iDialogReturnState::Yes || !isFolderTargetEditable() || _folderTarget.isEmpty())
+    {
+        return;
+    }
+
+    iaString error;
+    const bool deleted = AssetBrowserFolders::remove(_projectFolder, _folderTarget, error);
+    const std::filesystem::path folder(_folderTarget.getData());
+    const bool exists = std::filesystem::exists(std::filesystem::path(_projectFolder.getData()) / folder);
+    const iaString parent(folder.parent_path().wstring().c_str());
+    refreshAfterFolderOperation(FolderOperation::Delete, _folderTarget, exists ? _folderTarget : parent);
+    if (!deleted)
+    {
+        _folderErrorDialog.open(error, iMessageBoxButtons::Ok);
+    }
+}
+
+void AssetBrowser::refreshAfterFolderOperation(FolderOperation operation, const iaString &folder, const iaString &result)
+{
+    std::vector<iaString> expanded;
+    for (const auto &entry : getFolderTree(_itemData.get()))
+    {
+        if (!entry._folder || !_treeView->isExpanded(entry._path))
+        {
+            continue;
+        }
+        iaString relative = entry._relativePath;
+        if (isFolderOrBelow(relative, folder) && !folder.isEmpty())
+        {
+            if (operation == FolderOperation::Rename)
+            {
+                const std::wstring oldPath(relative.getData());
+                const std::wstring suffix = oldPath.substr(folder.getLength());
+                relative = result + iaString(suffix.c_str());
+            }
+            else if (operation == FolderOperation::Delete && result != folder)
+            {
+                continue;
+            }
+        }
+        expanded.push_back(relative);
+    }
+
+    _gridView->clear();
+    onUpdateFilesystem();
+
+    std::vector<iItemPath> selection;
+    for (const auto &entry : getFolderTree(_itemData.get()))
+    {
+        if (!entry._folder)
+        {
+            continue;
+        }
+        if (std::find(expanded.begin(), expanded.end(), entry._relativePath) != expanded.end())
+        {
+            _treeView->setExpanded(entry._path, true);
+        }
+        if (entry._relativePath == result || result.isEmpty() && entry._path.getPath().size() == 1)
+        {
+            selection = {entry._path};
+        }
+        if (operation == FolderOperation::Create)
+        {
+            if (entry._relativePath == result || (isFolderOrBelow(result, entry._relativePath)) || entry._relativePath.isEmpty())
+            {
+                _treeView->setExpanded(entry._path, true);
+            }
+        }
+        else if ((entry._relativePath.isEmpty() || isFolderOrBelow(result, entry._relativePath)) && entry._relativePath != result)
+        {
+            _treeView->setExpanded(entry._path, true);
+        }
+    }
+
+    _showingEngineAssets = false;
+    _treeView->setSelectedItemPaths(selection);
 }
 
 void AssetBrowser::OnContextMenu(iWidgetPtr source)
@@ -502,6 +744,15 @@ void AssetBrowser::onProjectLoaded(const iaString &projectfile)
 
 void AssetBrowser::onProjectUnloaded()
 {
+    _folderProject = "";
+    if (_folderDialog.isOpen())
+    {
+        _folderDialog.close();
+    }
+    if (_deleteFolderDialog.isOpen())
+    {
+        _deleteFolderDialog.close();
+    }
 }
 
 void AssetBrowser::onProjectReloaded()

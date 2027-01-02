@@ -978,6 +978,57 @@ namespace igor
         return param;
     }
 
+    void iResourceManager::setFilenameInDictionary(const iResourceID &resourceID, const iaString &filename)
+    {
+        if (isEngineResource(resourceID))
+        {
+            con_warn("can't change filename of read-only engine resource " << resourceID);
+            return;
+        }
+
+        const iaString previous = _resourceDictionary.getFilename(resourceID);
+        if (previous.isEmpty())
+        {
+            return;
+        }
+
+        const iaString oldFilename = previous;
+        const std::filesystem::path oldPath(oldFilename.getData());
+        const std::filesystem::path newPath(filename.getData());
+        _resourceDictionary.setFilename(resourceID, filename);
+
+        auto resource = getResource(resourceID);
+        if (resource != nullptr)
+        {
+            auto remap = [&](const iaString &source) -> iaString
+            {
+                if (source == oldFilename || source.isEmpty())
+                {
+                    return filename;
+                }
+                const std::filesystem::path sourcePath(source.getData());
+                if (sourcePath.is_absolute() && !oldPath.is_absolute())
+                {
+                    const std::wstring fullText = sourcePath.wstring();
+                    const std::wstring suffix = L"/" + oldPath.wstring();
+                    if (fullText.size() >= suffix.size() &&
+                        fullText.compare(fullText.size() - suffix.size(), suffix.size(), suffix) == 0)
+                    {
+                        return iaString((fullText.substr(0, fullText.size() - oldPath.wstring().size()) + newPath.wstring()).c_str());
+                    }
+                }
+                return filename;
+            };
+
+            resource->setSource(remap(resource->getSource()));
+            if (resource->_parameters.hasParameter(IGOR_RESOURCE_PARAM_SOURCE))
+            {
+                resource->_parameters.setParameter(IGOR_RESOURCE_PARAM_SOURCE,
+                    remap(resource->_parameters.getParameterValue<iaString>(IGOR_RESOURCE_PARAM_SOURCE)));
+            }
+        }
+    }
+
     void iResourceManager::removeFromDictionary(const iResourceID &resourceID)
     {
         if (isEngineResource(resourceID))
