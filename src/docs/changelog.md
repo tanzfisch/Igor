@@ -4,6 +4,7 @@ Changelog                           {#changelog}
 ------
 
 - #523 keep or reload cpu mesh data automatically for mesh colliders
+- #524 view projection and unprojection use camera component fov and clip planes
 - #536 voxel shape generator with planet, asteroid and floating islands base shapes
 - #536 base shape selector and shape parameters in mica terrain editor and terrain properties
 - #521 kinematic physics bodies driven by the entity transform
