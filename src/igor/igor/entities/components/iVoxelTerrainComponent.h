@@ -121,7 +121,7 @@ namespace igor
 
         /*! largest per-axis discovery boundary (in lowest-LOD blocks) used for unbounded/infinite terrain
 
-        In iVoxelTerrainSystem, finite terrains use block coordinates [0, maxDiscoveryBoundaries) and infinite terrains use [-maxDiscoveryBoundaries, maxDiscoveryBoundaries); block coordinates are
+        In iVoxelTerrainSystem, finite terrains use block coordinates [minDiscoveryBoundaries, maxDiscoveryBoundaries) and infinite terrains use [-maxDiscoveryBoundaries, maxDiscoveryBoundaries); block coordinates are
         multiplied by 2^(lowestLOD - lod) <= 1024 during neighbour checks, so 100000 stays well below
         int64 overflow while covering ~3.28 billion voxels per axis at MAX_LOD_COUNT.
         */
@@ -303,6 +303,21 @@ namespace igor
         */
         const iaVector3I &getMaxDiscoveryBoundaries() const;
 
+        /*! sets the lower discovery boundaries in lowest-LOD block coordinates and resets generated terrain blocks
+
+        Finite terrains discover lowest-LOD blocks in [minDiscoveryBoundaries, maxDiscoveryBoundaries) along each axis.
+        Negative values let a finite terrain extend below the terrain origin, e.g. for a seafloor.
+        Each axis must be at least -INFINITE_DISCOVERY_BOUNDARY and smaller than the matching max discovery boundary.
+        Infinite axes ignore the lower discovery boundaries. Defaults to (0, 0, 0).
+
+        \param minDiscoveryBoundaries per-axis lower discovery limit in lowest-LOD blocks
+        */
+        void setMinDiscoveryBoundaries(const iaVector3I &minDiscoveryBoundaries);
+
+        /*! \returns lower discovery boundaries in lowest-LOD block coordinates
+        */
+        const iaVector3I &getMinDiscoveryBoundaries() const;
+
         /*! \returns true if the given entity ID is a runtime-generated voxel block entity owned by this terrain
 
         \param entityID the entity ID to check
@@ -382,7 +397,7 @@ namespace igor
         /*! calculates the world bounding sphere of the terrain
 
         If the discovery boundaries are finite, the bounds cover the whole discovery area:
-        from the terrain origin to maxDiscoveryBoundaries lowest-LOD blocks along each axis.
+        from minDiscoveryBoundaries to maxDiscoveryBoundaries lowest-LOD blocks along each axis.
         The lowest-LOD block size is VOXEL_BLOCK_SIZE * 2^lowestLOD voxels, scaled by the voxel size.
         The terrain origin is the entity position, or the nearest parent transform if the entity has none.
 
@@ -402,6 +417,10 @@ namespace igor
         /*! the discovery boundaries
         */
         iaVector3I _maxDiscoveryBoundaries = iaVector3I(100000, 100000, 100000);
+
+        /*! the lower discovery boundaries of finite terrains
+        */
+        iaVector3I _minDiscoveryBoundaries = iaVector3I(0, 0, 0);
 
         /*! lowest allowed lod (lodCount - 1)
         */

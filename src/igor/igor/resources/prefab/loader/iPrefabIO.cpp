@@ -519,6 +519,14 @@ namespace igor
             component->setMaxDiscoveryBoundaries(iaVector3I(b[0].get<int64>(), b[1].get<int64>(), b[2].get<int64>()));
         }
 
+        if (componentJson.contains("minDiscoveryBoundaries") &&
+            componentJson["minDiscoveryBoundaries"].is_array() &&
+            componentJson["minDiscoveryBoundaries"].size() == 3)
+        {
+            const auto &b = componentJson["minDiscoveryBoundaries"];
+            component->setMinDiscoveryBoundaries(iaVector3I(b[0].get<int64>(), b[1].get<int64>(), b[2].get<int64>()));
+        }
+
         if (componentJson.contains("discoveryDistance") &&
             componentJson["discoveryDistance"].is_array() &&
             componentJson["discoveryDistance"].size() == 3)
@@ -731,6 +739,9 @@ namespace igor
 
         const auto &b = component->getMaxDiscoveryBoundaries();
         componentJson["maxDiscoveryBoundaries"] = json::array({b._x, b._y, b._z});
+
+        const auto &mb = component->getMinDiscoveryBoundaries();
+        componentJson["minDiscoveryBoundaries"] = json::array({mb._x, mb._y, mb._z});
 
         const auto &d = component->getDiscoveryDistance();
         componentJson["discoveryDistance"] = json::array({d._x, d._y, d._z});

@@ -64,9 +64,9 @@ namespace igor
         return false;
     }
 
-    static int64 lowerDiscoveryBoundary(int64 maxDiscoveryBoundary)
+    static int64 lowerDiscoveryBoundary(int64 maxDiscoveryBoundary, int64 minDiscoveryBoundary)
     {
-        return maxDiscoveryBoundary >= iVoxelTerrainComponent::INFINITE_DISCOVERY_BOUNDARY ? -maxDiscoveryBoundary : 0;
+        return maxDiscoveryBoundary >= iVoxelTerrainComponent::INFINITE_DISCOVERY_BOUNDARY ? -maxDiscoveryBoundary : minDiscoveryBoundary;
     }
 
     static int64 floorDiv(int64 value, int64 divisor)
@@ -252,9 +252,9 @@ namespace igor
         min = floorDiv(min, worldBlockSize);
         max = floorDiv(max, worldBlockSize);
 
-        min._x = std::max(min._x, lowerDiscoveryBoundary(terrain->_maxDiscoveryBoundaries._x));
-        min._y = std::max(min._y, lowerDiscoveryBoundary(terrain->_maxDiscoveryBoundaries._y));
-        min._z = std::max(min._z, lowerDiscoveryBoundary(terrain->_maxDiscoveryBoundaries._z));
+        min._x = std::max(min._x, lowerDiscoveryBoundary(terrain->_maxDiscoveryBoundaries._x, terrain->_minDiscoveryBoundaries._x));
+        min._y = std::max(min._y, lowerDiscoveryBoundary(terrain->_maxDiscoveryBoundaries._y, terrain->_minDiscoveryBoundaries._y));
+        min._z = std::max(min._z, lowerDiscoveryBoundary(terrain->_maxDiscoveryBoundaries._z, terrain->_minDiscoveryBoundaries._z));
 
         max._x = std::min(max._x, terrain->_maxDiscoveryBoundaries._x);
         max._y = std::min(max._y, terrain->_maxDiscoveryBoundaries._y);
@@ -441,9 +441,9 @@ namespace igor
             stop._y += terrain->_voxelBlockDiscoveryDistance._y;
             stop._z += terrain->_voxelBlockDiscoveryDistance._z;
 
-            start._x = std::max(start._x, lowerDiscoveryBoundary(terrain->_maxDiscoveryBoundaries._x));
-            start._y = std::max(start._y, lowerDiscoveryBoundary(terrain->_maxDiscoveryBoundaries._y));
-            start._z = std::max(start._z, lowerDiscoveryBoundary(terrain->_maxDiscoveryBoundaries._z));
+            start._x = std::max(start._x, lowerDiscoveryBoundary(terrain->_maxDiscoveryBoundaries._x, terrain->_minDiscoveryBoundaries._x));
+            start._y = std::max(start._y, lowerDiscoveryBoundary(terrain->_maxDiscoveryBoundaries._y, terrain->_minDiscoveryBoundaries._y));
+            start._z = std::max(start._z, lowerDiscoveryBoundary(terrain->_maxDiscoveryBoundaries._z, terrain->_minDiscoveryBoundaries._z));
 
             stop._x = std::min(stop._x, terrain->_maxDiscoveryBoundaries._x);
             stop._y = std::min(stop._y, terrain->_maxDiscoveryBoundaries._y);
@@ -955,9 +955,9 @@ namespace igor
                     }
 
                     const iaVector3I position = voxelBlock->_positionInLOD + iaVector3I(dx, dy, dz);
-                    if (position._x < lowerDiscoveryBoundary(terrain->_maxDiscoveryBoundaries._x) * extentScale ||
-                        position._y < lowerDiscoveryBoundary(terrain->_maxDiscoveryBoundaries._y) * extentScale ||
-                        position._z < lowerDiscoveryBoundary(terrain->_maxDiscoveryBoundaries._z) * extentScale ||
+                    if (position._x < lowerDiscoveryBoundary(terrain->_maxDiscoveryBoundaries._x, terrain->_minDiscoveryBoundaries._x) * extentScale ||
+                        position._y < lowerDiscoveryBoundary(terrain->_maxDiscoveryBoundaries._y, terrain->_minDiscoveryBoundaries._y) * extentScale ||
+                        position._z < lowerDiscoveryBoundary(terrain->_maxDiscoveryBoundaries._z, terrain->_minDiscoveryBoundaries._z) * extentScale ||
                         position._x >= terrain->_maxDiscoveryBoundaries._x * extentScale ||
                         position._y >= terrain->_maxDiscoveryBoundaries._y * extentScale ||
                         position._z >= terrain->_maxDiscoveryBoundaries._z * extentScale)
@@ -1194,9 +1194,9 @@ namespace igor
         for (int i = 0; i < 6; ++i)
         {
             const iaVector3I neighbourPos = voxelBlock->_positionInLOD + offsets[i];
-            if (neighbourPos._x < lowerDiscoveryBoundary(terrain->_maxDiscoveryBoundaries._x) * extentScale ||
-                neighbourPos._y < lowerDiscoveryBoundary(terrain->_maxDiscoveryBoundaries._y) * extentScale ||
-                neighbourPos._z < lowerDiscoveryBoundary(terrain->_maxDiscoveryBoundaries._z) * extentScale ||
+            if (neighbourPos._x < lowerDiscoveryBoundary(terrain->_maxDiscoveryBoundaries._x, terrain->_minDiscoveryBoundaries._x) * extentScale ||
+                neighbourPos._y < lowerDiscoveryBoundary(terrain->_maxDiscoveryBoundaries._y, terrain->_minDiscoveryBoundaries._y) * extentScale ||
+                neighbourPos._z < lowerDiscoveryBoundary(terrain->_maxDiscoveryBoundaries._z, terrain->_minDiscoveryBoundaries._z) * extentScale ||
                 neighbourPos._x >= maxX || neighbourPos._y >= maxY || neighbourPos._z >= maxZ)
             {
                 continue;

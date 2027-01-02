@@ -251,6 +251,7 @@ namespace igor
         component->_isoLevel = _isoLevel;
         component->_voxelSizeExponent = _voxelSizeExponent;
         component->_voxelBlockDiscoveryDistance = _voxelBlockDiscoveryDistance;
+        component->_minDiscoveryBoundaries = _minDiscoveryBoundaries;
         component->_customDiscoveryDistance = _customDiscoveryDistance;
         return component;
     }
@@ -529,6 +530,8 @@ namespace igor
         con_assert(maxDiscoveryBoundaries._x > 0 && maxDiscoveryBoundaries._y > 0 && maxDiscoveryBoundaries._z > 0,
                    "discovery boundaries out of range");
         if (maxDiscoveryBoundaries._x <= 0 || maxDiscoveryBoundaries._y <= 0 || maxDiscoveryBoundaries._z <= 0 ||
+            maxDiscoveryBoundaries._x <= _minDiscoveryBoundaries._x || maxDiscoveryBoundaries._y <= _minDiscoveryBoundaries._y ||
+            maxDiscoveryBoundaries._z <= _minDiscoveryBoundaries._z ||
             maxDiscoveryBoundaries == _maxDiscoveryBoundaries)
         {
             return;
@@ -542,6 +545,30 @@ namespace igor
     const iaVector3I &iVoxelTerrainComponent::getMaxDiscoveryBoundaries() const
     {
         return _maxDiscoveryBoundaries;
+    }
+
+    void iVoxelTerrainComponent::setMinDiscoveryBoundaries(const iaVector3I &minDiscoveryBoundaries)
+    {
+        con_assert(minDiscoveryBoundaries._x >= -INFINITE_DISCOVERY_BOUNDARY && minDiscoveryBoundaries._x < _maxDiscoveryBoundaries._x &&
+                       minDiscoveryBoundaries._y >= -INFINITE_DISCOVERY_BOUNDARY && minDiscoveryBoundaries._y < _maxDiscoveryBoundaries._y &&
+                       minDiscoveryBoundaries._z >= -INFINITE_DISCOVERY_BOUNDARY && minDiscoveryBoundaries._z < _maxDiscoveryBoundaries._z,
+                   "lower discovery boundaries out of range");
+        if (minDiscoveryBoundaries._x < -INFINITE_DISCOVERY_BOUNDARY || minDiscoveryBoundaries._x >= _maxDiscoveryBoundaries._x ||
+            minDiscoveryBoundaries._y < -INFINITE_DISCOVERY_BOUNDARY || minDiscoveryBoundaries._y >= _maxDiscoveryBoundaries._y ||
+            minDiscoveryBoundaries._z < -INFINITE_DISCOVERY_BOUNDARY || minDiscoveryBoundaries._z >= _maxDiscoveryBoundaries._z ||
+            minDiscoveryBoundaries == _minDiscoveryBoundaries)
+        {
+            return;
+        }
+
+        _minDiscoveryBoundaries = minDiscoveryBoundaries;
+        reset();
+        increaseVersion();
+    }
+
+    const iaVector3I &iVoxelTerrainComponent::getMinDiscoveryBoundaries() const
+    {
+        return _minDiscoveryBoundaries;
     }
 
     bool iVoxelTerrainComponent::isBlockEntity(const iEntityID &entityID) const
@@ -726,7 +753,9 @@ namespace igor
         {
             const float64 lowestLODBlockSize = static_cast<float64>(iVoxelBlock::VOXEL_BLOCK_SIZE) *
                                                static_cast<float64>(1u << _lowestLOD) * voxelSize;
-            localMin.set(0.0, 0.0, 0.0);
+            localMin.set(static_cast<float64>(_minDiscoveryBoundaries._x) * lowestLODBlockSize,
+                         static_cast<float64>(_minDiscoveryBoundaries._y) * lowestLODBlockSize,
+                         static_cast<float64>(_minDiscoveryBoundaries._z) * lowestLODBlockSize);
             localMax.set(static_cast<float64>(_maxDiscoveryBoundaries._x) * lowestLODBlockSize,
                          static_cast<float64>(_maxDiscoveryBoundaries._y) * lowestLODBlockSize,
                          static_cast<float64>(_maxDiscoveryBoundaries._z) * lowestLODBlockSize);
