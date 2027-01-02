@@ -1174,6 +1174,9 @@ namespace igor
         if (componentJson.contains("opacityAbsorptionDistance")) component->setOpacityAbsorptionDistance(componentJson["opacityAbsorptionDistance"].get<float64>());
         if (componentJson.contains("shoreFoamWidth")) component->setShoreFoamWidth(componentJson["shoreFoamWidth"].get<float64>());
         if (componentJson.contains("refractionStrength")) component->setRefractionStrength(componentJson["refractionStrength"].get<float64>());
+        if (componentJson.contains("depthVerticalBlend")) component->setDepthVerticalBlend(componentJson["depthVerticalBlend"].get<float64>());
+        if (componentJson.contains("fresnelBias")) component->setFresnelBias(componentJson["fresnelBias"].get<float64>());
+        if (componentJson.contains("fresnelPower")) component->setFresnelPower(componentJson["fresnelPower"].get<float64>());
         entity->addComponent(component);
     }
 
@@ -1198,6 +1201,9 @@ namespace igor
         componentJson["opacityAbsorptionDistance"] = component->getOpacityAbsorptionDistance();
         componentJson["shoreFoamWidth"] = component->getShoreFoamWidth();
         componentJson["refractionStrength"] = component->getRefractionStrength();
+        componentJson["depthVerticalBlend"] = component->getDepthVerticalBlend();
+        componentJson["fresnelBias"] = component->getFresnelBias();
+        componentJson["fresnelPower"] = component->getFresnelPower();
     }
 
     void iPrefabIO::connectEntity(iEntityScenePtr scene, const json &entityJson)

@@ -652,6 +652,150 @@ IAUX_TEST(WaterOceanTests, WaterDepthParametersPrefabRoundTripAndDefaults)
     }
 }
 
+IAUX_TEST(WaterOceanTests, WaterShadingParametersValidationAndCopy)
+{
+    iWaterTestGuard guard;
+    iEntityScenePtr scene = iEntitySystemModule::getInstance().createScene("water_shading_params_test");
+    iEntityPtr entity = scene->createEntity("ocean");
+    auto water = entity->addComponent(new iWaterComponent());
+    IAUX_EXPECT_NEAR(water->getDepthVerticalBlend(), 1.0, 1e-9);
+    IAUX_EXPECT_NEAR(water->getFresnelBias(), 0.02, 1e-9);
+    IAUX_EXPECT_NEAR(water->getFresnelPower(), 5.0, 1e-9);
+
+    const uint16 version = water->getVersion();
+    const float64 nan = std::numeric_limits<float64>::quiet_NaN();
+    const float64 inf = std::numeric_limits<float64>::infinity();
+    water->setDepthVerticalBlend(nan);
+    water->setFresnelBias(inf);
+    water->setFresnelPower(-inf);
+    IAUX_EXPECT_EQUAL(water->getVersion(), version);
+
+    water->setDepthVerticalBlend(-1.0);
+    water->setFresnelBias(-1.0);
+    water->setFresnelPower(-1.0);
+    IAUX_EXPECT_NEAR(water->getDepthVerticalBlend(), 0.0, 1e-9);
+    IAUX_EXPECT_NEAR(water->getFresnelBias(), 0.0, 1e-9);
+    IAUX_EXPECT_NEAR(water->getFresnelPower(), 0.01, 1e-9);
+
+    water->setDepthVerticalBlend(2.0);
+    water->setFresnelBias(2.0);
+    IAUX_EXPECT_NEAR(water->getDepthVerticalBlend(), 1.0, 1e-9);
+    IAUX_EXPECT_NEAR(water->getFresnelBias(), 1.0, 1e-9);
+
+    water->setDepthVerticalBlend(0.65);
+    water->setFresnelBias(0.12);
+    water->setFresnelPower(8.5);
+    iEntityPtr copied = scene->createEntity(entity, false);
+    auto copiedWater = copied->getComponent<iWaterComponent>();
+    IAUX_EXPECT_TRUE(copiedWater != nullptr && copiedWater != water);
+    if (copiedWater != nullptr)
+    {
+        IAUX_EXPECT_NEAR(copiedWater->getDepthVerticalBlend(), 0.65, 1e-9);
+        IAUX_EXPECT_NEAR(copiedWater->getFresnelBias(), 0.12, 1e-9);
+        IAUX_EXPECT_NEAR(copiedWater->getFresnelPower(), 8.5, 1e-9);
+    }
+    iEntitySystemModule::getInstance().destroyScene(scene);
+}
+
+IAUX_TEST(WaterOceanTests, WaterShadingParametersPrefabRoundTripAndDefaults)
+{
+    iWaterTestGuard guard;
+    iEntityScenePtr scene = iEntitySystemModule::getInstance().createScene("prefab_water_shading_test");
+    iEntityPtr entity = scene->createEntity("ocean");
+    auto water = entity->addComponent(new iWaterComponent());
+    water->setDepthVerticalBlend(0.65);
+    water->setFresnelBias(0.12);
+    water->setFresnelPower(8.5);
+    const iEntityID entityID = entity->getID();
+
+    const iaString tmpPath("/tmp/igor_test_water_shading.prefab");
+    iParameters saveParams({{IGOR_RESOURCE_PARAM_TYPE, IGOR_RESOURCE_PREFAB},
+                            {IGOR_RESOURCE_PARAM_GENERATE, true},
+                            {IGOR_RESOURCE_PARAM_ENTITY_SCENE_ID, scene->getID()}});
+    iPrefabPtr savePrefab = iResourceManager::getInstance().loadResource<iPrefab>(saveParams);
+    IAUX_EXPECT_TRUE(iPrefabIO::write(tmpPath, savePrefab));
+    iEntitySystemModule::getInstance().destroyScene(scene);
+
+    json data = iJsonUtil::parse(tmpPath);
+    bool foundAll = false;
+    for (auto &entityJson : data["entityScene"]["entities"])
+    {
+        for (auto &componentJson : entityJson["components"])
+        {
+            if (componentJson.contains("depthVerticalBlend") &&
+                componentJson.contains("fresnelBias") &&
+                componentJson.contains("fresnelPower"))
+            {
+                foundAll = true;
+            }
+        }
+    }
+    IAUX_EXPECT_TRUE(foundAll);
+
+    iParameters loadParams({{IGOR_RESOURCE_PARAM_TYPE, IGOR_RESOURCE_PREFAB},
+                            {IGOR_RESOURCE_PARAM_GENERATE, true}});
+    iPrefabPtr loadPrefab = iResourceManager::getInstance().loadResource<iPrefab>(loadParams);
+    IAUX_EXPECT_TRUE(iPrefabIO::read(tmpPath, loadPrefab));
+    iEntityScenePtr loadedScene = iEntitySystemModule::getInstance().getScene(loadPrefab->getSceneID());
+    IAUX_EXPECT_TRUE(loadedScene != nullptr);
+    if (loadedScene != nullptr)
+    {
+        iEntityPtr loadedEntity = loadedScene->getEntity(entityID);
+        IAUX_EXPECT_TRUE(loadedEntity != nullptr);
+        if (loadedEntity != nullptr)
+        {
+            auto loadedWater = loadedEntity->getComponent<iWaterComponent>();
+            IAUX_EXPECT_TRUE(loadedWater != nullptr);
+            if (loadedWater != nullptr)
+            {
+                IAUX_EXPECT_NEAR(loadedWater->getDepthVerticalBlend(), 0.65, 1e-9);
+                IAUX_EXPECT_NEAR(loadedWater->getFresnelBias(), 0.12, 1e-9);
+                IAUX_EXPECT_NEAR(loadedWater->getFresnelPower(), 8.5, 1e-9);
+            }
+        }
+        iEntitySystemModule::getInstance().destroyScene(loadedScene);
+    }
+
+    for (auto &entityJson : data["entityScene"]["entities"])
+    {
+        for (auto &componentJson : entityJson["components"])
+        {
+            componentJson.erase("depthVerticalBlend");
+            componentJson.erase("fresnelBias");
+            componentJson.erase("fresnelPower");
+        }
+    }
+    const iaString legacyPath("/tmp/igor_test_water_shading_legacy.prefab");
+    {
+        std::ofstream out("/tmp/igor_test_water_shading_legacy.prefab");
+        out << data.dump(2);
+    }
+
+    iPrefabPtr legacyPrefab = iResourceManager::getInstance().loadResource<iPrefab>(loadParams);
+    IAUX_EXPECT_TRUE(iPrefabIO::read(legacyPath, legacyPrefab));
+    iEntityScenePtr legacyScene = iEntitySystemModule::getInstance().getScene(legacyPrefab->getSceneID());
+    IAUX_EXPECT_TRUE(legacyScene != nullptr);
+    if (legacyScene != nullptr)
+    {
+        iEntityPtr legacyEntity = legacyScene->getEntity(entityID);
+        IAUX_EXPECT_TRUE(legacyEntity != nullptr);
+        if (legacyEntity != nullptr)
+        {
+            auto legacyWater = legacyEntity->getComponent<iWaterComponent>();
+            IAUX_EXPECT_TRUE(legacyWater != nullptr);
+            if (legacyWater != nullptr)
+            {
+                IAUX_EXPECT_NEAR(legacyWater->getDepthVerticalBlend(), 1.0, 1e-9);
+                IAUX_EXPECT_NEAR(legacyWater->getFresnelBias(), 0.02, 1e-9);
+                IAUX_EXPECT_NEAR(legacyWater->getFresnelPower(), 5.0, 1e-9);
+            }
+        }
+        iEntitySystemModule::getInstance().destroyScene(legacyScene);
+    }
+    std::filesystem::remove("/tmp/igor_test_water_shading.prefab");
+    std::filesystem::remove("/tmp/igor_test_water_shading_legacy.prefab");
+}
+
 #ifdef WATER_TEST_EGL
     __eglMustCastToProperFunctionPointerType (*waterTestGetProc)(const char *) = nullptr;
 
@@ -1453,7 +1597,17 @@ IAUX_TEST(WaterOceanTests, DepthAwareWaterPixelShading)
     uint8 deepPix[4] = {0, 0, 0, 0};
     renderWithFloor(-1.0, iaColor4f(1.0f, 0.7f, 0.1f, 1.0f), shallowPix);
     renderWithFloor(-40.0, iaColor4f(1.0f, 0.7f, 0.1f, 1.0f), deepPix);
-    IAUX_EXPECT_TRUE(shallowPix[0] > deepPix[0] + 60);
+    uint8 shallowDarkPix[4] = {0, 0, 0, 0};
+    uint8 shallowBrightPix[4] = {0, 0, 0, 0};
+    uint8 deepDarkPix[4] = {0, 0, 0, 0};
+    uint8 deepBrightPix[4] = {0, 0, 0, 0};
+    renderWithFloor(-1.0, iaColor4f(0.0f, 0.0f, 0.0f, 1.0f), shallowDarkPix);
+    renderWithFloor(-1.0, iaColor4f(1.0f, 1.0f, 1.0f, 1.0f), shallowBrightPix);
+    renderWithFloor(-40.0, iaColor4f(0.0f, 0.0f, 0.0f, 1.0f), deepDarkPix);
+    renderWithFloor(-40.0, iaColor4f(1.0f, 1.0f, 1.0f, 1.0f), deepBrightPix);
+    IAUX_EXPECT_TRUE(shallowBrightPix[1] > shallowDarkPix[1] + 120);
+    IAUX_EXPECT_TRUE(deepBrightPix[1] < deepDarkPix[1] + 10);
+    IAUX_EXPECT_TRUE(shallowPix[1] > deepPix[1] + 60);
     IAUX_EXPECT_TRUE(deepPix[2] > deepPix[0]);
 
     uint8 noFoamPix[4] = {0, 0, 0, 0};
@@ -1498,5 +1652,366 @@ IAUX_TEST(WaterOceanTests, DepthAwareWaterPixelShading)
     renderer.setViewport(prevViewport);
     renderer.setViewMatrixFromCam(prevCamera);
     renderer.setModelMatrix(prevModel);
+}
+#endif
+
+#ifdef WATER_TEST_EGL
+namespace
+{
+    struct WaterShadingFixture
+    {
+        static constexpr int32 SIZE = 64;
+        WaterTestGPU gpu;
+        iWaterTestGuard guard;
+        iRenderer *renderer = nullptr;
+        iRenderTargetID previousTarget{};
+        iaRectanglei previousViewport{};
+        iaMatrixd previousCamera;
+        iaMatrixd previousModel;
+        iRenderTargetID target{};
+        iMeshPtr flatFloor;
+        iMeshPtr beachFloor;
+        iShaderPtr floorShader;
+        iWaterComponent water;
+        bool waterShaderLoaded = false;
+
+        WaterShadingFixture()
+        {
+            if (!gpu._available)
+            {
+                return;
+            }
+            if (!iRenderer::isInstantiated())
+            {
+                iRenderer::createInstance();
+            }
+            std::filesystem::path dataDir = std::filesystem::canonical("/proc/self/exe").parent_path();
+            while (!dataDir.empty() && !std::filesystem::exists(dataDir / "data" / "igor_resource_dictionary.json"))
+            {
+                if (dataDir == dataDir.parent_path())
+                {
+                    dataDir.clear();
+                    break;
+                }
+                dataDir = dataDir.parent_path();
+            }
+            iResourceManager::getInstance().addSearchPath(iaString((dataDir / "data").string().c_str()));
+            glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+
+            renderer = &iRenderer::getInstance();
+            previousTarget = renderer->getRenderTarget();
+            previousViewport = renderer->getViewport();
+            previousCamera = renderer->getCamMatrix();
+            previousModel = renderer->getModelMatrix();
+
+            auto buildFloor = [](float32 slope) -> iMeshPtr
+            {
+                iMeshBuilder builder;
+                builder.setJoinVertices(false);
+                const float32 s = 300.0f;
+                const uint32 v0 = builder.addVertex(iaVector3f(-s, slope * s, -s));
+                const uint32 v1 = builder.addVertex(iaVector3f(s, -slope * s, -s));
+                const uint32 v2 = builder.addVertex(iaVector3f(s, -slope * s, s));
+                const uint32 v3 = builder.addVertex(iaVector3f(-s, slope * s, s));
+                builder.addTriangle(v0, v1, v2);
+                builder.addTriangle(v0, v2, v3);
+                return builder.createMesh();
+            };
+            flatFloor = buildFloor(0.0f);
+            beachFloor = buildFloor(0.1f);
+
+            const char *vs =
+                "#version 450\n"
+                "layout(location = 0) in vec3 in_position;\n"
+                "uniform mat4 igor_modelViewProjection;\n"
+                "void main() { gl_Position = igor_modelViewProjection * vec4(in_position, 1.0); }\n";
+            const char *fs =
+                "#version 450\n"
+                "layout(location = 0) out vec4 out_color;\n"
+                "uniform vec4 igor_solidColor;\n"
+                "void main() { out_color = igor_solidColor; }\n";
+            iShaderProgramPtr program = iShaderProgram::create();
+            program->addSource(vs, iShaderObjectType::Vertex);
+            program->addSource(fs, iShaderObjectType::Fragment);
+            program->compile();
+            iParameters shaderParams({{IGOR_RESOURCE_PARAM_TYPE, IGOR_RESOURCE_SHADER},
+                                      {IGOR_RESOURCE_PARAM_GENERATE, true}});
+            floorShader = iResourceManager::getInstance().loadResource<iShader>(shaderParams);
+            floorShader->setShaderProgram(program);
+            floorShader->setRenderState(iRenderState::DepthTest, iRenderStateValue::On);
+            floorShader->setRenderState(iRenderState::DepthMask, iRenderStateValue::On);
+            floorShader->setRenderState(iRenderState::CullFace, iRenderStateValue::Off);
+            floorShader->setRenderState(iRenderState::Blend, iRenderStateValue::Off);
+
+            iShaderPtr waterShader = iResourceManager::getInstance().loadResource<iShader>(shaderParams);
+            waterShaderLoaded = iShaderIO::read(iaString((dataDir / "data" / "shaders" / "ocean_water.shader").string().c_str()), waterShader) && waterShader->isValid();
+            iParameters materialParams({{IGOR_RESOURCE_PARAM_TYPE, IGOR_RESOURCE_MATERIAL},
+                                        {IGOR_RESOURCE_PARAM_GENERATE, true},
+                                        {IGOR_RESOURCE_PARAM_SHADER, waterShader}});
+            water.*getWaterTestAccess(WaterTestMaterialTag()) = iResourceManager::getInstance().loadResource<iMaterial>(materialParams);
+
+            water.setResolution(32);
+            water.setDiscRadius(300.0);
+            water.setRadialRings(16);
+            water.setAngularSegments(32);
+            water.setAmplitudeScale(0.0);
+            water.setColorAbsorptionDistance(20.0);
+            water.setOpacityAbsorptionDistance(16.0);
+            water.setShoreFoamWidth(0.0);
+            water.setRefractionStrength(0.0);
+            water.setShallowColor(iaColor3f(0.16f, 0.72f, 0.66f));
+            water.setDeepColor(iaColor3f(0.04f, 0.30f, 0.38f));
+
+            target = renderer->createRenderTarget(SIZE, SIZE, iColorFormat::RGBA, iRenderTargetType::ToRenderBuffer, true);
+            renderer->setRenderTarget(target);
+            renderer->setViewport(0, 0, 1, 1);
+            renderer->setViewport(0, 0, SIZE, SIZE);
+            renderer->setPerspective(60.0, 0.5, 1000.0);
+            renderer->setDirectionalLight(0, iaVector3d(0.6, 0.8, 0.0));
+            renderer->setLightAmbient(0, iaColor3f(0.4f, 0.4f, 0.4f));
+            renderer->setLightDiffuse(0, iaColor3f(0.8f, 0.8f, 0.8f));
+            renderer->setLightSpecular(0, iaColor3f(0.0f, 0.0f, 0.0f));
+            setCamera(20.0, 90.0, 0.0);
+        }
+
+        ~WaterShadingFixture()
+        {
+            if (renderer != nullptr)
+            {
+                renderer->releaseSceneCopy();
+                renderer->setRenderTarget(previousTarget);
+                renderer->destroyRenderTarget(target);
+                renderer->setViewport(previousViewport);
+                renderer->setViewMatrixFromCam(previousCamera);
+                renderer->setModelMatrix(previousModel);
+            }
+        }
+
+        void setCamera(float64 height, float64 angleDegrees, float64 waterHeight)
+        {
+            const float64 angle = angleDegrees * 3.14159265358979323846 / 180.0;
+            const float64 distance = height / std::sin(angle);
+            iaMatrixd camera;
+            camera._right.set(1.0, 0.0, 0.0);
+            camera._top.set(0.0, std::cos(angle), -std::sin(angle));
+            camera._depth.set(0.0, std::sin(angle), std::cos(angle));
+            camera._pos.set(0.0, waterHeight + height, distance * std::cos(angle));
+            renderer->setViewMatrixFromCam(camera);
+        }
+
+        void drawFloor(float64 depth, const iaColor4f &color, float64 waterHeight = 0.0, bool beach = false)
+        {
+            renderer->clearColorBuffer(color);
+            renderer->clearDepthBuffer(1.0f);
+            iaMatrixd model;
+            model.translate(0.0, waterHeight - depth, 0.0);
+            renderer->setModelMatrix(model);
+            renderer->setColor(color);
+            renderer->setShader(floorShader);
+            renderer->drawMesh(beach ? beachFloor : flatFloor, nullptr);
+        }
+
+        std::vector<uint8> read()
+        {
+            std::vector<uint8> pixels(SIZE * SIZE * 4, 0);
+            renderer->readPixels(0, 0, SIZE, SIZE, iColorFormat::RGBA, pixels.data());
+            return pixels;
+        }
+
+        std::vector<uint8> center(float64 depth, const iaColor4f &color, float64 waterHeight = 0.0)
+        {
+            drawFloor(depth, color, waterHeight);
+            water.render(1.0, waterHeight);
+            std::vector<uint8> pixel(4, 0);
+            renderer->readPixels(31, 31, 1, 1, iColorFormat::RGBA, pixel.data());
+            return pixel;
+        }
+    };
+}
+#endif
+
+#ifdef WATER_TEST_EGL
+IAUX_TEST(WaterOceanTests, GrazingWaterKeepsVerticalShallowsTransparent)
+{
+    WaterShadingFixture f;
+    if (!f.gpu._available)
+    {
+        iaConsole::getInstance() << "offscreen OpenGL context is not available" << endl;
+        return;
+    }
+    IAUX_EXPECT_TRUE(f.waterShaderLoaded);
+
+    const iaColor4f dark(0.0f, 0.0f, 0.0f, 1.0f);
+    const iaColor4f bright(1.0f, 1.0f, 1.0f, 1.0f);
+    for (const float64 waterHeight : {0.0, 3.0})
+    {
+        for (const float64 angle : {90.0, 10.0})
+        {
+            f.setCamera(angle > 80.0 ? 20.0 : 2.0, angle, waterHeight);
+            const auto a = f.center(3.0, dark, waterHeight);
+            const auto b = f.center(3.0, bright, waterHeight);
+            const auto c = f.center(40.0, dark, waterHeight);
+            const auto d = f.center(40.0, bright, waterHeight);
+            const int32 shallowDifference = int32(b[1]) - int32(a[1]);
+            const int32 deepDifference = int32(d[1]) - int32(c[1]);
+            IAUX_EXPECT_TRUE(shallowDifference > 110);
+            IAUX_EXPECT_TRUE(shallowDifference > deepDifference + 50);
+        }
+    }
+}
+
+IAUX_TEST(WaterOceanTests, BeachContactHasNoPaleRim)
+{
+    WaterShadingFixture f;
+    if (!f.gpu._available)
+    {
+        iaConsole::getInstance() << "offscreen OpenGL context is not available" << endl;
+        return;
+    }
+    IAUX_EXPECT_TRUE(f.waterShaderLoaded);
+
+    const iaColor4f floorColor(0.12f, 0.10f, 0.08f, 1.0f);
+    for (const float64 angle : {90.0, 15.0})
+    {
+        f.setCamera(angle > 80.0 ? 10.0 : 3.0, angle, 0.0);
+        for (const float64 foam : {0.0, 0.85, 1.5})
+        {
+            f.water.setShoreFoamWidth(foam);
+            for (const float64 depth : {0.002, 0.005, 0.01, 0.02, 0.04, 0.08, 0.15, 0.3})
+            {
+                const auto p = f.center(depth, floorColor);
+                if (depth <= 0.005)
+                {
+                    IAUX_EXPECT_TRUE(p[0] < 60 && p[1] < 60 && p[2] < 60);
+                }
+            }
+        }
+    }
+
+    f.setCamera(20.0, 90.0, 0.0);
+    f.water.setAmplitudeScale(0.0);
+    f.water.setShoreFoamWidth(0.85);
+    f.water.setRefractionStrength(0.018);
+    f.drawFloor(0.0, floorColor, 0.0, true);
+    const auto before = f.read();
+    float floorDepth[WaterShadingFixture::SIZE] = {0};
+    glReadPixels(0, 32, WaterShadingFixture::SIZE, 1, GL_DEPTH_COMPONENT, GL_FLOAT, floorDepth);
+    f.water.render(1.0, 0.0);
+    const auto after = f.read();
+    int32 contactPixels = 0;
+    int32 foamPixels = 0;
+    for (int32 x = 0; x < WaterShadingFixture::SIZE; ++x)
+    {
+        const int32 i = (32 * WaterShadingFixture::SIZE + x) * 4;
+        const float64 nearPlane = 0.5;
+        const float64 farPlane = 1000.0;
+        const float64 z = floorDepth[x] * 2.0 - 1.0;
+        const float64 depth = (2.0 * nearPlane * farPlane) / (farPlane + nearPlane - z * (farPlane - nearPlane)) - 20.0;
+        if (depth < 0.04)
+        {
+            contactPixels++;
+            for (int32 c = 0; c < 3; ++c)
+            {
+                IAUX_EXPECT_TRUE(std::abs(int32(after[i + c]) - int32(before[i + c])) < 25);
+            }
+        }
+        else if (depth > 0.1 && depth < 0.6 && after[i] > before[i] + 60)
+        {
+            foamPixels++;
+        }
+    }
+    IAUX_EXPECT_TRUE(contactPixels > 30);
+    IAUX_EXPECT_TRUE(foamPixels > 5);
+}
+IAUX_TEST(WaterOceanTests, ShallowWaterOverSandReadsTurquoise)
+{
+    WaterShadingFixture f;
+    if (!f.gpu._available)
+    {
+        iaConsole::getInstance() << "offscreen OpenGL context is not available" << endl;
+        return;
+    }
+    IAUX_EXPECT_TRUE(f.waterShaderLoaded);
+
+    const iaColor4f sand(0.82f, 0.74f, 0.55f, 1.0f);
+    f.water.setShoreFoamWidth(0.85);
+    f.water.setRefractionStrength(0.018);
+    f.setCamera(20.0, 90.0, 0.0);
+    for (const float64 depth : {1.0, 1.5, 2.0, 3.0})
+    {
+        const auto p = f.center(depth, sand);
+        if (depth >= 1.0 && depth <= 3.0)
+        {
+            IAUX_EXPECT_TRUE(int32(p[1]) > int32(p[0]) + 40);
+            IAUX_EXPECT_TRUE(int32(p[2]) > int32(p[0]) + 30);
+            IAUX_EXPECT_TRUE(p[1] > 110);
+        }
+    }
+    IAUX_EXPECT_TRUE(f.renderer->hasValidSceneCopy());
+}
+#endif
+
+#ifdef WATER_TEST_EGL
+IAUX_TEST(WaterOceanTests, WaterDepthBlendAndFresnelChangeShading)
+{
+    WaterShadingFixture f;
+    if (!f.gpu._available)
+    {
+        iaConsole::getInstance() << "offscreen OpenGL context is not available" << endl;
+        return;
+    }
+    IAUX_EXPECT_TRUE(f.waterShaderLoaded);
+
+    const iaColor4f dark(0.0f, 0.0f, 0.0f, 1.0f);
+    const iaColor4f bright(1.0f, 1.0f, 1.0f, 1.0f);
+    f.setCamera(2.0, 10.0, 0.0);
+    auto transparency = [&]() -> int32
+    {
+        const auto a = f.center(3.0, dark);
+        const auto b = f.center(3.0, bright);
+        return int32(b[1]) - int32(a[1]);
+    };
+
+    f.water.setDepthVerticalBlend(1.0);
+    const int32 vertical = transparency();
+    f.water.setDepthVerticalBlend(0.5);
+    const int32 mixed = transparency();
+    f.water.setDepthVerticalBlend(0.0);
+    const int32 ray = transparency();
+    IAUX_EXPECT_TRUE(vertical > mixed + 10);
+    IAUX_EXPECT_TRUE(mixed > ray + 10);
+
+    f.water.setDepthVerticalBlend(1.0);
+    const int32 defaultFresnel = transparency();
+    f.water.setFresnelBias(0.02);
+    f.water.setFresnelPower(5.0);
+    IAUX_EXPECT_EQUAL(transparency(), defaultFresnel);
+    f.water.setFresnelPower(15.0);
+    const int32 highPower = transparency();
+    IAUX_EXPECT_TRUE(highPower > defaultFresnel + 20);
+    f.water.setFresnelBias(1.0);
+    IAUX_EXPECT_TRUE(transparency() < defaultFresnel / 2);
+
+    f.water.setFresnelBias(0.02);
+    f.water.setFresnelPower(5.0);
+    f.renderer->setViewport(8, 8, 48, 48);
+    f.drawFloor(3.0, dark);
+    f.water.render(1.0, 0.0);
+    uint8 offsetDark[4] = {0, 0, 0, 0};
+    uint8 offsetBright[4] = {0, 0, 0, 0};
+    f.renderer->readPixels(31, 31, 1, 1, iColorFormat::RGBA, offsetDark);
+    f.drawFloor(3.0, bright);
+    f.water.render(1.0, 0.0);
+    f.renderer->readPixels(31, 31, 1, 1, iColorFormat::RGBA, offsetBright);
+    IAUX_EXPECT_TRUE(std::abs((int32(offsetBright[1]) - int32(offsetDark[1])) - vertical) <= 8);
+    f.renderer->releaseSceneCopy();
+
+    f.renderer->clearColorBuffer(dark);
+    f.renderer->clearDepthBuffer(1.0f);
+    f.renderer->setModelMatrix(iaMatrixd());
+    f.renderer->setColor(dark);
+    f.renderer->setShader(f.floorShader);
+    f.renderer->drawMesh(f.flatFloor, nullptr);
+    IAUX_EXPECT_TRUE(!f.renderer->hasValidSceneCopy());
 }
 #endif
