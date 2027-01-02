@@ -34,6 +34,7 @@ Changelog                           {#changelog}
 - entity ompf loader
 - #484 finite voxel terrain can extend below zero
 - #499 configurable water disc ring distribution
+- #498 fixed mica crash when loading a project while another is loaded
 - #500 water height sampling accounts for horizontal chop displacement
 
 0.46.0
