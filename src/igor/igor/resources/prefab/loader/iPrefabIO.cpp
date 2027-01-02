@@ -1186,6 +1186,7 @@ namespace igor
         if (componentJson.contains("depthVerticalBlend")) component->setDepthVerticalBlend(componentJson["depthVerticalBlend"].get<float64>());
         if (componentJson.contains("fresnelBias")) component->setFresnelBias(componentJson["fresnelBias"].get<float64>());
         if (componentJson.contains("fresnelPower")) component->setFresnelPower(componentJson["fresnelPower"].get<float64>());
+        if (componentJson.contains("underwaterFogDistance")) component->setUnderwaterFogDistance(componentJson["underwaterFogDistance"].get<float64>());
         entity->addComponent(component);
     }
 
@@ -1213,6 +1214,7 @@ namespace igor
         componentJson["depthVerticalBlend"] = component->getDepthVerticalBlend();
         componentJson["fresnelBias"] = component->getFresnelBias();
         componentJson["fresnelPower"] = component->getFresnelPower();
+        componentJson["underwaterFogDistance"] = component->getUnderwaterFogDistance();
     }
 
     void iPrefabIO::connectEntity(iEntityScenePtr scene, const json &entityJson)

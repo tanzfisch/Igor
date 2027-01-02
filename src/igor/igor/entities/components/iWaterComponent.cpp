@@ -7,7 +7,9 @@
 #include <igor/renderer/iRenderer.h>
 #include <igor/resources/iResourceManager.h>
 #include <igor/resources/shader/iShader.h>
+#include <igor/resources/shader/loader/iShaderIO.h>
 #include <igor/resources/texture/iTextureFactory.h>
+#include <igor/resources/mesh/iMeshBuilder.h>
 
 #include <algorithm>
 #include <cmath>
@@ -55,6 +57,7 @@ namespace igor
         copy->_depthVerticalBlend = _depthVerticalBlend;
         copy->_fresnelBias = _fresnelBias;
         copy->_fresnelPower = _fresnelPower;
+        copy->_underwaterFogDistance = _underwaterFogDistance;
         return copy;
     }
 
@@ -384,6 +387,26 @@ namespace igor
         return _fresnelPower;
     }
 
+    void iWaterComponent::setUnderwaterFogDistance(float64 distance)
+    {
+        if (!std::isfinite(distance))
+        {
+            return;
+        }
+
+        distance = std::max(0.01, distance);
+        if (distance != _underwaterFogDistance)
+        {
+            _underwaterFogDistance = distance;
+            increaseVersion();
+        }
+    }
+
+    float64 iWaterComponent::getUnderwaterFogDistance() const
+    {
+        return _underwaterFogDistance;
+    }
+
     iTexturePtr iWaterComponent::createSimulationTexture()
     {
         iParameters params({{IGOR_RESOURCE_PARAM_TYPE, IGOR_RESOURCE_TEXTURE},
@@ -513,9 +536,104 @@ namespace igor
             }
         }
 
+        const iaVector3d &cameraPosition = camMatrix._pos;
+        const float64 surfaceHeight = waterHeightY + sampleHeight(cameraPosition._x, cameraPosition._z);
+        const bool cameraUnderwater = cameraPosition._y < surfaceHeight;
+
+        if (program != nullptr && program->isValid() && program->hasUniformLocation("igor_waterUnderwaterParams"))
+        {
+            program->setFloat4("igor_waterUnderwaterParams",
+                               iaVector4f(cameraUnderwater ? 1.0f : 0.0f,
+                                          static_cast<float32>(_underwaterFogDistance),
+                                          static_cast<float32>(surfaceHeight - cameraPosition._y),
+                                          0.0f));
+        }
+
         iRenderer::getInstance().setModelMatrix(model);
         iRenderer::getInstance().setShader(_material->getShader());
         iRenderer::getInstance().drawMesh(_discMesh, _material);
+
+        if (cameraUnderwater)
+        {
+            renderUnderwaterFog();
+        }
+    }
+
+    void iWaterComponent::renderUnderwaterFog()
+    {
+        if (_underwaterFogMaterial == nullptr)
+        {
+            const iaString fogShaderPath = iResourceManager::getInstance().resolvePath("shaders/underwater_fog.shader");
+            iParameters shaderParams({{IGOR_RESOURCE_PARAM_TYPE, IGOR_RESOURCE_SHADER},
+                                      {IGOR_RESOURCE_PARAM_SOURCE, fogShaderPath}});
+            iShaderPtr fogShader = iResourceManager::getInstance().loadResource<iShader>(shaderParams);
+            if (fogShader != nullptr)
+            {
+                iShaderIO::read(fogShaderPath, fogShader);
+            }
+            iParameters params({{IGOR_RESOURCE_PARAM_TYPE, IGOR_RESOURCE_MATERIAL},
+                                {IGOR_RESOURCE_PARAM_GENERATE, true},
+                                {IGOR_RESOURCE_PARAM_SHADER, fogShader}});
+            _underwaterFogMaterial = iResourceManager::getInstance().loadResource<iMaterial>(params);
+        }
+
+        if (_underwaterFogMaterial == nullptr || _underwaterFogMaterial->getShader() == nullptr)
+        {
+            return;
+        }
+
+        if (_fullscreenQuad == nullptr)
+        {
+            iMeshBuilder builder;
+            builder.setJoinVertices(false);
+            const uint32 v0 = builder.addVertex(iaVector3f(-1.0f, -1.0f, 0.0f));
+            const uint32 v1 = builder.addVertex(iaVector3f(1.0f, -1.0f, 0.0f));
+            const uint32 v2 = builder.addVertex(iaVector3f(1.0f, 1.0f, 0.0f));
+            const uint32 v3 = builder.addVertex(iaVector3f(-1.0f, 1.0f, 0.0f));
+            builder.addTriangle(v0, v1, v2);
+            builder.addTriangle(v0, v2, v3);
+            _fullscreenQuad = builder.createMesh();
+        }
+
+        _underwaterFogMaterial->setAmbient(_deepColor);
+        _underwaterFogMaterial->setDiffuse(_shallowColor);
+
+        iRenderer &renderer = iRenderer::getInstance();
+        iShaderProgramPtr program = _underwaterFogMaterial->getShader()->getShaderProgram();
+        if (program != nullptr && program->isValid())
+        {
+            program->bind();
+            if (program->hasUniformLocation("igor_matAmbient"))
+            {
+                program->setFloat3("igor_matAmbient", iaVector3f(_deepColor._r, _deepColor._g, _deepColor._b));
+            }
+            if (program->hasUniformLocation("igor_matDiffuse"))
+            {
+                program->setFloat3("igor_matDiffuse", iaVector3f(_shallowColor._r, _shallowColor._g, _shallowColor._b));
+            }
+            if (program->hasUniformLocation("igor_waterDepthParams"))
+            {
+                program->setFloat4("igor_waterDepthParams",
+                                   iaVector4f(static_cast<float32>(_colorAbsorptionDistance),
+                                              static_cast<float32>(_opacityAbsorptionDistance),
+                                              static_cast<float32>(_underwaterFogDistance),
+                                              0.0f));
+            }
+            if (program->hasUniformLocation("igor_waterInverseViewProjection"))
+            {
+                iaMatrixd relativeView = renderer.getViewMatrix();
+                relativeView._pos.set(0.0, 0.0, 0.0);
+                iaMatrixd inverse = renderer.getProjectionMatrix() * relativeView;
+                inverse.invert();
+                program->setMatrix("igor_waterInverseViewProjection", inverse.convert<float32>());
+            }
+        }
+
+        renderer.invalidateSceneCopy();
+        iaMatrixd identity;
+        renderer.setModelMatrix(identity);
+        renderer.setShader(_underwaterFogMaterial->getShader());
+        renderer.drawMesh(_fullscreenQuad, _underwaterFogMaterial);
     }
 
     std::vector<iaString> iWaterComponent::getInfo() const

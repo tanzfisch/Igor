@@ -307,6 +307,19 @@ namespace igor
          */
         float64 getFresnelPower() const;
 
+        /*! sets distance in meters at which underwater fog hides about 63 percent of the scene
+
+        only used while the camera is below the water surface.
+        values below 0.01 are clamped to 0.01, non-finite values are ignored
+
+        \param distance underwater fog distance in meters (default 40.0)
+        */
+        void setUnderwaterFogDistance(float64 distance);
+
+        /*! \returns underwater fog distance in meters
+         */
+        float64 getUnderwaterFogDistance() const;
+
         /*! samples ocean surface elevation at given world XZ coordinates
 
         accounts for the horizontal chop displacement of the rendered surface
@@ -405,6 +418,10 @@ namespace igor
          */
         float64 _fresnelPower = 5.0;
 
+        /*! underwater fog distance in meters
+         */
+        float64 _underwaterFogDistance = 40.0;
+
         /*! true when spectrum needs rebuild
          */
         bool _spectrumDirty = true;
@@ -424,6 +441,14 @@ namespace igor
         /*! ocean rendering material
          */
         iMaterialPtr _material;
+
+        /*! fullscreen underwater fog material
+         */
+        iMaterialPtr _underwaterFogMaterial;
+
+        /*! fullscreen clip space quad for the underwater fog pass
+         */
+        iMeshPtr _fullscreenQuad;
 
         /*! persistent displacement texture, updated every frame
          */
@@ -450,6 +475,12 @@ namespace igor
         /*! ensures CPU simulation is initialized and up to date
          */
         void ensureSimulation();
+
+        /*! draws a fullscreen pass that applies underwater fog to the rendered scene
+
+        uses the scene color and depth copies, which include the water surface
+        */
+        void renderUnderwaterFog();
 
         /*! \returns a copy of this component
          */

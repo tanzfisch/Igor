@@ -5,6 +5,7 @@
 			<DepthTest>On</DepthTest>
 			<DepthMask>On</DepthMask>
 			<Blend>On</Blend>
+			<CullFace>Off</CullFace>
 		</States>
 		<Program>
 			<Vertex>
@@ -57,6 +58,7 @@ uniform vec2 igor_cameraClipPlanes;
 uniform vec4 igor_waterDepthParams;
 uniform vec4 igor_waterShadingParams;
 uniform mat4 igor_waterInverseViewProjection;
+uniform vec4 igor_waterUnderwaterParams;
 
 uniform vec3 igor_matAmbient;
 uniform vec3 igor_matDiffuse;
@@ -82,6 +84,12 @@ vec3 reconstructCameraRelative(vec2 uv, float depthSample)
 
 void main()
 {
+	bool cameraUnderwater = igor_waterUnderwaterParams.x > 0.5;
+	if (cameraUnderwater == gl_FrontFacing)
+	{
+		discard;
+	}
+
 	vec4 normalFoam = texture(igor_matTexture1, WaterUV);
 	vec3 N = normalize(normalFoam.rgb * 2.0 - 1.0);
 	float crestFoam = normalFoam.a;
@@ -165,6 +173,23 @@ void main()
 
 	vec3 foamColor = igor_matEmissive;
 	vec3 finalColor = mix(surfaceColor + specular, foamColor, totalFoam);
+
+	if (cameraUnderwater)
+	{
+		float cosIncidence = clamp(dot(-N, V), 0.0, 1.0);
+		float snellWindow = smoothstep(0.62, 0.72, cosIncidence);
+		vec3 refractedSky = texture(igor_sceneColor, screenUV).rgb;
+		vec3 reflectedWater = deepColor * (igor_lightAmbient * 0.4 + igor_lightDiffuse * 0.3);
+		vec3 underside = mix(reflectedWater, refractedSky * 0.8, snellWindow);
+
+		float fogDistance = max(igor_waterUnderwaterParams.y, 0.01);
+		float surfaceDistance = length(waterRelative);
+		float fogAmount = 1.0 - exp(-surfaceDistance / fogDistance);
+		float fogTint = 1.0 - exp(-surfaceDistance / colorAbsorption);
+		vec3 fogColor = mix(shallowColor, deepColor, clamp(fogTint, 0.0, 1.0)) * (igor_lightAmbient * 0.4 + igor_lightDiffuse * 0.6);
+		out_color = vec4(mix(underside, fogColor, fogAmount), 1.0);
+		return;
+	}
 
 	float edgeAlpha = smoothstep(0.0, 0.08, verticalDepth);
 	float finalAlpha = clamp(max(edgeAlpha, totalFoam), 0.0, 1.0);
