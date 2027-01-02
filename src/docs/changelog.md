@@ -49,6 +49,8 @@ Changelog                           {#changelog}
 - #517 water absorption uses vertical depth with a blend setting for view-ray depth
 - #517 tunable water fresnel bias and power in mica and prefabs
 - #517 fixed pale shoreline rim and shallow water tint over sand
+- #510 physics raycast queries returning closest or all hits with entity filters
+- #510 physics shape cast queries for spheres, capsules and boxes
 
 0.46.0
 ------
