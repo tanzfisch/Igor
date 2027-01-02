@@ -22,6 +22,7 @@ Changelog                           {#changelog}
 - #464 mica support for voxel terrain
 - #496 flip obj texture v coordinate on import
 - #495 join obj vertices only when position texture coordinate and normal match
+- #485 meshes render without octree component
 
 0.46.0
 ------

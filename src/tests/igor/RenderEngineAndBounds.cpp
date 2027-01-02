@@ -10,9 +10,13 @@
 #include <igor/entities/components/iOctreeComponent.h>
 #include <igor/entities/systems/iTransformSystem.h>
 #include <igor/renderer/iRenderEngine.h>
+#include <igor/renderer/iRenderer.h>
+#include <igor/entities/systems/iMeshRenderSystem.h>
+#include <igor/resources/shader/iShader.h>
 #include <igor/resources/mesh/iMeshBuilder.h>
 #include <igor/resources/material/iMaterial.h>
 #include <igor/resources/iResourceManager.h>
+#include <igor/resources/config/iConfig.h>
 #include <igor/system/iTimer.h>
 #include <thread>
 #include <chrono>
@@ -141,4 +145,306 @@ IAUX_TEST(RenderEngineAndBoundsTests, RenderEngineOctreeFlag)
     IAUX_EXPECT_TRUE(engine.isOctreeVisible());
     engine.setOctreeVisible(false);
     IAUX_EXPECT_FALSE(engine.isOctreeVisible());
+}
+
+namespace
+{
+    struct MeshTestShaderProgramTag
+    {
+        typedef iShaderProgramPtr igor::iShader::*type;
+        friend type getMeshTestShaderProgram(MeshTestShaderProgramTag);
+    };
+
+    template <typename Tag, typename Tag::type Member>
+    struct MeshTestShaderProgramAccess
+    {
+        friend typename Tag::type getMeshTestShaderProgram(Tag)
+        {
+            return Member;
+        }
+    };
+
+    template struct MeshTestShaderProgramAccess<MeshTestShaderProgramTag, &igor::iShader::_shaderProgram>;
+
+    struct MeshTestFlushTag
+    {
+        typedef void (igor::iEntityScene::*type)();
+        friend type getMeshTestFlush(MeshTestFlushTag);
+    };
+
+    template <typename Tag, typename Tag::type Member>
+    struct MeshTestFlushAccess
+    {
+        friend typename Tag::type getMeshTestFlush(Tag)
+        {
+            return Member;
+        }
+    };
+
+    template struct MeshTestFlushAccess<MeshTestFlushTag, &igor::iEntityScene::flushQueues>;
+
+    struct MeshTestQueue
+    {
+        static inline size_t (*_count)(iRenderEngine &, iMeshPtr) = nullptr;
+        static inline void (*_clear)(iRenderEngine &) = nullptr;
+    };
+
+    template <auto Member>
+    struct MeshTestQueueAccess
+    {
+        static size_t count(iRenderEngine &engine, iMeshPtr mesh)
+        {
+            size_t result = 0;
+            for (const auto &group : engine.*Member)
+            {
+                for (const auto &package : group._regular)
+                {
+                    if (package._mesh == mesh)
+                    {
+                        ++result;
+                    }
+                }
+            }
+            return result;
+        }
+
+        static void clear(iRenderEngine &engine)
+        {
+            for (auto &group : engine.*Member)
+            {
+                group._regular.clear();
+            }
+        }
+
+        static bool registerAccess()
+        {
+            MeshTestQueue::_count = &count;
+            MeshTestQueue::_clear = &clear;
+            return true;
+        }
+
+        static const bool _registered;
+    };
+
+    template <auto Member>
+    const bool MeshTestQueueAccess<Member>::_registered = MeshTestQueueAccess<Member>::registerAccess();
+
+    template struct MeshTestQueueAccess<&igor::iRenderEngine::_materialGroups>;
+
+    struct MeshTestFactoriesTag
+    {
+        typedef std::map<iaString, iFactoryPtr> igor::iResourceManager::* type;
+        friend type getMeshTestFactories(MeshTestFactoriesTag);
+    };
+
+    template <typename Tag, typename Tag::type Member>
+    struct MeshTestFactoriesTagAccess
+    {
+        friend typename Tag::type getMeshTestFactories(Tag)
+        {
+            return Member;
+        }
+    };
+
+    template struct MeshTestFactoriesTagAccess<MeshTestFactoriesTag, &igor::iResourceManager::_factories>;
+
+    struct MeshTestCreateResourceTag
+    {
+        typedef iResourcePtr (igor::iResourceManager::*type)(iFactoryPtr, const iParameters &);
+        friend type getMeshTestCreateResource(MeshTestCreateResourceTag);
+    };
+
+    template <typename Tag, typename Tag::type Member>
+    struct MeshTestCreateResourceTagAccess
+    {
+        friend typename Tag::type getMeshTestCreateResource(Tag)
+        {
+            return Member;
+        }
+    };
+
+    template struct MeshTestCreateResourceTagAccess<MeshTestCreateResourceTag, &igor::iResourceManager::createResource>;
+
+    struct MeshTestFixture
+    {
+        bool _createdRenderer = false;
+        bool _createdTimer = false;
+        bool _createdResources = false;
+        bool _createdModule = false;
+        iRenderEngine _engine;
+        iEntityScenePtr _scene = nullptr;
+        iShaderPtr _shader;
+        iMaterialPtr _material;
+
+        explicit MeshTestFixture(bool withOctree = true)
+        {
+            if (!iTimer::isInstantiated())
+            {
+                iTimer::createInstance();
+                _createdTimer = true;
+            }
+            if (!iRenderer::isInstantiated())
+            {
+                iRenderer::createInstance();
+                _createdRenderer = true;
+            }
+            if (!iConfig::isInstantiated())
+            {
+                iConfig::createInstance();
+            }
+            if (!iResourceManager::isInstantiated())
+            {
+                iResourceManager::createInstance();
+                _createdResources = true;
+            }
+            if (!iEntitySystemModule::isInstantiated())
+            {
+                iEntitySystemModule::createInstance();
+                _createdModule = true;
+            }
+
+            auto &resources = iResourceManager::getInstance();
+            _shader = std::dynamic_pointer_cast<iShader>((resources.*getMeshTestCreateResource(MeshTestCreateResourceTag()))((resources.*getMeshTestFactories(MeshTestFactoriesTag()))[IGOR_RESOURCE_SHADER], iParameters({{IGOR_RESOURCE_PARAM_TYPE, IGOR_RESOURCE_SHADER}})));
+            _shader.get()->*getMeshTestShaderProgram(MeshTestShaderProgramTag()) = std::make_shared<iShaderProgram>();
+            _material = std::dynamic_pointer_cast<iMaterial>((resources.*getMeshTestCreateResource(MeshTestCreateResourceTag()))((resources.*getMeshTestFactories(MeshTestFactoriesTag()))[IGOR_RESOURCE_MATERIAL], iParameters({{IGOR_RESOURCE_PARAM_TYPE, IGOR_RESOURCE_MATERIAL}})));
+            _material->setShader(_shader);
+
+            iaMatrixd projection;
+            projection.ortho(-10.0, 10.0, -10.0, 10.0, -10.0, 10.0);
+            _engine.setFrustum(projection);
+
+            _scene = iEntitySystemModule::getInstance().createScene("mesh_without_octree_test", iEntitySceneID::getInvalid(), false);
+            _scene->*getTestRenderEngine(TestRenderEngineTag()) = &_engine;
+            iEntitySystemModule::getInstance().activateScene(_scene);
+            if (withOctree)
+            {
+                _scene->initializeOctree(iAACubed(iaVector3d(0.0, 0.0, 0.0), 1000.0));
+            }
+            _scene->addSystem(iTransformSystem::getTypeName());
+            _scene->addSystem(iMeshRenderSystem::getTypeName());
+        }
+
+        ~MeshTestFixture()
+        {
+            _scene->*getTestRenderEngine(TestRenderEngineTag()) = nullptr;
+            iEntitySystemModule::getInstance().destroyScene(_scene);
+            MeshTestQueue::_clear(_engine);
+            _material.reset();
+            _shader.reset();
+
+            if (_createdModule)
+            {
+                iEntitySystemModule::destroyInstance();
+            }
+            if (_createdResources)
+            {
+                iResourceManager::destroyInstance();
+            }
+            if (_createdRenderer)
+            {
+                iRenderer::destroyInstance();
+            }
+            if (_createdTimer)
+            {
+                iTimer::destroyInstance();
+            }
+        }
+
+        iMeshPtr createMesh()
+        {
+            iMeshBuilder builder;
+            builder.addVertex(iaVector3f(-1.0f, -1.0f, 0.0f));
+            builder.addVertex(iaVector3f(1.0f, -1.0f, 0.0f));
+            builder.addVertex(iaVector3f(0.0f, 1.0f, 0.0f));
+            builder.addTriangle(0, 1, 2);
+            builder.calcNormals();
+            return builder.createMesh();
+        }
+
+        iEntityPtr createEntity(const iaString &name, const iaVector3d &position, bool octree)
+        {
+            iEntityPtr entity = _scene->createEntity(name);
+            entity->addComponent(new iTransformComponent(position));
+            entity->addComponent(new iMeshRenderComponent())->addMesh(createMesh(), _material);
+            if (octree)
+            {
+                entity->addComponent(new iOctreeComponent());
+            }
+            return entity;
+        }
+
+        void flush()
+        {
+            (_scene->*getMeshTestFlush(MeshTestFlushTag()))();
+        }
+
+        size_t submitted(iEntityPtr entity)
+        {
+            tickScene();
+            MeshTestQueue::_clear(_engine);
+
+            iEntitySceneUpdateContext context;
+            context._stage = iEntitySystemStage::PreRender;
+            context._scene = _scene;
+            context._renderEngine = &_engine;
+            _scene->getSystem(iMeshRenderSystem::getTypeName())->onUpdate(context);
+
+            auto mesh = entity->getComponent<iMeshRenderComponent>();
+            if (mesh == nullptr)
+            {
+                return 0;
+            }
+            return MeshTestQueue::_count(_engine, mesh->getMeshReferences()[0]._mesh);
+        }
+    };
+}
+
+IAUX_TEST(RenderEngineAndBoundsTests, MeshWithoutOctreeComponentIsSubmittedForRendering)
+{
+    MeshTestFixture fixture;
+    iEntityPtr plain = fixture.createEntity("plain", iaVector3d(0.0, 0.0, 0.0), false);
+    iEntityPtr indexed = fixture.createEntity("indexed", iaVector3d(1.0, 0.0, 0.0), true);
+    iEntityPtr culled = fixture.createEntity("culled", iaVector3d(100.0, 0.0, 0.0), true);
+    fixture.flush();
+
+    IAUX_EXPECT_EQUAL(fixture.submitted(plain), static_cast<size_t>(1));
+    IAUX_EXPECT_EQUAL(fixture.submitted(indexed), static_cast<size_t>(1));
+    IAUX_EXPECT_EQUAL(fixture.submitted(culled), static_cast<size_t>(0));
+}
+
+IAUX_TEST(RenderEngineAndBoundsTests, MeshWithoutOctreeRespectsActiveState)
+{
+    MeshTestFixture fixture(false);
+    iEntityPtr plain = fixture.createEntity("plain", iaVector3d(0.0, 0.0, 0.0), false);
+    fixture.flush();
+
+    IAUX_EXPECT_EQUAL(fixture.submitted(plain), static_cast<size_t>(1));
+
+    plain->setActive(false);
+    fixture.flush();
+    IAUX_EXPECT_EQUAL(fixture.submitted(plain), static_cast<size_t>(0));
+
+    plain->setActive(true);
+    fixture.flush();
+    IAUX_EXPECT_EQUAL(fixture.submitted(plain), static_cast<size_t>(1));
+}
+
+IAUX_TEST(RenderEngineAndBoundsTests, MeshRenderingFollowsOctreeComponentChanges)
+{
+    MeshTestFixture fixture;
+    iEntityPtr entity = fixture.createEntity("changing", iaVector3d(0.0, 0.0, 0.0), false);
+    fixture.flush();
+    IAUX_EXPECT_EQUAL(fixture.submitted(entity), static_cast<size_t>(1));
+
+    entity->addComponent(new iOctreeComponent());
+    fixture.flush();
+    IAUX_EXPECT_EQUAL(fixture.submitted(entity), static_cast<size_t>(1));
+
+    entity->destroyComponent<iOctreeComponent>();
+    fixture.flush();
+    IAUX_EXPECT_EQUAL(fixture.submitted(entity), static_cast<size_t>(1));
+
+    entity->destroyComponent<iMeshRenderComponent>();
+    fixture.flush();
+    IAUX_EXPECT_EQUAL(fixture.submitted(entity), static_cast<size_t>(0));
 }
