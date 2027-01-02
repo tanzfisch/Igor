@@ -14,6 +14,7 @@
 #include <igor/resources/iResourceManager.h>
 #include <igor/system/iTimer.h>
 #include <igor/renderer/iRenderer.h>
+#include <igor/resources/shader/loader/iShaderIO.h>
 #include <igor/resources/mesh/iMeshBuilder.h>
 #include <igor/utils/iJsonUtil.h>
 
@@ -489,6 +490,168 @@ namespace
 
     template struct WaterTestAccess<WaterTestTextureIDTag, &igor::iTexture::_textureID>;
 
+
+IAUX_TEST(WaterOceanTests, WaterDepthParametersValidationAndCopy)
+{
+    iWaterTestGuard guard;
+    iEntityScenePtr scene = iEntitySystemModule::getInstance().createScene("water_depth_params_test");
+    iEntityPtr entity = scene->createEntity("ocean");
+    auto water = entity->addComponent(new iWaterComponent());
+
+    IAUX_EXPECT_NEAR(water->getColorAbsorptionDistance(), 12.0, 1e-9);
+    IAUX_EXPECT_NEAR(water->getOpacityAbsorptionDistance(), 6.0, 1e-9);
+    IAUX_EXPECT_NEAR(water->getShoreFoamWidth(), 1.5, 1e-9);
+    IAUX_EXPECT_NEAR(water->getRefractionStrength(), 0.03, 1e-9);
+
+    water->setColorAbsorptionDistance(18.5);
+    water->setOpacityAbsorptionDistance(9.25);
+    water->setShoreFoamWidth(2.4);
+    water->setRefractionStrength(0.055);
+    IAUX_EXPECT_NEAR(water->getColorAbsorptionDistance(), 18.5, 1e-9);
+    IAUX_EXPECT_NEAR(water->getOpacityAbsorptionDistance(), 9.25, 1e-9);
+    IAUX_EXPECT_NEAR(water->getShoreFoamWidth(), 2.4, 1e-9);
+    IAUX_EXPECT_NEAR(water->getRefractionStrength(), 0.055, 1e-9);
+
+    const uint16 version = water->getVersion();
+    const float64 nan = std::numeric_limits<float64>::quiet_NaN();
+    const float64 inf = std::numeric_limits<float64>::infinity();
+    water->setColorAbsorptionDistance(nan);
+    water->setColorAbsorptionDistance(inf);
+    water->setOpacityAbsorptionDistance(nan);
+    water->setShoreFoamWidth(-inf);
+    water->setRefractionStrength(nan);
+    IAUX_EXPECT_EQUAL(water->getVersion(), version);
+
+    water->setColorAbsorptionDistance(-5.0);
+    water->setOpacityAbsorptionDistance(0.0);
+    water->setShoreFoamWidth(-2.0);
+    water->setRefractionStrength(-1.0);
+    IAUX_EXPECT_NEAR(water->getColorAbsorptionDistance(), 0.01, 1e-9);
+    IAUX_EXPECT_NEAR(water->getOpacityAbsorptionDistance(), 0.01, 1e-9);
+    IAUX_EXPECT_NEAR(water->getShoreFoamWidth(), 0.0, 1e-9);
+    IAUX_EXPECT_NEAR(water->getRefractionStrength(), 0.0, 1e-9);
+
+    water->setColorAbsorptionDistance(15.0);
+    water->setOpacityAbsorptionDistance(7.5);
+    water->setShoreFoamWidth(1.8);
+    water->setRefractionStrength(0.04);
+
+    iEntityPtr copied = scene->createEntity(entity, false);
+    auto copiedWater = copied->getComponent<iWaterComponent>();
+    IAUX_EXPECT_TRUE(copiedWater != nullptr && copiedWater != water);
+    if (copiedWater != nullptr)
+    {
+        IAUX_EXPECT_NEAR(copiedWater->getColorAbsorptionDistance(), 15.0, 1e-9);
+        IAUX_EXPECT_NEAR(copiedWater->getOpacityAbsorptionDistance(), 7.5, 1e-9);
+        IAUX_EXPECT_NEAR(copiedWater->getShoreFoamWidth(), 1.8, 1e-9);
+        IAUX_EXPECT_NEAR(copiedWater->getRefractionStrength(), 0.04, 1e-9);
+    }
+
+    iEntitySystemModule::getInstance().destroyScene(scene);
+}
+
+IAUX_TEST(WaterOceanTests, WaterDepthParametersPrefabRoundTripAndDefaults)
+{
+    iWaterTestGuard guard;
+    iEntityScenePtr scene = iEntitySystemModule::getInstance().createScene("prefab_water_depth_test");
+    iEntityPtr entity = scene->createEntity("ocean");
+    auto water = entity->addComponent(new iWaterComponent());
+    water->setColorAbsorptionDistance(18.5);
+    water->setOpacityAbsorptionDistance(9.25);
+    water->setShoreFoamWidth(2.4);
+    water->setRefractionStrength(0.055);
+    const iEntityID entityID = entity->getID();
+
+    const iaString tmpPath("/tmp/igor_test_water_depth.prefab");
+    iParameters saveParams({{IGOR_RESOURCE_PARAM_TYPE, IGOR_RESOURCE_PREFAB},
+                            {IGOR_RESOURCE_PARAM_GENERATE, true},
+                            {IGOR_RESOURCE_PARAM_ENTITY_SCENE_ID, scene->getID()}});
+    iPrefabPtr savePrefab = iResourceManager::getInstance().loadResource<iPrefab>(saveParams);
+    IAUX_EXPECT_TRUE(iPrefabIO::write(tmpPath, savePrefab));
+    iEntitySystemModule::getInstance().destroyScene(scene);
+
+    json data = iJsonUtil::parse(tmpPath);
+    bool foundAll = false;
+    for (auto &entityJson : data["entityScene"]["entities"])
+    {
+        for (auto &componentJson : entityJson["components"])
+        {
+            if (componentJson.contains("colorAbsorptionDistance") &&
+                componentJson.contains("opacityAbsorptionDistance") &&
+                componentJson.contains("shoreFoamWidth") &&
+                componentJson.contains("refractionStrength"))
+            {
+                foundAll = true;
+            }
+        }
+    }
+    IAUX_EXPECT_TRUE(foundAll);
+
+    iParameters loadParams({{IGOR_RESOURCE_PARAM_TYPE, IGOR_RESOURCE_PREFAB},
+                            {IGOR_RESOURCE_PARAM_GENERATE, true}});
+    iPrefabPtr loadPrefab = iResourceManager::getInstance().loadResource<iPrefab>(loadParams);
+    IAUX_EXPECT_TRUE(iPrefabIO::read(tmpPath, loadPrefab));
+    iEntityScenePtr loadedScene = iEntitySystemModule::getInstance().getScene(loadPrefab->getSceneID());
+    IAUX_EXPECT_TRUE(loadedScene != nullptr);
+    if (loadedScene != nullptr)
+    {
+        iEntityPtr loadedEntity = loadedScene->getEntity(entityID);
+        IAUX_EXPECT_TRUE(loadedEntity != nullptr);
+        if (loadedEntity != nullptr)
+        {
+            auto loadedWater = loadedEntity->getComponent<iWaterComponent>();
+            IAUX_EXPECT_TRUE(loadedWater != nullptr);
+            if (loadedWater != nullptr)
+            {
+                IAUX_EXPECT_NEAR(loadedWater->getColorAbsorptionDistance(), 18.5, 1e-9);
+                IAUX_EXPECT_NEAR(loadedWater->getOpacityAbsorptionDistance(), 9.25, 1e-9);
+                IAUX_EXPECT_NEAR(loadedWater->getShoreFoamWidth(), 2.4, 1e-9);
+                IAUX_EXPECT_NEAR(loadedWater->getRefractionStrength(), 0.055, 1e-9);
+            }
+        }
+        iEntitySystemModule::getInstance().destroyScene(loadedScene);
+    }
+
+    for (auto &entityJson : data["entityScene"]["entities"])
+    {
+        for (auto &componentJson : entityJson["components"])
+        {
+            componentJson.erase("colorAbsorptionDistance");
+            componentJson.erase("opacityAbsorptionDistance");
+            componentJson.erase("shoreFoamWidth");
+            componentJson.erase("refractionStrength");
+        }
+    }
+    const iaString legacyPath("/tmp/igor_test_water_depth_legacy.prefab");
+    {
+        std::ofstream out("/tmp/igor_test_water_depth_legacy.prefab");
+        out << data.dump(2);
+    }
+
+    iPrefabPtr legacyPrefab = iResourceManager::getInstance().loadResource<iPrefab>(loadParams);
+    IAUX_EXPECT_TRUE(iPrefabIO::read(legacyPath, legacyPrefab));
+    iEntityScenePtr legacyScene = iEntitySystemModule::getInstance().getScene(legacyPrefab->getSceneID());
+    IAUX_EXPECT_TRUE(legacyScene != nullptr);
+    if (legacyScene != nullptr)
+    {
+        iEntityPtr legacyEntity = legacyScene->getEntity(entityID);
+        IAUX_EXPECT_TRUE(legacyEntity != nullptr);
+        if (legacyEntity != nullptr)
+        {
+            auto legacyWater = legacyEntity->getComponent<iWaterComponent>();
+            IAUX_EXPECT_TRUE(legacyWater != nullptr);
+            if (legacyWater != nullptr)
+            {
+                IAUX_EXPECT_NEAR(legacyWater->getColorAbsorptionDistance(), 12.0, 1e-9);
+                IAUX_EXPECT_NEAR(legacyWater->getOpacityAbsorptionDistance(), 6.0, 1e-9);
+                IAUX_EXPECT_NEAR(legacyWater->getShoreFoamWidth(), 1.5, 1e-9);
+                IAUX_EXPECT_NEAR(legacyWater->getRefractionStrength(), 0.03, 1e-9);
+            }
+        }
+        iEntitySystemModule::getInstance().destroyScene(legacyScene);
+    }
+}
+
 #ifdef WATER_TEST_EGL
     __eglMustCastToProperFunctionPointerType (*waterTestGetProc)(const char *) = nullptr;
 
@@ -574,6 +737,10 @@ namespace
         {
             if (_available)
             {
+                if (iRenderer::isInstantiated())
+                {
+                    iRenderer::getInstance().releaseSceneCopy();
+                }
                 iRenderer::setGPUResourcesEnabled(false);
             }
             if (_display != EGL_NO_DISPLAY)
@@ -1146,6 +1313,188 @@ IAUX_TEST(WaterOceanTests, SceneCopyCaptureBindingAndResize)
     renderer.setRenderTarget(prevTarget);
     renderer.destroyRenderTarget(rt);
     renderer.destroyRenderTarget(rt2);
+    renderer.setViewport(prevViewport);
+    renderer.setViewMatrixFromCam(prevCamera);
+    renderer.setModelMatrix(prevModel);
+}
+
+IAUX_TEST(WaterOceanTests, DepthAwareWaterPixelShading)
+{
+    WaterTestGPU gpu;
+    if (!gpu._available)
+    {
+        iaConsole::getInstance() << "offscreen OpenGL context is not available" << endl;
+        return;
+    }
+
+    iWaterTestGuard guard;
+    if (!iRenderer::isInstantiated())
+    {
+        iRenderer::createInstance();
+    }
+
+    std::filesystem::path dataDir = std::filesystem::canonical("/proc/self/exe").parent_path();
+    while (!dataDir.empty() && !std::filesystem::exists(dataDir / "data" / "igor_resource_dictionary.json"))
+    {
+        if (dataDir == dataDir.parent_path())
+        {
+            dataDir.clear();
+            break;
+        }
+        dataDir = dataDir.parent_path();
+    }
+    iResourceManager::getInstance().addSearchPath(iaString((dataDir / "data").string().c_str()));
+    iResourceManager::getInstance().loadResourceDictionary("igor_resource_dictionary.json");
+
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+
+    iRenderer &renderer = iRenderer::getInstance();
+    const iRenderTargetID prevTarget = renderer.getRenderTarget();
+    const iaRectanglei prevViewport = renderer.getViewport();
+    const iaMatrixd prevCamera = renderer.getCamMatrix();
+    const iaMatrixd prevModel = renderer.getModelMatrix();
+
+    auto buildXZQuad = [](float32 minX, float32 maxX, float32 minZ, float32 maxZ) -> iMeshPtr
+    {
+        iMeshBuilder builder;
+        builder.setJoinVertices(false);
+        const uint32 v0 = builder.addVertex(iaVector3f(minX, 0.0f, minZ));
+        const uint32 v1 = builder.addVertex(iaVector3f(maxX, 0.0f, minZ));
+        const uint32 v2 = builder.addVertex(iaVector3f(maxX, 0.0f, maxZ));
+        const uint32 v3 = builder.addVertex(iaVector3f(minX, 0.0f, maxZ));
+        builder.addTriangle(v0, v1, v2);
+        builder.addTriangle(v0, v2, v3);
+        return builder.createMesh();
+    };
+
+    iMeshPtr fullQuad = buildXZQuad(-50.0f, 50.0f, -50.0f, 50.0f);
+    iMeshPtr rightHalfQuad = buildXZQuad(0.2f, 50.0f, -50.0f, 50.0f);
+
+    const char *solidVS =
+        "#version 450\n"
+        "layout(location = 0) in vec3 in_position;\n"
+        "uniform mat4 igor_modelViewProjection;\n"
+        "void main() { gl_Position = igor_modelViewProjection * vec4(in_position, 1.0); }\n";
+
+    const char *solidFS =
+        "#version 450\n"
+        "layout(location = 0) out vec4 out_color;\n"
+        "uniform vec4 igor_solidColor;\n"
+        "void main() { out_color = igor_solidColor; }\n";
+
+    iShaderProgramPtr solidProg = iShaderProgram::create();
+    solidProg->addSource(solidVS, iShaderObjectType::Vertex);
+    solidProg->addSource(solidFS, iShaderObjectType::Fragment);
+    solidProg->compile();
+    iParameters shaderParams({{IGOR_RESOURCE_PARAM_TYPE, IGOR_RESOURCE_SHADER},
+                              {IGOR_RESOURCE_PARAM_GENERATE, true}});
+    iShaderPtr solidShader = iResourceManager::getInstance().loadResource<iShader>(shaderParams);
+    solidShader->setShaderProgram(solidProg);
+    solidShader->setRenderState(iRenderState::DepthTest, iRenderStateValue::On);
+    solidShader->setRenderState(iRenderState::DepthMask, iRenderStateValue::On);
+    solidShader->setRenderState(iRenderState::CullFace, iRenderStateValue::Off);
+    solidShader->setRenderState(iRenderState::Blend, iRenderStateValue::Off);
+
+    const iRenderTargetID rt = renderer.createRenderTarget(64, 64, iColorFormat::RGBA, iRenderTargetType::ToRenderBuffer, true);
+    renderer.setRenderTarget(rt);
+    renderer.setViewport(0, 0, 1, 1);
+    renderer.setViewport(0, 0, 64, 64);
+    renderer.setPerspective(60.0, 0.5, 200.0);
+
+    iaMatrixd topDownCam;
+    topDownCam._pos.set(0.0, 10.0, 0.0);
+    topDownCam._right.set(1.0, 0.0, 0.0);
+    topDownCam._top.set(0.0, 0.0, -1.0);
+    topDownCam._depth.set(0.0, 1.0, 0.0);
+    renderer.setViewMatrixFromCam(topDownCam);
+    renderer.setDirectionalLight(0, iaVector3d(0.6, 0.8, 0.0));
+    renderer.setLightAmbient(0, iaColor3f(0.4f, 0.4f, 0.4f));
+    renderer.setLightDiffuse(0, iaColor3f(0.8f, 0.8f, 0.8f));
+    renderer.setLightSpecular(0, iaColor3f(0.5f, 0.5f, 0.5f));
+    iShaderPtr freshWaterShader = iResourceManager::getInstance().loadResource<iShader>(shaderParams);
+    IAUX_EXPECT_TRUE(iShaderIO::read(iaString((dataDir / "data" / "shaders" / "ocean_water.shader").string().c_str()), freshWaterShader));
+    IAUX_EXPECT_TRUE(freshWaterShader->isValid());
+    IAUX_EXPECT_TRUE(freshWaterShader->hasSceneColor());
+    IAUX_EXPECT_TRUE(freshWaterShader->hasSceneDepth());
+    IAUX_EXPECT_EQUAL(freshWaterShader->getOrder(), iShader::RENDER_ORDER_TRANSPARENT);
+    IAUX_EXPECT_EQUAL(freshWaterShader->getRenderState(iRenderState::Blend), iRenderStateValue::On);
+    iParameters waterMatParams({{IGOR_RESOURCE_PARAM_TYPE, IGOR_RESOURCE_MATERIAL},
+                                {IGOR_RESOURCE_PARAM_GENERATE, true},
+                                {IGOR_RESOURCE_PARAM_SHADER, freshWaterShader}});
+    iMaterialPtr freshWaterMat = iResourceManager::getInstance().loadResource<iMaterial>(waterMatParams);
+
+    iWaterComponent water;
+    water.*getWaterTestAccess(WaterTestMaterialTag()) = freshWaterMat;
+    water.setResolution(32);
+    water.setDiscRadius(100.0);
+    water.setRadialRings(8);
+    water.setAngularSegments(16);
+    water.setAmplitudeScale(0.0);
+    water.setShoreFoamWidth(0.0);
+    water.setOpacityAbsorptionDistance(6.0);
+    water.setColorAbsorptionDistance(12.0);
+    water.setRefractionStrength(0.0);
+
+    auto renderWithFloor = [&](float64 floorY, const iaColor4f &floorColor, uint8 outPixel[4])
+    {
+        renderer.clearColorBuffer(iaColor4f(0.0f, 0.0f, 0.0f, 1.0f));
+        renderer.clearDepthBuffer(1.0f);
+        iaMatrixd floorModel;
+        floorModel.translate(0.0, floorY, 0.0);
+        renderer.setModelMatrix(floorModel);
+        renderer.setColor(floorColor);
+        renderer.setShader(solidShader);
+        renderer.drawMesh(fullQuad, nullptr);
+        water.render(1.0, 0.0);
+        renderer.readPixels(32, 32, 1, 1, iColorFormat::RGBA, outPixel);
+    };
+
+    uint8 shallowPix[4] = {0, 0, 0, 0};
+    uint8 deepPix[4] = {0, 0, 0, 0};
+    renderWithFloor(-1.0, iaColor4f(1.0f, 0.7f, 0.1f, 1.0f), shallowPix);
+    renderWithFloor(-40.0, iaColor4f(1.0f, 0.7f, 0.1f, 1.0f), deepPix);
+    IAUX_EXPECT_TRUE(shallowPix[0] > deepPix[0] + 60);
+    IAUX_EXPECT_TRUE(deepPix[2] > deepPix[0]);
+
+    uint8 noFoamPix[4] = {0, 0, 0, 0};
+    uint8 foamPix[4] = {0, 0, 0, 0};
+    water.setShoreFoamWidth(0.0);
+    renderWithFloor(-0.15, iaColor4f(0.1f, 0.1f, 0.1f, 1.0f), noFoamPix);
+    water.setShoreFoamWidth(2.0);
+    renderWithFloor(-0.15, iaColor4f(0.1f, 0.1f, 0.1f, 1.0f), foamPix);
+    IAUX_EXPECT_TRUE(foamPix[0] > noFoamPix[0] + 60);
+    IAUX_EXPECT_TRUE(foamPix[1] > noFoamPix[1] + 60);
+    IAUX_EXPECT_TRUE(foamPix[2] > noFoamPix[2] + 60);
+
+    water.setAmplitudeScale(1.0);
+    water.setShoreFoamWidth(0.0);
+    water.setRefractionStrength(0.15);
+    renderer.clearColorBuffer(iaColor4f(0.0f, 0.0f, 0.0f, 1.0f));
+    renderer.clearDepthBuffer(1.0f);
+    iaMatrixd floorModel;
+    floorModel.translate(0.0, -2.0, 0.0);
+    renderer.setModelMatrix(floorModel);
+    renderer.setColor(iaColor4f(0.05f, 0.55f, 0.15f, 1.0f));
+    renderer.setShader(solidShader);
+    renderer.drawMesh(fullQuad, nullptr);
+    iaMatrixd aboveModel;
+    aboveModel.translate(0.0, 2.0, 0.0);
+    renderer.setModelMatrix(aboveModel);
+    renderer.setColor(iaColor4f(1.0f, 0.0f, 1.0f, 1.0f));
+    renderer.drawMesh(rightHalfQuad, nullptr);
+    uint8 beforeLeft[4] = {0, 0, 0, 0};
+    uint8 beforeRight[4] = {0, 0, 0, 0};
+    renderer.readPixels(28, 32, 1, 1, iColorFormat::RGBA, beforeLeft);
+    renderer.readPixels(36, 32, 1, 1, iColorFormat::RGBA, beforeRight);
+    const int32 waterSideX = (beforeLeft[0] < beforeRight[0]) ? 28 : 36;
+    water.render(1.5, 0.0);
+    uint8 nearPillarPix[4] = {0, 0, 0, 0};
+    renderer.readPixels(waterSideX, 32, 1, 1, iColorFormat::RGBA, nearPillarPix);
+    IAUX_EXPECT_TRUE(nearPillarPix[0] < 160);
+
+    renderer.releaseSceneCopy();
+    renderer.setRenderTarget(prevTarget);
+    renderer.destroyRenderTarget(rt);
     renderer.setViewport(prevViewport);
     renderer.setViewMatrixFromCam(prevCamera);
     renderer.setModelMatrix(prevModel);

@@ -38,6 +38,7 @@ Changelog                           {#changelog}
 - #500 water height sampling accounts for horizontal chop displacement
 - #502 fixed water vertex swimming when the camera moves
 - #511 fixed water component setChoppiness not updating simulation
+- #493 depth-aware see-through water with refraction and shoreline foam
 
 0.46.0
 ------
