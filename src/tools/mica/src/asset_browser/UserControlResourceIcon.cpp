@@ -40,15 +40,13 @@ void UserControlResourceIcon::onInitUI()
 
     if (_engineAsset)
     {
-        auto protection = new iWidgetBoxLayout(iWidgetBoxLayoutType::Horizontal, vBoxLayout);
-        protection->setHorizontalAlignment(iHorizontalAlignment::Center);
-        auto lock = new iWidgetPicture(protection);
-        lock->setMinSize(16, 16);
-        lock->setMaxSize(16, 16);
+        auto lock = new iWidgetPicture(_picture);
+        lock->setHorizontalAlignment(iHorizontalAlignment::Right);
+        lock->setVerticalAlignment(iVerticalAlignment::Top);
+        lock->setMinSize(20, 20);
+        lock->setMaxSize(20, 20);
         lock->setTexture("igor_icon_write_protected");
         lock->setTooltip("Write protected");
-        auto protectionLabel = new iWidgetLabel(protection);
-        protectionLabel->setText("Write protected");
     }
 
     _labelFilename = new iWidgetLabel(vBoxLayout);
