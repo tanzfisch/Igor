@@ -84,12 +84,16 @@ void UILayer::onInit()
     _propertiesDialog->setStickySize();
     _assetBrowser->setStickySize();
 
+    _mainDialog->getSyncMaterialsEvent().add(SyncMaterialsDelegate(this, &UILayer::onSyncMaterials));
+
     if (iConfig::isInstantiated() &&
         iConfig::getInstance().hasValue("mica.materialsPanel.open") &&
         iConfig::getInstance().getValue("mica.materialsPanel.open") == "true")
     {
         _materialsPanel->showPanel();
     }
+
+    onSyncMaterials();
 }
 
 void UILayer::onDeinit()
@@ -388,14 +392,21 @@ void UILayer::onToggleMaterials()
     {
         _materialsPanel->showPanel();
     }
+
+    onSyncMaterials();
 }
 
-void UILayer::updateWindowTitle()
+void UILayer::onSyncMaterials()
 {
     if (_materialsPanel != nullptr)
     {
         _mainDialog->setMaterialsPanelOpen(_materialsPanel->isVisible());
     }
+}
+
+void UILayer::updateWindowTitle()
+{
+    onSyncMaterials();
     iaString title = "Mica";
     if (iProject::getInstance().isLoaded())
     {

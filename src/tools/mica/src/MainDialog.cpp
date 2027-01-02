@@ -170,15 +170,19 @@ CloseProjectEvent &MainDialog::getOpenSettingsEvent()
 
 void MainDialog::onViewMenuOpen(iWidgetMenuPtr menu)
 {
-    menu->clear();
-    if (_materialsPanelOpen)
+    _syncMaterials();
+
+    if (_materialsMenuItem == nullptr)
     {
-        menu->addCallback(iClickDelegate(this, &MainDialog::onToggleMaterials), "Hide Materials", "Close the Materials panel");
+        _materialsMenuItem = menu->addCheckableCallback(iClickDelegate(this, &MainDialog::onToggleMaterials), "Materials", _materialsPanelOpen, "Show or hide the Materials panel");
     }
-    else
-    {
-        menu->addCallback(iClickDelegate(this, &MainDialog::onToggleMaterials), "Show Materials", "Open the Materials panel");
-    }
+
+    _materialsMenuItem->setChecked(_materialsPanelOpen);
+}
+
+SyncMaterialsEvent &MainDialog::getSyncMaterialsEvent()
+{
+    return _syncMaterials;
 }
 
 void MainDialog::onToggleMaterials(const iWidgetPtr source)
@@ -194,6 +198,10 @@ ToggleMaterialsEvent &MainDialog::getToggleMaterialsEvent()
 void MainDialog::setMaterialsPanelOpen(bool open)
 {
     _materialsPanelOpen = open;
+    if (_materialsMenuItem != nullptr)
+    {
+        _materialsMenuItem->setChecked(open);
+    }
 }
 
 void MainDialog::onCreateProject(const iWidgetPtr source)
