@@ -108,6 +108,22 @@ namespace igor
         */
         void addCallback(iClickDelegate delegate, const iaString &title, const iaString &description = "", const iaString &iconAlias = "", bool enabled = true, const iActionContextPtr context = nullptr);
 
+        /*! add checkable callback entry to menu
+
+        the entry displays a check box and toggles its checked state before calling the delegate.
+        use setChecked on the returned button to change the state without calling the delegate
+
+        \param delegate the delegate that will be called on click
+        \param title the title or brief description
+        \param checked initial checked state
+        \param description the full description (used as tooltip)
+        \param iconAlias an alias or id for texture resource
+        \param enabled if true widget will be enabled
+        \param context action context
+        \returns the menu entry owned by this menu
+        */
+        iWidgetButtonPtr addCheckableCallback(iClickDelegate delegate, const iaString &title, bool checked = false, const iaString &description = "", const iaString &iconAlias = "", bool enabled = true, const iActionContextPtr context = nullptr);
+
         /*! adds a menu to the menu
 
         \param menu the menu to add

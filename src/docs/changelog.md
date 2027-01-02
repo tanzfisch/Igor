@@ -64,6 +64,7 @@ Changelog                           {#changelog}
 - #527 added dockable materials panel to mica with drag and drop material assignment
 - #529 line text edit supports selection, word navigation, scrolling, clipboard and undo/redo
 - #529 line text edit supports maximum length, password masking, input filters and unicode typing
+- #532 added checkable menu items and used one for the materials panel in mica view menu
 
 0.46.0
 ------
