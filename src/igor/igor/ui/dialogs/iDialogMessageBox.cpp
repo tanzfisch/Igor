@@ -23,6 +23,11 @@ namespace igor
 
 	void iDialogMessageBox::open(iaString message, iMessageBoxButtons buttons, iDialogCloseDelegate dialogCloseDelegate)
 	{
+		open(message, buttons, dialogCloseDelegate, "Yes", "No", "Cancel");
+	}
+
+	void iDialogMessageBox::open(iaString message, iMessageBoxButtons buttons, iDialogCloseDelegate dialogCloseDelegate, const iaString &yesText, const iaString &noText, const iaString &cancelText)
+	{
 		iDialog::open(dialogCloseDelegate, true);
 
 		clearChildren();
@@ -70,7 +75,7 @@ namespace igor
 		if (buttons == iMessageBoxButtons::CancelOk || buttons == iMessageBoxButtons::YesNoCancel)
 		{
 			iWidgetButtonPtr cancelButton = new iWidgetButton();
-			cancelButton->setText("Cancel");
+			cancelButton->setText(cancelText);
 			cancelButton->getClickEvent().add(iClickDelegate(this, &iDialogMessageBox::onCancel));
 			buttonGrid->addWidget(cancelButton, i--, 0);
 			buttonGrid->addWidget(new iWidgetSpacer(4, 1), i--, 0);
@@ -79,7 +84,7 @@ namespace igor
 		if (buttons == iMessageBoxButtons::YesNoCancel || buttons == iMessageBoxButtons::YesNo)
 		{
 			iWidgetButtonPtr noButton = new iWidgetButton();
-			noButton->setText("No");
+			noButton->setText(noText);
 			noButton->getClickEvent().add(iClickDelegate(this, &iDialogMessageBox::onNo));
 			buttonGrid->addWidget(noButton, i--, 0);
 		}
@@ -87,7 +92,7 @@ namespace igor
 		if (buttons == iMessageBoxButtons::YesNoCancel || buttons == iMessageBoxButtons::YesNo)
 		{
 			iWidgetButtonPtr yesButton = new iWidgetButton();
-			yesButton->setText("Yes");
+			yesButton->setText(yesText);
 			yesButton->getClickEvent().add(iClickDelegate(this, &iDialogMessageBox::onYes));
 			buttonGrid->addWidget(yesButton, i--, 0);
 		}

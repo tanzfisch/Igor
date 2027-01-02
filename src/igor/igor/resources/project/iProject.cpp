@@ -10,21 +10,158 @@
 #include <igor/entities/systems/iCameraSystem.h>
 #include <igor/entities/systems/iSkyBoxSystem.h>
 #include <igor/entities/traversal/iEntityCopyTraverser.h>
+#include <igor/resources/prefab/iPrefab.h>
+#include <igor/resources/prefab/loader/iPrefabIO.h>
+#include <igor/resources/material/iMaterial.h>
+#include <igor/resources/material/loader/iMaterialIO.h>
+#include <igor/resources/shader/iShader.h>
+#include <igor/resources/shader/loader/iShaderIO.h>
+#include <igor/resources/sprite/iSprite.h>
+#include <igor/resources/sprite/loader/iSpriteIO.h>
+#include <igor/resources/script/iScript.h>
 
 #include <iaux/system/iaPath.h>
 
 #include <algorithm>
 #include <filesystem>
+#include <fstream>
+#include <sstream>
 
 namespace igor
 {
+
+
+    static bool readFileText(const iaString &filename, iaString &text)
+    {
+        char temp[2048];
+        filename.getData(temp, 2048);
+
+        std::ifstream stream(temp, std::ios::binary);
+        if (!stream.is_open())
+        {
+            return false;
+        }
+
+        std::stringstream buffer;
+        buffer << stream.rdbuf();
+        text = iaString(buffer.str().c_str());
+        return true;
+    }
+
+    static iaString resolveSaveFilename(const iaString &projectFolder, const iResourceID &resourceID)
+    {
+        const iaString filename = iResourceManager::getInstance().getFilename(resourceID);
+        const iaString resolved = iResourceManager::getInstance().resolvePath(filename);
+        if (resolved == filename && !filename.isEmpty() && filename[0] != '/')
+        {
+            return iaPath::fixPath(projectFolder + IGOR_PATHSEPARATOR + filename);
+        }
+        return resolved;
+    }
+
+    static bool writeFileText(const iaString &filename, const iaString &text)
+    {
+        char temp[2048];
+        filename.getData(temp, 2048);
+
+        std::ofstream stream(temp, std::ios::binary);
+        if (!stream.is_open())
+        {
+            con_err("can't open to write \"" << temp << "\"");
+            return false;
+        }
+
+        const int64 size = text.getUTF8Size();
+        std::vector<char> buffer(size + 1);
+        text.getUTF8(buffer.data(), size + 1);
+        stream.write(buffer.data(), size);
+        return true;
+    }
+
+    static iaString serializeScript(iScriptPtr script)
+    {
+        return iaString(script->getScript());
+    }
+
+
+    static iaString serializeSceneEntity(iEntityPtr prefabEntity)
+    {
+        auto prefabComp = prefabEntity->getComponent<iPrefabComponent>();
+        iPrefabPtr prefab = prefabComp != nullptr ? prefabComp->getPrefab() : nullptr;
+        iEntityScenePtr prefabScene = prefab != nullptr ? iEntitySystemModule::getInstance().getScene(prefab->getSceneID()) : nullptr;
+
+        if (prefabComp != nullptr &&
+            (prefabComp->getState() == iEntityComponentState::Unloaded ||
+             prefabComp->getState() == iEntityComponentState::UnloadedInactive) &&
+            prefabEntity->getChildren().empty() &&
+            prefabEntity->getInactiveChildren().empty() &&
+            prefab != nullptr && prefab->isValid() && prefabScene != nullptr)
+        {
+            return iPrefabIO::serializeScene(prefabScene);
+        }
+
+        iEntityScenePtr temp = iEntitySystemModule::getInstance().createScene(prefabScene != nullptr ? prefabScene->getName() : iaString(), iEntitySceneID::getInvalid(), false);
+        if (prefabScene != nullptr)
+        {
+            if (prefabScene->hasOctree() && !temp->hasOctree())
+            {
+                const auto &octree = prefabScene->getOctree();
+                temp->initializeOctree(octree.getVolume(), octree.getSplitThreshold(), octree.getMaxDepth());
+            }
+            if (prefabScene->hasQuadtree() && !temp->hasQuadtree())
+            {
+                const auto &quadtree = prefabScene->getQuadtree();
+                temp->initializeQuadtree(quadtree.getArea(), quadtree.getSplitThreshold(), quadtree.getMaxDepth());
+            }
+        }
+
+        iEntityCopyTraverser traverser(temp->getRootEntity(), true);
+        for (const auto entity : prefabEntity->getChildren())
+        {
+            traverser.traverse(entity);
+        }
+        for (const auto entity : prefabEntity->getInactiveChildren())
+        {
+            traverser.traverse(entity);
+        }
+
+        iaString content = iPrefabIO::serializeScene(temp);
+        if (prefabScene != nullptr)
+        {
+            iaString replaced;
+            iaString::replaceRegex(content, temp->getID().toString(), prefabScene->getID().toString(), replaced);
+            content = replaced;
+        }
+        iEntitySystemModule::getInstance().destroyScene(temp->getID());
+        return content;
+    }
 
     static const iaString s_defaultTemplate = "projects/default";
     static const iaString s_defaultProjectFilename = "project_config.project";
     static const iaString s_resourceDictionary = "resource_dictionary.json";
 
+    void iProject::setLoadProjectRequestCallback(const iLoadProjectRequestCallback &callback)
+    {
+        _loadProjectRequestCallback = callback;
+    }
+
+    void iProject::approveNextLoad()
+    {
+        _loadProjectRequestApproved = true;
+    }
+
     void iProject::load(const iaString &path, iMode mode)
     {
+        if (isLoaded() &&
+            !_loadProjectRequestApproved &&
+            _loadProjectRequestCallback != nullptr &&
+            isModified() &&
+            _loadProjectRequestCallback(path, mode))
+        {
+            return;
+        }
+        _loadProjectRequestApproved = false;
+
         if (isLoaded())
         {
             unload();
@@ -175,6 +312,14 @@ namespace igor
         _isLoaded = true;
         con_info("loaded project \"" << getName() << "\"");
 
+        if (_resourceProcessedListener == 0)
+        {
+            iResourceManager::getInstance().getResourceProcessedEvent().add(iResourceProcessedDelegate(this, &iProject::onResourceProcessed));
+            _resourceProcessedListener = 1;
+        }
+
+        captureSavedState();
+
         _projectLoadedEvent(projectFile);
     }
 
@@ -209,7 +354,8 @@ namespace igor
 
     void iProject::save()
     {
-        if(_mode != iProject::iMode::Edit)
+        if (!isLoaded() ||
+            _mode != iProject::iMode::Edit)
         {
             return;
         }
@@ -217,8 +363,276 @@ namespace igor
         const iaString filenameConfig = _projectFolder + IGOR_PATHSEPARATOR + _projectFile;
         const iaString filenameDictionary = _projectFolder + IGOR_PATHSEPARATOR + s_resourceDictionary;
 
-        write(filenameConfig);
-        iResourceManager::getInstance().saveResourceDictionary(filenameDictionary);
+        iEntityScenePtr scene = _activeScene;
+        iEntityPtr root = scene->getRootEntity();
+        std::vector<iEntityPtr> sceneEntities = root->getChildren();
+        const auto &inactive = root->getInactiveChildren();
+        sceneEntities.insert(sceneEntities.end(), inactive.begin(), inactive.end());
+
+        for (auto entity : sceneEntities)
+        {
+            auto prefabComponent = entity->getComponent<iPrefabComponent>();
+            if (prefabComponent == nullptr)
+            {
+                continue;
+            }
+
+            iPrefabPtr prefab = prefabComponent->getPrefab();
+            if (prefab == nullptr)
+            {
+                continue;
+            }
+
+            const iaString content = serializeSceneEntity(entity);
+            if (!entity->getChildren().empty() ||
+                !entity->getInactiveChildren().empty() ||
+                (prefabComponent->getState() != iEntityComponentState::Unloaded &&
+                 prefabComponent->getState() != iEntityComponentState::UnloadedInactive))
+            {
+                saveScene(entity);
+            }
+            auto iter = _savedResources.find(prefab->getID());
+            if (iter == _savedResources.end() ||
+                iter->second != content)
+            {
+                iResourceManager::getInstance().saveResource(prefab->getID(), resolveSaveFilename(_projectFolder, prefab->getID()));
+                _savedResources[prefab->getID()] = content;
+            }
+        }
+
+        for (const auto &resourceID : iResourceManager::getInstance().getDictionaryResourceIDs())
+        {
+            iaString content;
+            if (!serializeResource(iResourceManager::getInstance().getResource(resourceID), content))
+            {
+                continue;
+            }
+
+            auto iter = _savedResources.find(resourceID);
+            if (iter == _savedResources.end() ||
+                iter->second != content)
+            {
+                iResourceManager::getInstance().saveResource(resourceID, resolveSaveFilename(_projectFolder, resourceID));
+                _savedResources[resourceID] = content;
+            }
+        }
+
+        const iaString dictionaryContent = iResourceManager::getInstance().serializeResourceDictionary();
+        if (dictionaryContent != _savedDictionary)
+        {
+            iResourceManager::getInstance().saveResourceDictionary(filenameDictionary);
+            _savedDictionary = dictionaryContent;
+        }
+
+        const iaString configContent = serialize();
+        if (configContent != _savedConfig)
+        {
+            writeFileText(filenameConfig, configContent);
+            _savedConfig = configContent;
+        }
+    }
+
+    bool iProject::isModified() const
+    {
+        if (!isLoaded() ||
+            _mode != iProject::iMode::Edit)
+        {
+            return false;
+        }
+
+        iProject *project = const_cast<iProject *>(this);
+
+        if (project->serialize() != _savedConfig)
+        {
+            return true;
+        }
+        if (iResourceManager::getInstance().serializeResourceDictionary() != _savedDictionary)
+        {
+            return true;
+        }
+
+        iEntityScenePtr scene = _activeScene;
+        iEntityPtr root = scene->getRootEntity();
+        std::vector<iEntityPtr> sceneEntities = root->getChildren();
+        const auto &inactive = root->getInactiveChildren();
+        sceneEntities.insert(sceneEntities.end(), inactive.begin(), inactive.end());
+
+        for (auto entity : sceneEntities)
+        {
+            auto prefabComponent = entity->getComponent<iPrefabComponent>();
+            if (prefabComponent == nullptr)
+            {
+                continue;
+            }
+
+            iPrefabPtr prefab = prefabComponent->getPrefab();
+            if (prefab == nullptr)
+            {
+                continue;
+            }
+
+            auto iter = _savedResources.find(prefab->getID());
+            if (iter == _savedResources.end() ||
+                iter->second != serializeSceneEntity(entity))
+            {
+                return true;
+            }
+        }
+
+        for (const auto &resourceID : iResourceManager::getInstance().getDictionaryResourceIDs())
+        {
+            iaString content;
+            if (!serializeResource(iResourceManager::getInstance().getResource(resourceID), content))
+            {
+                continue;
+            }
+
+            auto iter = _savedResources.find(resourceID);
+            if (iter == _savedResources.end() ||
+                iter->second != content)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    void iProject::discardChanges()
+    {
+        if (!isLoaded())
+        {
+            return;
+        }
+
+        const iaString path = getProjectFilepath();
+        const iMode mode = _mode;
+        std::vector<std::pair<iResourceID, iaString>> resources;
+        for (const auto &resourceID : iResourceManager::getInstance().getDictionaryResourceIDs())
+        {
+            resources.emplace_back(resourceID, iResourceManager::getInstance().resolvePath(iResourceManager::getInstance().getFilename(resourceID)));
+        }
+
+        for (const auto &resource : resources)
+        {
+            if (iResourceManager::getInstance().getResource(resource.first) != nullptr &&
+                iaPath::exists(resource.second))
+            {
+                iResourceManager::getInstance().reloadResource(resource.first);
+            }
+        }
+
+        unload();
+
+        load(path, mode);
+    }
+
+
+    bool iProject::serializeResource(iResourcePtr resource, iaString &content)
+    {
+        if (resource == nullptr || !resource->isValid())
+        {
+            return false;
+        }
+
+        const iaString type = resource->getType();
+        if (type == IGOR_RESOURCE_MATERIAL)
+        {
+            content = iMaterialIO::serialize(std::dynamic_pointer_cast<iMaterial>(resource));
+        }
+        else if (type == IGOR_RESOURCE_SHADER)
+        {
+            content = iShaderIO::serialize(std::dynamic_pointer_cast<iShader>(resource));
+        }
+        else if (type == IGOR_RESOURCE_SPRITE)
+        {
+            content = iSpriteIO::serialize(std::dynamic_pointer_cast<iSprite>(resource));
+        }
+        else if (type == IGOR_RESOURCE_SCRIPT)
+        {
+            content = serializeScript(std::dynamic_pointer_cast<iScript>(resource));
+        }
+        else if (type == IGOR_RESOURCE_PREFAB)
+        {
+            content = iPrefabIO::serialize(std::dynamic_pointer_cast<iPrefab>(resource));
+        }
+        else
+        {
+            return false;
+        }
+
+        return true;
+    }
+
+    void iProject::onResourceProcessed(iResourceID resourceID)
+    {
+        if (!isLoaded() ||
+            _savedResources.find(resourceID) != _savedResources.end())
+        {
+            return;
+        }
+
+        iResourcePtr resource = iResourceManager::getInstance().getResource(resourceID);
+        iaString content;
+        if (!serializeResource(resource, content))
+        {
+            return;
+        }
+
+        const iaString filename = iResourceManager::getInstance().resolvePath(iResourceManager::getInstance().getFilename(resourceID));
+        if (resource->getType() == IGOR_RESOURCE_PREFAB ||
+            iaPath::exists(filename))
+        {
+            _savedResources[resourceID] = content;
+        }
+    }
+
+    void iProject::captureSavedState()
+    {
+        _savedResources.clear();
+
+        iEntityScenePtr scene = _activeScene;
+        iEntityPtr root = scene->getRootEntity();
+        std::vector<iEntityPtr> sceneEntities = root->getChildren();
+        const auto &inactive = root->getInactiveChildren();
+        sceneEntities.insert(sceneEntities.end(), inactive.begin(), inactive.end());
+
+        for (auto entity : sceneEntities)
+        {
+            auto prefabComponent = entity->getComponent<iPrefabComponent>();
+            if (prefabComponent == nullptr)
+            {
+                continue;
+            }
+
+            iPrefabPtr prefab = prefabComponent->getPrefab();
+            if (prefab == nullptr)
+            {
+                continue;
+            }
+
+            if (prefab->isValid())
+            {
+                _savedResources[prefab->getID()] = iPrefabIO::serialize(prefab);
+            }
+        }
+
+        for (const auto &resourceID : iResourceManager::getInstance().getDictionaryResourceIDs())
+        {
+            if (_savedResources.find(resourceID) != _savedResources.end())
+            {
+                continue;
+            }
+
+            iaString content;
+            if (serializeResource(iResourceManager::getInstance().getResource(resourceID), content))
+            {
+                _savedResources[resourceID] = content;
+            }
+        }
+
+        _savedConfig = serialize();
+        _savedDictionary = iResourceManager::getInstance().serializeResourceDictionary();
     }
 
     bool iProject::read(const iaString &filename)
@@ -326,7 +740,17 @@ namespace igor
         auto prefabComp = prefabEntity->getComponent<iPrefabComponent>();
         con_assert(prefabComp != nullptr, "must have prefab component");
         auto prefab = prefabComp->getPrefab();
+        if (prefab == nullptr || !prefab->isValid())
+        {
+            return;
+        }
+
         auto prefabScene = iEntitySystemModule::getInstance().getScene(prefab->getSceneID());
+        if (prefabScene == nullptr)
+        {
+            return;
+        }
+
         prefabScene->clear();
 
         iEntityCopyTraverser traverser(prefabScene->getRootEntity(), true);
@@ -341,7 +765,6 @@ namespace igor
             traverser.traverse(entity);
         }
 
-        iResourceManager::getInstance().saveResource(prefab->getID());
     }
 
     void iProject::writeScenes(const std::vector<iEntityPtr> &entities, json &scenesJson)
@@ -354,8 +777,6 @@ namespace igor
                 continue;
             }
 
-            saveScene(entity);
-
             json sceneJson =
                 {
                     {"id", prefabComponent->getPrefab()->getID()},
@@ -365,48 +786,37 @@ namespace igor
         }
     }
 
-    bool iProject::write(const iaString &filename)
+    iaString iProject::serialize()
     {
-        char temp[2048];
-        filename.getData(temp, 2048);
-
-        std::ofstream stream;
-        stream.open(temp);
-
-        if (!stream.is_open())
-        {
-            con_err("can't open to write \"" << temp << "\"");
-            return false;
-        }
-
         json scenesJson = json::array();
-        iEntityPtr root = _activeScene->getRootEntity();
+        iEntityScenePtr scene = _activeScene;
+        iEntityPtr root = scene->getRootEntity();
         writeScenes(root->getChildren(), scenesJson);
         writeScenes(root->getInactiveChildren(), scenesJson);
 
         json systemsJson = json::array();
-        for (const auto &system : _activeScene->getSystems())
+        for (const auto &system : scene->getSystems())
         {
             systemsJson.push_back(system);
         }
 
         json projectSceneJson =
             {
-                {"id", _activeScene->getID()},
+                {"id", scene->getID()},
                 {"systems", systemsJson}};
 
-        if (_activeScene->hasQuadtree())
+        if (scene->hasQuadtree())
         {
-            const auto &quadtree = _activeScene->getQuadtree();
+            const auto &quadtree = scene->getQuadtree();
             projectSceneJson["quadtree"] = {
                 {"area", quadtree.getArea()},
                 {"splitThreshold", quadtree.getSplitThreshold()},
                 {"maxDepth", quadtree.getMaxDepth()}};
         }
 
-        if (_activeScene->hasOctree())
+        if (scene->hasOctree())
         {
-            const auto &octree = _activeScene->getOctree();
+            const auto &octree = scene->getOctree();
             projectSceneJson["octree"] = {
                 {"volume", octree.getVolume()},
                 {"splitThreshold", octree.getSplitThreshold()},
@@ -419,11 +829,12 @@ namespace igor
                 {"projectScene", projectSceneJson},
                 {"scenes", scenesJson}};
 
-        stream << projectJson.dump(4);
+        return iaString(projectJson.dump(4).c_str());
+    }
 
-        con_debug("written project file " << filename);
-
-        return true;
+    bool iProject::write(const iaString &filename)
+    {
+        return writeFileText(filename, serialize());
     }
 
     const std::vector<iResourceID> &iProject::getScenes() const

@@ -13,6 +13,26 @@
 namespace igor
 {
 
+    static iaString generateUniqueResourceFilename(const iaString &filename)
+    {
+        const iaFile file(filename);
+        const iaString extension = file.getExtension();
+        const iaString stem = file.getStem();
+        const iaString path = file.getParentPath();
+
+        iaString result = filename;
+        int index = 1;
+        while (iaPath::exists(result) ||
+               iResourceManager::getInstance().getResourceID(iaPath::getRelativePath(iProject::getInstance().getProjectPath(), result)) != iResourceID(IGOR_INVALID_ID))
+        {
+            result = path + IGOR_PATHSEPARATOR + stem + iaString::toString(index) + '.' + extension;
+            ++index;
+        }
+
+        return result;
+    }
+
+
     iActionCreateScene::iActionCreateScene()
         : iAction("igor:create_scene")
     {
@@ -37,9 +57,7 @@ namespace igor
 
         iPrefabPtr resource = iResourceManager::getInstance().createResource<iPrefab>();
         auto path = actionContext->getPath() + IGOR_PATHSEPARATOR + "scene.scene";
-        path = iaPath::generateUniqueFilename(path);        
-        iResourceManager::getInstance().saveResource(resource, path);
-
+        path = generateUniqueResourceFilename(path);
         path = iaPath::getRelativePath(iProject::getInstance().getProjectPath(), path);
         iResourceManager::getInstance().addToDictionary(path, "", resource->getID());
     }    
@@ -68,9 +86,7 @@ namespace igor
 
         iMaterialPtr resource = iResourceManager::getInstance().createResource<iMaterial>();
         auto path = actionContext->getPath() + IGOR_PATHSEPARATOR + "material.mat";
-        path = iaPath::generateUniqueFilename(path);
-        iResourceManager::getInstance().saveResource(resource, path);
-
+        path = generateUniqueResourceFilename(path);
         path = iaPath::getRelativePath(iProject::getInstance().getProjectPath(), path);
         iResourceManager::getInstance().addToDictionary(path, "", resource->getID());
     }    
@@ -99,9 +115,7 @@ namespace igor
 
         iShaderPtr resource = iResourceManager::getInstance().createResource<iShader>();
         auto path = actionContext->getPath() + IGOR_PATHSEPARATOR + "shader.shader";
-        path = iaPath::generateUniqueFilename(path);
-        iResourceManager::getInstance().saveResource(resource, path);
-
+        path = generateUniqueResourceFilename(path);
         path = iaPath::getRelativePath(iProject::getInstance().getProjectPath(), path);
         iResourceManager::getInstance().addToDictionary(path, "", resource->getID());
     }        
@@ -155,9 +169,7 @@ namespace igor
 
         iSpritePtr resource = iResourceManager::getInstance().createResource<iSprite>();
         auto path = actionContext->getPath() + IGOR_PATHSEPARATOR + "sprite.sprite";
-        path = iaPath::generateUniqueFilename(path);
-        iResourceManager::getInstance().saveResource(resource, path);
-
+        path = generateUniqueResourceFilename(path);
         path = iaPath::getRelativePath(iProject::getInstance().getProjectPath(), path);
         iResourceManager::getInstance().addToDictionary(path, "", resource->getID());
     }        
@@ -186,9 +198,7 @@ namespace igor
 
         iScriptPtr resource = iResourceManager::getInstance().createResource<iScript>();
         auto path = actionContext->getPath() + IGOR_PATHSEPARATOR + "script.lua";
-        path = iaPath::generateUniqueFilename(path);
-        iResourceManager::getInstance().saveResource(resource, path);
-
+        path = generateUniqueResourceFilename(path);
         path = iaPath::getRelativePath(iProject::getInstance().getProjectPath(), path);
         iResourceManager::getInstance().addToDictionary(path, "", resource->getID());
     }       

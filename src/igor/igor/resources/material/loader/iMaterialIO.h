@@ -51,6 +51,13 @@ namespace igor
         \param material the material to use
         */
         static bool write(const iaString &filename, const iMaterialPtr &material);
+
+        /*! serializes material to the text that write would store in its file
+
+        \param material the material to serialize
+        \returns the serialized material
+        */
+        static iaString serialize(const iMaterialPtr &material);
     };
 
 } // namespace igor

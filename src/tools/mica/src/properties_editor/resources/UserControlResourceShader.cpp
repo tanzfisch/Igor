@@ -43,7 +43,6 @@ void UserControlResourceShader::onUpdateResource()
     // TODO shader->setRenderState(iRenderState::Instanced, _checkBoxInstanced->isChecked() ? iRenderStateValue::On : iRenderStateValue::Off);
     // TODO		_selectBoxInstancedFunc
 
-    iResourceManager::getInstance().saveResource(getResourceID());
     updateMaterialDisplay(shader);
 }
 

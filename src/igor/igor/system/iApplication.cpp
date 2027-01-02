@@ -117,8 +117,19 @@ namespace igor
         return false;
     }
 
+    void iApplication::setExitRequestCallback(const std::function<bool()> &callback)
+    {
+        _exitRequestCallback = callback;
+    }
+
     void iApplication::exit(int32 exitCode)
     {
+        if (_exitRequestCallback != nullptr &&
+            !_exitRequestCallback())
+        {
+            return;
+        }
+
         _running = false;
         _exitCode = exitCode;
     }
