@@ -121,6 +121,40 @@ void UserControlComponentVoxelTerrain::onInit()
     labelIso->setTooltip(isoTip);
     _isoLevel->getChangeEvent().add(iChangeDelegate(this, &UserControlComponentVoxelTerrain::onValueChanged));
 
+    iWidgetBoxLayoutPtr collisionLayout = new iWidgetBoxLayout(iWidgetBoxLayoutType::Horizontal, _layout);
+    collisionLayout->setHorizontalAlignment(iHorizontalAlignment::Stretch);
+    collisionLayout->setStretchIndex(1);
+    iWidgetLabelPtr labelCollision = new iWidgetLabel(collisionLayout);
+    labelCollision->setText("Collision");
+    labelCollision->setMinWidth(MICA_REGULAR_LABEL_SIZE);
+    labelCollision->setHorizontalAlignment(iHorizontalAlignment::Left);
+
+    _collisionEnabled = new iWidgetCheckBox(collisionLayout);
+    _collisionEnabled->setHorizontalAlignment(iHorizontalAlignment::Left);
+    const iaString collisionTip("Create physics colliders for the finest terrain blocks around the observer and the collision anchors.");
+    _collisionEnabled->setTooltip(collisionTip);
+    labelCollision->setTooltip(collisionTip);
+    _collisionEnabled->getChangeEvent().add(iChangeDelegate(this, &UserControlComponentVoxelTerrain::onValueChanged));
+
+    iWidgetBoxLayoutPtr collisionRadiusLayout = new iWidgetBoxLayout(iWidgetBoxLayoutType::Horizontal, _layout);
+    collisionRadiusLayout->setHorizontalAlignment(iHorizontalAlignment::Stretch);
+    collisionRadiusLayout->setStretchIndex(1);
+    iWidgetLabelPtr labelCollisionRadius = new iWidgetLabel(collisionRadiusLayout);
+    labelCollisionRadius->setText("Collision Radius");
+    labelCollisionRadius->setMinWidth(MICA_REGULAR_LABEL_SIZE);
+    labelCollisionRadius->setHorizontalAlignment(iHorizontalAlignment::Left);
+
+    _collisionRadius = new iWidgetNumberChooser(collisionRadiusLayout);
+    _collisionRadius->setHorizontalAlignment(iHorizontalAlignment::Stretch);
+    _collisionRadius->setAfterPoint(0);
+    _collisionRadius->setMinMaxNumber(1.0f, 64.0f);
+    _collisionRadius->setStepping(1.0f, 1.0f);
+    _collisionRadius->setSteppingWheel(1.0f, 1.0f);
+    const iaString collisionRadiusTip("Radius around the observer and the collision anchors in which terrain colliders exist, in finest-detail blocks of 32 voxels. Raising it covers more terrain but builds more colliders.");
+    _collisionRadius->setTooltip(collisionRadiusTip);
+    labelCollisionRadius->setTooltip(collisionRadiusTip);
+    _collisionRadius->getChangeEvent().add(iChangeDelegate(this, &UserControlComponentVoxelTerrain::onValueChanged));
+
     iWidgetBoxLayoutPtr editLayout = new iWidgetBoxLayout(iWidgetBoxLayoutType::Horizontal, _layout);
     editLayout->setHorizontalAlignment(iHorizontalAlignment::Stretch);
     iWidgetButtonPtr editButton = new iWidgetButton(editLayout);
@@ -174,6 +208,8 @@ void UserControlComponentVoxelTerrain::onUpdateUI()
     _lodCount->setValue(static_cast<float32>(component->getLODCount()));
     _voxelSizeExponent->setValue(static_cast<float32>(component->getVoxelSizeExponent()));
     _isoLevel->setText(iaString::toString(component->getIsoLevel(), 4));
+    _collisionEnabled->setChecked(component->isCollisionEnabled());
+    _collisionRadius->setValue(static_cast<float32>(component->getCollisionRadius()));
 
     _ignoreUpdate = false;
 }
@@ -263,6 +299,9 @@ void UserControlComponentVoxelTerrain::onUpdateComponent()
         -30,
         30);
     component->setVoxelSizeExponent(voxelExp);
+
+    component->setCollisionEnabled(_collisionEnabled->isChecked());
+    component->setCollisionRadius(static_cast<uint32>(std::clamp<int32>(static_cast<int32>(std::lround(_collisionRadius->getValue())), 1, 64)));
 
     const float64 iso = std::clamp<float64>(iaString::toFloat(_isoLevel->getText()), 0.01, 0.99);
     if (std::abs(iso - component->getIsoLevel()) > 1e-6)

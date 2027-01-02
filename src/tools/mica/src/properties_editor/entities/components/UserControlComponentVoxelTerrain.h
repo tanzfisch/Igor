@@ -87,6 +87,14 @@ private:
      */
     iWidgetLineTextEditPtr _isoLevel = nullptr;
 
+    /*! if true physics colliders are created for the terrain blocks
+     */
+    iWidgetCheckBoxPtr _collisionEnabled = nullptr;
+
+    /*! radius around the observer and the collision anchors in finest-detail blocks
+     */
+    iWidgetNumberChooserPtr _collisionRadius = nullptr;
+
     /*! opens the voxel terrain editor dialog
      */
     void onEditTerrain(iWidgetPtr source);

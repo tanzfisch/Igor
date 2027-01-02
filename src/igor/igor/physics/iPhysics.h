@@ -201,6 +201,16 @@ namespace igor
         */
         bool isCollisionConfig(uint64 collisionConfigID);
 
+        /*! destroys a collision configuration and releases the shared collision it built
+
+        unlike destroyCollisionConfig, this also releases the reference to the shared collision held by a
+        finalized configuration and deletes the configuration itself
+
+        \param collisionConfigID collision configuration id
+        */
+        void releaseCollisionConfig(uint64 collisionConfigID);
+
+
         /*! creates a joint
         */
         iPhysicsJoint *createJoint(iPhysicsBody *body0, iPhysicsBody *body1 = nullptr, int maxDOF = 6);
