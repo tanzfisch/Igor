@@ -65,6 +65,7 @@ Changelog                           {#changelog}
 - #527 added dockable materials panel to mica with drag and drop material assignment
 - #531 exposed all particle system parameters and gradients in collapsible mica sections
 - #531 save and load all particle system parameters in prefabs and scenes
+- #531 restore console error count after checkable menu tests
 - #529 line text edit supports selection, word navigation, scrolling, clipboard and undo/redo
 - #529 line text edit supports maximum length, password masking, input filters and unicode typing
 - #532 added checkable menu items and used one for the materials panel in mica view menu

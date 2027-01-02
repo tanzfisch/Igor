@@ -239,8 +239,11 @@ namespace
         int32 _clicks = 0;
         bool _checkedInCallback = false;
 
+        uint32 _previousErrors = 0;
+
         CheckableMenuFixture()
         {
+            _previousErrors = iaux::iaConsole::getInstance().*getCheckableMenuTestAccess(CheckableMenuTestConsoleErrors());
             if (!iTimer::isInstantiated())
             {
                 iTimer::createInstance();
@@ -287,6 +290,7 @@ namespace
             iWidgetManager::getInstance().onUpdate();
             iWidgetManager::getInstance().setTheme(_previousTheme);
             iWidgetManager::getInstance().setDesktopDimensions(_previousWidth, _previousHeight);
+            iaux::iaConsole::getInstance().*getCheckableMenuTestAccess(CheckableMenuTestConsoleErrors()) = _previousErrors;
         }
 
         void update()
